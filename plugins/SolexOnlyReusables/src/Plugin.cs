@@ -1041,6 +1041,7 @@ namespace SolexOnlyReusables
             "build_power_battery,module_station_power_batery,module_power";
 
         internal static float GrantUntil;
+        private static float nextScan;
         private static Dictionary<string, Data.ScriptableObject.FacilityBaseDescriptor> facilities;
         private static FieldInfo fLocked, fDict;
         private static bool reported, warnedUnreached;
@@ -1049,7 +1050,12 @@ namespace SolexOnlyReusables
         {
             if (fLocked == null) fLocked = AccessTools.Field(typeof(Data.ScriptableObject.FacilityBaseDescriptor), "isLocked");
             if (fDict == null) fDict = AccessTools.Field(typeof(Game.Company), "dictionaryUnlockData");
-            if (facilities != null && facilities.Count > 0) return;
+            // Teddit creates the facilities its mods add (e.g. module_commsat) only when it applies its YAML, which can be
+            // after the first scan, so the scan is repeated every few seconds for a while after each load.
+            float now = UnityEngine.Time.unscaledTime;
+            bool rescan = now < GrantUntil && now >= nextScan;
+            if (facilities != null && facilities.Count > 0 && !rescan) return;
+            nextScan = now + 3f;
             facilities = new Dictionary<string, Data.ScriptableObject.FacilityBaseDescriptor>(StringComparer.Ordinal);
             foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(Data.ScriptableObject.FacilityBaseDescriptor)))
             {

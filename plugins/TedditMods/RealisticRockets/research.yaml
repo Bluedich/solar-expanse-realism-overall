@@ -165,3 +165,9 @@ research_category_nukepower:  # NUCLEAR POWER: the (industrial-size) RTG
   unlocks:
     - action: UnlockFacility
       id: module_power
+
+research_commsats:         # COMMUNICATION SATELLITES: also the cargo module that deploys them (facilities.yaml)
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: module_commsat

@@ -15,7 +15,8 @@
 //   starting money (incl. World Govt)     new games only (start save edited before it loads)
 //   facility / ship / rocket upkeep       maintenanceCostPerDay fields
 //   research cost per day, fixed costs    Economic.researchCostPerDay, EconomySystem.constCostsPerMonth
-//   colonist and commsat income           Economic.humanDailyMoneyProduction, commsat income curves
+//   colonist income                       Economic.humanDailyMoneyProduction
+//   (communication satellites use real Starlink prices instead: Econ.ApplyCommSat, [CommSats] in the config)
 //   overdraft limit                       MoneyController.maxDebit
 //   price of recruiting humans            "human" market resource (optional)
 //   building facilities / ships / parts   total cost = x times the vanilla cost (vanilla materials at
@@ -57,6 +58,9 @@ namespace RealisticEconomy
         internal static ConfigEntry<bool> ScaleHumanPrice;
         internal static ConfigEntry<bool> ScaleMoneyOfNextLoadedSave;
         internal static ConfigEntry<bool> LogLaunchFees;
+        internal static ConfigEntry<bool> CommSatEnabled;
+        internal static ConfigEntry<float> CommSatBuildCost, CommSatUpkeep, CommSatIncome, CommSatMarket;
+        internal static ConfigEntry<int> CommSatCapacity;
 
         // id -> (build cost or NaN for automatic, per-flight fee)
         internal static readonly Dictionary<string, double[]> LvCosts = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
@@ -99,7 +103,8 @@ namespace RealisticEconomy
             MoneyScale = Config.Bind("General", "MoneyScale", 2000f,
                 "x: how many times more a launch costs than in vanilla (a Sparrow at real prices is ~2000x per tonne). " +
                 "Every other money amount (contract rewards, starting money, upkeep, research cost, fixed costs, colonist " +
-                "and commsat income, overdraft limit, build costs) is multiplied by this so the game stays as hard as vanilla. " +
+                "income, overdraft limit, build costs) is multiplied by this so the game stays as hard as vanilla. " +
+                "Communication satellites are the exception: they use real prices ([CommSats]). " +
                 "Resource prices are real-world values set by the Realistic Rockets Teddit mod.");
             BuildCostScale = Config.Bind("General", "BuildCostScale", 1f,
                 "Share of MoneyScale applied to facility/spacecraft/part build costs: total = (1 + (MoneyScale - 1) x this) x " +
@@ -113,6 +118,27 @@ namespace RealisticEconomy
                 "meets scaled costs and goes bankrupt). New games are scaled automatically and never trigger this. " +
                 "Set it to true again before loading another save that was started before this plugin was installed.");
             LogLaunchFees = Config.Bind("General", "LogLaunchFees", true, "Write a log line whenever a per-flight fee is charged.");
+
+            // Communication satellites at real prices. One satellite unit = one Falcon 9 load of Starlink satellites
+            // (about 24 V2 Mini). One human resource is one person.
+            CommSatEnabled = Config.Bind("CommSats", "Enabled", true,
+                "Price communication satellites like Starlink, in real dollars, instead of MoneyScale x vanilla. Applies to " +
+                "the satellite facility (build_commsat_orbit) and the cargo module that deploys it (module_commsat).");
+            CommSatBuildCost = Config.Bind("CommSats", "BuildCost", 25000000f,
+                "TOTAL build cost of one unit (materials at market price + money). About 24 satellites at about $1M each. " +
+                "The launch is paid separately, as for any cargo.");
+            CommSatCapacity = Config.Bind("CommSats", "Capacity", 25000,
+                "People (human resources) one unit can serve. Starlink had about 1,000 subscribers per satellite in orbit " +
+                "in 2025, so 24 satellites serve about 25,000. Vanilla: 100.");
+            CommSatIncome = Config.Bind("CommSats", "IncomePerHumanPerMonth", 100f,
+                "Monthly income per person served (a subscriber pays about $100 a month, all revenue included).");
+            CommSatMarket = Config.Bind("CommSats", "MarketSize", 100000000f,
+                "People one company can serve around one body at the full price (100 million subscribers). " +
+                "Beyond it each extra subscriber pays less, and income stops growing at 5x this size " +
+                "(2.5x the income).");
+            CommSatUpkeep = Config.Bind("CommSats", "UpkeepPerDay", 40000f,
+                "Upkeep of one unit per day ($14.6M a year): replacing the satellites and their launch every 5 years " +
+                "(about $8M a year) plus ground stations, network and support (about $6.6M a year).");
 
             foreach (string[] d in DefaultLvCosts)
             {
@@ -133,7 +159,8 @@ namespace RealisticEconomy
             Harmony h = new Harmony(Guid);
             Type[] patches = { typeof(ApplyPatch), typeof(NewGameMoneyPatch), typeof(LaunchFeePatch),
                                typeof(RewardPayoutPatch), typeof(RewardWindowPatch), typeof(RewardPopupPatch),
-                               typeof(NegativeNumberFormatPatch), typeof(BuildCostTextPatch), typeof(UpkeepLogPatch) };
+                               typeof(NegativeNumberFormatPatch), typeof(BuildCostTextPatch), typeof(UpkeepLogPatch),
+                               typeof(CommSatLoadPatch) };
             foreach (Type p in patches)
             {
                 try { h.PatchAll(p); }
@@ -471,6 +498,72 @@ namespace RealisticEconomy
             }
         }
 
+        // ---- communication satellites: real (Starlink) prices instead of MoneyScale x vanilla ----
+
+        internal const string CommSatFacilityId = "build_commsat_orbit";
+        internal const string CommSatModuleId = "module_commsat";   // created by Realistic Rockets (facilities.yaml)
+        private static FieldInfo fCommSatCapacity;
+
+        // Returns true when the descriptor is a communication satellite and was handled here. Also called before a
+        // loaded satellite adds its capacity to its body (CommSatLoadPatch), so it must not depend on ApplyAll.
+        internal static bool ApplyCommSat(object o)
+        {
+            if (o == null || !Plugin.CommSatEnabled.Value || !Resolve()) return false;
+            string rawId = IdOf(o);
+            bool module = rawId == CommSatModuleId;
+            if (!module && rawId != CommSatFacilityId) return false;
+            string id = "Facility " + rawId;
+            int before = changes;
+
+            BuildToTotal(fFacPrice.GetValue(o), Plugin.CommSatBuildCost.Value, id + ".buildCost");
+            // The module is only a crate of satellites; the upkeep is paid once they are in orbit.
+            double upkeep = module ? 0.0 : Plugin.CommSatUpkeep.Value;
+            Scale(o, fFacMaint, delegate (double v) { return upkeep; }, id);
+
+            object cs = !module && fFacCommSat != null ? fFacCommSat.GetValue(o) : null;
+            if (cs != null)
+            {
+                if (fCommSatCapacity == null) fCommSatCapacity = F(tCommSat, "communicationCapacity");
+                double cap = Math.Max(1, Plugin.CommSatCapacity.Value);
+                Scale(cs, fCommSatCapacity, delegate (double v) { return cap; }, id + ".commSat");
+
+                // Income of all of a company's satellites around one body, per month, by people served: the full
+                // price up to the market size, then a smooth slowdown to a ceiling at 5x the market size.
+                float p = Plugin.CommSatIncome.Value, m = Math.Max(1f, Plugin.CommSatMarket.Value);
+                Keyframe[] want =
+                {
+                    new Keyframe(0f, 0f, p, p),
+                    new Keyframe(m, m * p, p, p),
+                    new Keyframe(5f * m, 2.5f * m * p, 0f, 0f)
+                };
+                AnimationCurve c = fCommSatCurve != null ? fCommSatCurve.GetValue(cs) as AnimationCurve : null;
+                bool same = c != null && c.length == want.Length;
+                if (same)
+                {
+                    Keyframe[] have = c.keys;
+                    for (int i = 0; i < want.Length; i++)
+                        if (!Same(have[i].time, want[i].time) || !Same(have[i].value, want[i].value) ||
+                            !Same(have[i].inTangent, want[i].inTangent) || !Same(have[i].outTangent, want[i].outTangent))
+                            same = false;
+                }
+                if (!same && fCommSatCurve != null)
+                {
+                    if (c == null) { c = new AnimationCurve(want); fCommSatCurve.SetValue(cs, c); }
+                    else c.keys = want;
+                    c.preWrapMode = WrapMode.ClampForever;
+                    c.postWrapMode = WrapMode.ClampForever;
+                    changes++;
+                    Report(id + ".commSat: income curve set to " + Fmt(p) + " per person per month up to " + Fmt(m) +
+                        " people, ceiling " + Fmt(2.5 * m * p) + " per month");
+                }
+            }
+            if (changes > before)
+                Plugin.Log.LogInfo("Communication satellites (" + rawId + "): build " + Fmt(Plugin.CommSatBuildCost.Value) +
+                    (module ? "" : ", upkeep " + Fmt(upkeep) + "/day, capacity " + Plugin.CommSatCapacity.Value +
+                        " people, income " + Fmt(Plugin.CommSatIncome.Value) + " per person per month") + ".");
+            return true;
+        }
+
         private static UnityEngine.Object[] All(Type t)
         {
             return t == null ? new UnityEngine.Object[0] : Resources.FindObjectsOfTypeAll(t);
@@ -491,6 +584,7 @@ namespace RealisticEconomy
                 foreach (UnityEngine.Object o in All(tFacility))
                 {
                     string id = "Facility " + IdOf(o);
+                    if (ApplyCommSat(o)) continue;
                     object fp = fFacPrice.GetValue(o);
                     BuildToTotal(fp, TotalFactor * VanillaValue(IdOf(o), fp), id + ".buildCost");
                     ScaleBy(o, fFacMaint, id);
@@ -669,6 +763,37 @@ namespace RealisticEconomy
     }
 
     // New games: multiply the starting money (players and World Government) in the start save before it loads.
+    // A satellite adds its capacity to its body when it is loaded (OnAfterLoadState) or its count changes (set_Enabled,
+    // also used for the satellites a new game starts with). On the first load after launching the game both can run
+    // before ApplyAll. Set the descriptor first, or those satellites would count the vanilla capacity.
+    [HarmonyPatch]
+    internal static class CommSatLoadPatch
+    {
+        private static FieldInfo fDescriptor;
+
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            Type t = typeof(Game.ObjectInfoDataScripts.CustomFacilitiesAndModules.CommSatFacility);
+            foreach (string name in new[] { "OnAfterLoadState", "set_Enabled" })
+            {
+                MethodInfo m = AccessTools.DeclaredMethod(t, name);
+                if (m != null) yield return m;
+                else Plugin.Log.LogWarning("CommSatFacility." + name + " not found; satellites may count the vanilla capacity until the save is reloaded.");
+            }
+        }
+
+        private static void Prefix(object __instance)
+        {
+            try
+            {
+                if (fDescriptor == null)
+                    fDescriptor = AccessTools.Field(typeof(Game.ObjectInfoDataScripts.Facility), "facilityDescriptor");
+                if (fDescriptor != null) Econ.ApplyCommSat(fDescriptor.GetValue(__instance));
+            }
+            catch (Exception e) { Plugin.Log.LogError("Communication satellite setup on load failed: " + e); }
+        }
+    }
+
     [HarmonyPatch(typeof(Manager.GameManager), "EndGameToStartLoadFromFileAndModifySaveGameData")]
     internal static class NewGameMoneyPatch
     {

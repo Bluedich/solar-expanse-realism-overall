@@ -1,0 +1,14 @@
+# Realistic Rockets - starting stockpiles (new games only)
+#
+# One human resource is one person. Vanilla gives the World Government 8,000,000 humans on Earth; the real
+# world population is about 8 billion (7.8 billion in 2020). This is the pool companies recruit from and the
+# market communication satellites around Earth serve (Realistic Economy plugin, [CommSats]).
+# Only the player's own population is subject to life support and natural growth, so the size of this stock
+# costs the World Government nothing.
+enabled: true
+
+EARTH:
+  - company: world_government
+    mode: set
+    resources:
+      id_resource_human: 8000000000

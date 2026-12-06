@@ -227,9 +227,26 @@ The Al-Ice rockets keep their vanilla recipe (aluminium and water).
 Each facility's line in `facilities.yaml` shows its vanilla recipe as a comment. The interstellar crew
 provisioning segment and test/placeholder entries are left alone.
 
+### Communication Satellite Batch (new module)
+
+`module_commsat` makes communication satellites work like the space telescope: a cargo module built on the
+ground, launched, and deployed as the satellite facility (`build_commsat_orbit`) when it is delivered to an
+orbit. In vanilla the satellites had to be built in the orbit itself.
+
+- **One module = one Falcon 9 load of Starlink satellites:** about 24 V2 Mini satellites and their
+  dispenser, **20 t**. That is a full Falcon (20 t) in the orbital payload container. A Stratos carries seven.
+- **Recipe:** 40 t (2× mass, the space-module rule) in the communication-satellite mix: metal 16,
+  electronics 8, silicon 6, plastic 4, and 2 each of glass, rare metal and alloy.
+- **30 days to build**, like the telescope module.
+- **Unlocked by Communication Satellites** (`research_commsats`), together with the satellite facility.
+- Its money cost and the satellites' capacity, income and upkeep come from the Realistic Economy plugin
+  (real Starlink figures; see its README).
+
+The module is hand-written, not generated: `tools/gen_recipes.py` keeps it in its `EXTRA` block.
+
 ## Research
 
-`research.yaml` does three things:
+`research.yaml` does four things:
 
 - **Centaur.** It appends the Centaur to **Early Launch Systems** (`research_lv_main1`), next to the Hawk.
   Companies that already have it (for example in the start save) get the Centaur from the Realistic
@@ -239,6 +256,7 @@ provisioning segment and test/placeholder entries are left alone.
   Construction needs Reusable Launch Vehicles (and On-Site 3D Printing). Improved Stack Assembly, which now
   gates nothing, costs 1,200,000 work-hours instead of 4,080,000. The reasons and the resulting
   tree are in the Starting Tech Rules plugin's README, which applies the same prerequisites early.
+- **Communication Satellites** (`research_commsats`) also unlocks the Communication Satellite Batch module.
 - **Tech-gated facilities.** It says which research unlocks the facilities and modules that vanilla lets
   everyone build without research: mining module → ISRU, ground mines and extractors → Regolith Sifting,
   construction equipment → Planetary Habitats, and so on. It also makes Modular Microgravity
@@ -257,11 +275,15 @@ provisioning segment and test/placeholder entries are left alone.
 
 - `teddit.json`: mod manifest.
 - `resources.yaml`: real-world resource prices.
-- `facilities.yaml`: facility and module recipes (generated).
+- `facilities.yaml`: facility and module recipes (generated), and the Communication Satellite Batch module.
 - `launch_vehicles.yaml`: rocket propellant and recipes.
 - `spacecraft.yaml`: ship masses, tanks and cargo; the Centaur's full definition.
 - `research.yaml`: Centaur unlock; Aluminium-Ice Rockets prerequisite; which research unlocks each tech-gated facility; Life Support tree changes.
-- `facility_placements.yaml` (new games): every company starts with one launch pad on Earth (Launch Pad
+- `starting_resources.yaml` (new games): the World Government's population on Earth is 8 billion instead of
+  8 million. One human resource is one person, and this is the market communication satellites around Earth
+  serve. Only the player's population uses life support or grows, so the larger stock has no upkeep.
+- `facility_placements.yaml` (new games): Solex starts with 2 communication satellite units in Earth orbit,
+  the two Starlink launches flown before 1 January 2020 (60 satellites each, May and November 2019). Also: every company starts with one launch pad on Earth (Launch Pad
   research is removed from everyone's starting tech by the Starting Tech Rules plugin), and NASA,
   Roscosmos and CNSA start with a finished modular station core in Earth orbit (named ISS (Unity),
   ISS (Zvezda) and Tiangong by that plugin). ESA has no station; it starts with one Crew Compartment Type-S

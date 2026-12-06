@@ -52,8 +52,11 @@ Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply
    - **NASA starts with one Falcon on Earth** (`[StartAssets] LaunchVehicles`): the Falcon 9 flights it buys
      from SpaceX. NASA still cannot build Falcons. The game gives Falcon a reusability of 0.5, so this one
      rocket lasts a few flights, each at the Realistic Economy per-flight fee.
-   - **Solex gains Communication Satellites** (`research_commsats`), which unlocks the commsat facility. It
-     already has the prerequisite, Space Telescopes.
+   - **Solex gains Communication Satellites** (`research_commsats`), which unlocks the commsat facility and
+     the Communication Satellite Batch cargo module (`module_commsat`, added by Realistic Rockets): Starlink.
+     Realistic Rockets also starts it with 2 satellite units in Earth orbit.
+     It already has the prerequisite, Space Telescopes. Teddit creates that module only when it applies its
+     YAML, so the plugin rescans the facility list for 90 seconds after each load before locking and granting.
 
    A tech is only given if the company has all its prerequisites; otherwise it is skipped, with a warning
    in the log.

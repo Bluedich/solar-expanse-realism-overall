@@ -184,6 +184,7 @@ def classify(fid):
         'build_interstellar_habitat': 'space_hab', 'build_interstellar_habitat2': 'space_hab', 'build_interstellar_HouseTheCrew2': 'space_hab',
         'build_interstellar_structure': 'structure', 'build_interstellar_structure2': 'structure',
         'build_asteroid_engine_module': 'drive', 'build_asteroid_engine_facility': 'drive',
+        'module_commsat': None,   # ours: defined in EXTRA below
     }
     return table.get(fid, 'UNMAPPED')
 
@@ -210,6 +211,52 @@ for b in re.split(r'\n(?=# )', txt):
     tpl = classify(fid)
     rows.append((fid, name, kind, res, mass, vval, tpl))
     if tpl == 'UNMAPPED': unmapped.append(fid)
+
+# Hand-written definitions of facilities this mod adds; appended to facilities.yaml as they are.
+EXTRA = '''
+# ---- hand-written (kept by tools/gen_recipes.py, EXTRA block): new facilities
+# Communication satellites as a cargo module, like the space telescope: built on the ground, carried to an
+# orbit (20 t, a full Falcon in the orbital payload container) and deployed there as build_commsat_orbit.
+# One module = one Falcon 9 load of Starlink satellites (about 24 V2 Mini with their dispenser). Recipe = 2x mass, commsat
+# template. Its money cost, and the satellites' capacity, income and upkeep, are set by the Realistic Economy
+# plugin ([CommSats] in its config). Unlocked by Communication Satellites (research.yaml).
+module_commsat:
+  facilityType: Module
+  possiblePlacement: Surface
+  name: Communication Satellite Batch
+  description: One launch load of broadband communication satellites. Deliver it to an orbit to deploy the satellites there.
+  iconRef: build_comm_sats
+  isLocked: true
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: InstallationModule
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 30
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 0
+  buildResources:
+    id_resource_metal: 16
+    id_resource_chips: 8
+    id_resource_silicon: 6
+    id_resource_plastic: 4
+    id_resource_glass: 2
+    id_resource_raremetal: 2
+    id_resource_alloy: 2
+  mass: 20
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: false
+  spaceModuleType: None
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+  facilityOrModuleToInstall: build_commsat_orbit
+'''
 
 # ---------- facilities.yaml ----------
 out = io.StringIO()
@@ -249,6 +296,7 @@ for tpl in sorted(by_tpl):
         for k, a in sorted(recipe.items(), key=lambda kv: -kv[1]):
             out.write('    id_resource_%s: %s\n' % (k, a))
         patched += 1
+out.write(EXTRA)
 io.open(os.path.join(OUT_TEDDIT, 'facilities.yaml'), 'w', encoding='utf-8', newline='\n').write(out.getvalue())
 
 # ---------- resources.yaml ----------

@@ -124,12 +124,54 @@ How these were set:
 | HQ upkeep | $100/day | $200,000/day |
 | Research | $300/day | $600,000/day |
 | Colonist income | $0.50 per person per day | $1,000 |
-| Commsat income | income curve | x2000 |
+| Commsat income | income curve | not scaled: real Starlink figures, see below |
 | Price of humans | $200 | $400,000 |
 | Fixed monthly costs, overdraft limit | 0 in this game version | scaled if a future version uses them |
 
 **The World Government is included** because it is the market's counterparty and has to afford real-price
 trades.
+
+## Communication satellites (Starlink)
+
+Communication satellites are the one facility priced in real dollars instead of 2000 × vanilla, because a
+real business gives the numbers. **One unit = one Falcon 9 load of Starlink satellites** (about 24 V2 Mini).
+One human resource is one person.
+
+| | Vanilla (× 2000) | Now | Real-world basis |
+|---|---|---|---|
+| Build cost | $212M | **$25M** | About 24 satellites at about $1M each. The launch is paid separately. |
+| Capacity | 100 people | **25,000 people** | Starlink had about 9 million subscribers on about 9,000 satellites in 2025: about 1,000 per satellite. |
+| Income | curve, $200k a month for the first unit | **$100 per person per month** | What a subscriber pays (2025 revenue of about $10–12B over about 8 million subscribers, hardware and business customers included). |
+| Market | curve up to 1 million people | full price up to **100 million people**, ceiling of $25B a month at 500 million | Analysts put satellite broadband at 50–200 million subscribers. |
+| Upkeep | $0 | **$40,000 a day** ($14.6M a year) | Satellites last about 5 years: replacing them and their launch is about $8M a year. Ground stations, network and support are about $6.6M a year. |
+
+A full unit earns $30M a year for $14.6M of upkeep. With a Falcon reflight ($15M) on top of the $25M build,
+it pays for itself in about 2.6 years. A unit with nobody to serve only costs upkeep.
+
+How the game uses these (unchanged game logic):
+
+- Satellites serve the body their orbit belongs to. Each company's capacity first covers its own people there.
+  Spare capacity then covers other companies' people who have no coverage, and the company with the spare
+  capacity is paid for them.
+- **Around Earth the customers are the World Government's population.** The daily coverage pass
+  (`ObjectInfo.UpdateCommSatsDistribution`) loops over every company's data on the body with no exception
+  for the World Government, and counts each one's human stock there. Checked in a save: the World Government
+  holds its humans as a normal stock on Earth, and its life-support flag, which would zero the count, is off
+  (the life-support update skips every company but the player). Realistic Rockets raises that stock from 8 million to 8 billion in new games
+  (`starting_resources.yaml`), so the market size, not the population, is the limit.
+- All of a company's satellites around one body are paid together, by people served. The income curve is
+  linear up to the market size, so every unit earns the same until then.
+- People with coverage grow up to 10 % faster (vanilla value, unchanged). Only the player's population grows.
+- Off Earth a unit only pays where 25,000 people live: $100 a month is small next to colonist income
+  ($1,000 per person per day).
+
+The satellites come as a cargo module (`module_commsat`, defined by Realistic Rockets) that is built on the
+ground and deployed on delivery to an orbit; the satellite facility can still be built in orbit directly.
+Both cost the same. Solex starts new games with 2 units in Earth orbit (`facility_placements.yaml`).
+
+A satellite registers its capacity with its body when it is loaded or placed. Both can happen before the
+periodic scaling pass on the first load after launching the game, so a prefix on
+`CommSatFacility.OnAfterLoadState` and `set_Enabled` sets the descriptor first.
 
 ## Build costs (facilities, ships, ship parts)
 
@@ -202,6 +244,12 @@ existing values when defaults change, so the file was updated by hand for the ×
 | `ScaleMoneyOfNextLoadedSave` | true | One-shot conversion of an old save, described above. |
 | `LogLaunchFees` | true | Log each per-flight fee. |
 | `[LaunchVehicles] <id>` | see table | `totalBuildCost, perFlightFee`. `auto` = MoneyScale × vanilla build cost. |
+| `[CommSats] Enabled` | true | Real prices for communication satellites. false = 2000 × vanilla, as before. |
+| `[CommSats] BuildCost` | 25000000 | Total build cost of one unit (module or satellite facility). |
+| `[CommSats] Capacity` | 25000 | People one unit serves. |
+| `[CommSats] IncomePerHumanPerMonth` | 100 | Monthly income per person served. |
+| `[CommSats] MarketSize` | 100000000 | People served at the full price, per company and body. Income stops growing at 5× this. |
+| `[CommSats] UpkeepPerDay` | 40000 | Upkeep of one unit in orbit. |
 
 ## UI fixes included
 

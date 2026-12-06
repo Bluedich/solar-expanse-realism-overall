@@ -13,6 +13,9 @@
 # ESA has no station of its own (its ISS part, Columbus, is a module on the US segment) and no crew vehicle
 # research (Crewed Flight is removed from its starting tech). It starts with one Crew Compartment Type-S instead:
 # the Orion it builds with NASA (ESA supplies the service module and gets seats in return).
+#
+# Solex starts with 2 communication satellite units in Earth orbit: the two Starlink launches flown before
+# 1 January 2020 (60 satellites in May 2019 and 60 in November 2019). One unit is one Falcon 9 load.
 enabled: true
 
 EARTH:
@@ -36,6 +39,9 @@ EARTH:
     count: 1
 
 "EARTH [ORBIT]":
+  - company: Solex
+    facility: build_commsat_orbit
+    count: 2
   - company: NASA
     facility: station_modular_construction
     count: 1
