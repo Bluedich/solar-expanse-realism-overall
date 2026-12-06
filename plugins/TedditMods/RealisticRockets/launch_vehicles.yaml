@@ -1,0 +1,116 @@
+# Realistic Rockets - launch vehicles
+#
+# How the game charges a launch (PMTabSchedule.CalculateCostStart):
+#   fuel = costLaunch x (mass lifted / maxPayload) x (surface g / Earth g) x atmosphere factor x bonuses
+# so on Earth, fuel per tonne to orbit = costLaunch / maxPayload.
+# Real chemical rockets need ~20-45 t of propellant per tonne to LEO (Falcon 9 ~21-28, Starship ~31-46).
+# Vanilla ranged from 15 (Sparrow) down to 1 (Condor).
+#
+# Mass lifted = spacecraft dry mass + cargo + fuel loaded into the spacecraft, so the fuel slider
+# still works: every tonne loaded costs costLaunch/maxPayload tonnes of launch fuel.
+#
+# Note: the AI only ever launches on ONE rocket, which must carry ship + cargo + fuel.
+#
+# buildResources = the rocket's physical materials, roughly its dry mass plus ~20 % manufacturing
+# scrap, split into what it is really made of (aluminium-lithium or stainless tanks, superalloy
+# engines, composites, avionics). The money part of the price (total hardware cost, and the
+# per-flight refurbishment fee of reusable rockets) is set in the RealisticEconomy plugin config:
+#   BepInEx\config\local.solarexpanse.realisticeconomy.cfg  ->  [LaunchVehicles]
+
+id_Rocket_RocketType1:     # SPARROW (Soyuz / Atlas V 401 class). Keeps 10 t: exactly a fully fuelled Iris
+  costLaunch: 210          # 150 -> 210  (21 t/t)
+  buildResources:          # was: metal 50
+    id_resource_metal: 40      # aluminium tanks and structure
+    id_resource_steel: 5
+    id_resource_alloy: 4       # engines (superalloys)
+    id_resource_raremetal: 1
+    id_resource_chips: 0.5     # avionics
+
+id_Rocket_RocketType3:     # FALCON - Falcon 9: ~490 t propellant, ~17-23 t to LEO, ~26 t dry first stage
+  maxPayload: 20           # 42 -> 20    (400/20 = 20 t/t)
+  buildResources:          # was: metal 80, raremetal 15
+    id_resource_metal: 70      # aluminium-lithium tanks
+    id_resource_alloy: 10      # 10 Merlin engines (Inconel, copper alloys)
+    id_resource_plastic: 6     # carbon-composite interstage, fairing, legs
+    id_resource_steel: 5
+    id_resource_raremetal: 2   # titanium grid fins
+    id_resource_chips: 1
+
+id_Rocket_RocketType7:     # HAWK - heavy expendable (Atlas V 551 / Delta IV Heavy class)
+  maxPayload: 25           # 200 -> 25   (500/25 = 20 t/t). Exactly a fully fuelled Centaur
+  buildResources:          # was: metal 120
+    id_resource_metal: 90
+    id_resource_steel: 25
+    id_resource_plastic: 15    # composite solid-booster casings and fairing
+    id_resource_alloy: 10
+    id_resource_raremetal: 2
+    id_resource_chips: 1
+
+# EAGLE = Super Heavy booster lifting a fully loaded Stratos (the upper stage).
+# The game puts Stratos in orbit with full tanks for free, so costLaunch also covers the
+# Stratos' own climb to orbit and the tanker flights that would refill it (~30 t/t overall).
+# Realistic Stratos (spacecraft.yaml): 120 t dry + 1,200 t propellant + 150 t cargo = 1,470 t.
+id_Rocket_RocketType4:     # EAGLE (Super Heavy: ~250-300 t of stainless steel, 33 Raptors)
+  maxPayload: 1500         # 800 -> 1500 (a fully loaded Stratos fits on one Eagle, so the AI can fly it)
+  costLaunch: 45000        # 3000 -> 45000 (30 t/t)
+  buildResources:          # was: metal 250, raremetal 25
+    id_resource_steel: 380     # 30X stainless
+    id_resource_alloy: 45      # 33 Raptor engines
+    id_resource_raremetal: 5
+    id_resource_chips: 3
+    id_resource_plastic: 2
+
+# Hidden Eagle twin the game uses to price cyclical (cycler) missions - kept identical to Eagle.
+id_Rocket_ForCycleMision:
+  maxPayload: 1500
+  costLaunch: 45000
+  buildResources:
+    id_resource_steel: 380
+    id_resource_alloy: 45
+    id_resource_raremetal: 5
+    id_resource_chips: 3
+    id_resource_plastic: 2
+
+# CONDOR = advanced fully reusable chemical super-heavy. Vanilla burned 1 t of propellant per tonne
+# of payload (8,000 t for 8,000 t), which no chemical rocket can do. 20 t/t is about the best a
+# chemical rocket gets (better than Eagle's 30 because it carries no tanker campaign).
+lv_chemadvanced:           # CONDOR
+  maxPayload: 1000         # 8000 -> 1000
+  costLaunch: 20000        # 8000 -> 20000 (20 t/t)
+  buildResources:          # was: metal 500, plastic 500, raremetal 100
+    id_resource_steel: 500
+    id_resource_plastic: 250   # carbon composites
+    id_resource_alloy: 100
+    id_resource_raremetal: 40
+    id_resource_chips: 10
+
+# Nuclear-thermal launchers: aluminium hydrogen tanks, steel structure and shielding, refractory
+# reactor and nozzle alloys, and the first reactor core (enriched uranium). Propellant unchanged.
+lv_nuke_small:             # PELICAN
+  buildResources:          # was: metal 400, raremetal 50, uran 40
+    id_resource_metal: 250
+    id_resource_steel: 150
+    id_resource_alloy: 60
+    id_resource_raremetal: 20
+    id_resource_uran: 15
+    id_resource_chips: 5
+
+lv_nuke_mid:               # MAGPIE
+  buildResources:          # was: steel 500, raremetal 100, uran 100
+    id_resource_steel: 450
+    id_resource_metal: 250
+    id_resource_alloy: 150
+    id_resource_raremetal: 60
+    id_resource_uran: 40
+    id_resource_chips: 10
+
+lv_nuke_large:             # TERATORN
+  buildResources:          # was: steel 1000, alloy 100, uran 200
+    id_resource_steel: 1000
+    id_resource_metal: 400
+    id_resource_alloy: 300
+    id_resource_raremetal: 120
+    id_resource_uran: 100
+    id_resource_chips: 20
+
+# Al-Ice rockets (aluminium powder + water ice) keep their vanilla recipe: metal and water.

@@ -1,0 +1,157 @@
+# Realistic Rockets - research
+#
+# replaceUnlocks: false appends to the existing unlocks; true replaces them.
+#
+# Research unlocks only take effect at the moment a research completes. Companies that already finished a
+# research (e.g. in the start save) get its new unlocks from the plugins on load: RealisticSpacecraft for
+# ships, Starting Tech Rules (plugins\SolexOnlyReusables) for the facilities listed below. That plugin also
+# locks those facilities, which are otherwise buildable without any research.
+
+research_lv_main1:         # EARLY LAUNCH SYSTEMS: also the Centaur, the Hawk's matching spacecraft
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockSpacecraftType
+      id: spacecraft_chem_mid
+
+# ---------------------------------------------------------------- tech-gated facilities and modules
+# In 2020 nobody had off-world mining, construction or habitats, orbital shipyards or refineries, or
+# industrial-scale RTGs and batteries, so these need research. Free from the start: HQ, research lab,
+# observatory, Earth mining facility, probe, ground probe, space telescope module.
+
+research_mine_1:           # IN-SITU RESOURCE UTILIZATION: only the mobile kit (mines moved to Regolith Sifting)
+  replaceUnlocks: true
+  unlocks:
+    - action: UnlockFacility
+      id: module_metalmining
+    - action: UnlockFacility
+      id: module_icemining
+    - action: UnlockFacility
+      id: module_raremining
+    - action: UnlockFacility
+      id: module_fuel
+
+research_mine_2:           # REGOLITH SIFTING: every ground extractor (keeps its mining-efficiency bonus)
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: build_metalmine
+    - action: UnlockFacility
+      id: build_icemine
+    - action: UnlockFacility
+      id: build_raremine
+    - action: UnlockFacility
+      id: build_carbonmine
+    - action: UnlockFacility
+      id: build_siliconmine
+    - action: UnlockFacility
+      id: build_co2mine
+    - action: UnlockFacility
+      id: build_fuelmine
+    - action: UnlockFacility
+      id: build_hydrogenmine
+    - action: UnlockFacility
+      id: build_nitrogenmine
+    - action: UnlockFacility
+      id: build_noblegasmine
+    - action: UnlockFacility
+      id: build_oxygenmine
+
+research_lifesup_9:        # PLANETARY HABITATS (root; children: Regolith Shielding, On-Site 3D Printing)
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: module_construction
+
+research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE: moved to the root, next to Planetary Habitats
+  requirementsResearch:
+    - research_category_lifesup
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: build_space_construction
+    - action: UnlockFacility
+      id: module_space_construction_cargo
+    - action: UnlockFacility
+      id: build_space_drydock
+    - action: UnlockFacility
+      id: build_space_fuel
+
+research_lifesup_8:        # SPIN-GRAV HABITATION: now follows the station branch instead of Planetary Habitats
+  requirementsResearch:
+    - research_station_modular
+
+research_lifesup_6:        # IMPROVED ATMOSPHERE RECYCLING
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: module_habitat
+
+research_lifesup_12:       # ON-SITE 3D PRINTING: new vehicle assembly buildings
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: build_veh_assembly
+
+research_lifesup_14:       # IN-ORBIT PRODUCTION
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: module_station_drydock
+
+research_chem_main4:       # HYDROLOX: water electrolysis and propellant production
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: build_electrolysis
+    - action: UnlockFacility
+      id: build_fuel
+    - action: UnlockFacility
+      id: module_station_fuel_prod
+
+research_power_solar1:     # SOLAR CELL ARRAYS: grid-scale batteries
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: build_power_battery
+    - action: UnlockFacility
+      id: module_station_power_batery
+
+research_category_nukepower:  # NUCLEAR POWER: the (industrial-size) RTG and Earth fissile extraction
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: module_power
+    - action: UnlockFacility
+      id: build_earthnuke
+
+research_fusionpower_1:    # FUSION THEORY
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: build_earthhe3
+
+research_category_terraforming:  # TERRAFORMING: resource release stations
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: build_carbon_deposition
+    - action: UnlockFacility
+      id: build_co2_deposition
+    - action: UnlockFacility
+      id: build_hel3_deposition
+    - action: UnlockFacility
+      id: build_hydrogen_deposition
+    - action: UnlockFacility
+      id: build_metal_deposition
+    - action: UnlockFacility
+      id: build_nitrogen_deposition
+    - action: UnlockFacility
+      id: build_noblegas_deposition
+    - action: UnlockFacility
+      id: build_oxygen_deposition
+    - action: UnlockFacility
+      id: build_raremetal_deposition
+    - action: UnlockFacility
+      id: build_silicon_deposition
+    - action: UnlockFacility
+      id: build_uran_deposition

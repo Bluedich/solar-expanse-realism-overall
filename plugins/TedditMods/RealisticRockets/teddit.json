@@ -1,0 +1,10 @@
+{
+    "id": "local.realistic-rockets",
+    "name": "Realistic Rockets",
+    "version": "0.1.0",
+    "author": "local",
+    "description": "Real-world launch propellant per tonne to orbit, realistic spacecraft masses/tanks/cargo, and a buildable Centaur for the Hawk. Companion plugins: RealisticEconomy (money) and RealisticSpacecraft (engines, research bonuses, unlocks).",
+    "workshopId": "",
+    "preview": "",
+    "tags": []
+}

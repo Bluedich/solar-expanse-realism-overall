@@ -1,0 +1,23 @@
+# Realistic Rockets - starting facilities (new games only)
+#
+# Launch Pad research is removed from every company's starting tech (Starting Tech Rules plugin,
+# plugins\SolexOnlyReusables), so nobody can build new pads until they research it again (~29 months).
+# In vanilla no company starts with a pad either; here every company gets exactly one on Earth.
+enabled: true
+
+EARTH:
+  - company: Solex
+    facility: build_launch_pad
+    count: 1
+  - company: NASA
+    facility: build_launch_pad
+    count: 1
+  - company: ESA
+    facility: build_launch_pad
+    count: 1
+  - company: CNSA
+    facility: build_launch_pad
+    count: 1
+  - company: Roscosmos
+    facility: build_launch_pad
+    count: 1

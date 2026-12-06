@@ -1,0 +1,84 @@
+# Realistic Rockets - spacecraft
+#
+# How the game builds a ship's stats (completed hull designs):
+#   mass / fuel / cargo / life support = hull base values (the parts add nothing)
+#   thrust / exhaust velocity          = the ENGINE part only (hull base is 0)
+# Teddit writes mass, fuelCapacity, cargoCapacity and maxLifeSupport into the hull base, so they are set
+# here. Thrust and exhaust velocity live on the engine parts, which Teddit cannot edit: they are set by the
+# RealisticSpacecraft plugin (plugins\RealisticSpacecraft).
+#
+# Units: tonnes, newtons, km/s. "Dry" = mass without propellant or cargo.
+# Rule used: near-term ships copy a real vehicle; speculative ships keep their capacities but get
+# realistic dry-mass fractions (tanks, reactors, radiators and habitats are heavy).
+
+# --- Near-term (real analogues) -------------------------------------------------------------------
+
+spacecraft_chem_small:     # IRIS = Fregat-class storable upper stage + probe bus (Sparrow's ship)
+  mass: 0.9                # dry 1 -> 0.9   (Fregat-M: 0.93 t)
+  fuelCapacity: 7          # 20 -> 7        (Fregat-M: 7.1 t). Full ship 0.9 + 7 + 2 = 9.9 t fits a Sparrow (10 t)
+  cargoCapacity: 2         # unchanged. Delta-v: 4.0 km/s with 2 t, 5.0 with 1 t, 7.1 empty
+
+spacecraft_chem_mid:       # CENTAUR = hydrolox upper stage / space tug, designed to ride a Hawk (25 t)
+  isLocked: false          # unlocked by Early Launch Systems together with the Hawk (research.yaml)
+  canByBuildByUser: true
+  engineType: chemical
+  fuelType: id_resource_fuel
+  mass: 2.3                # Centaur III dry: 2.25 t
+  fuelCapacity: 18         # Centaur III carries 20.8 t; 18 t leaves room for cargo on a Hawk
+  cargoCapacity: 4.5       # full ship 2.3 + 18 + 4.5 = 24.8 t <= Hawk 25 t
+  exhaustV: 4.41           # RL10C-1, Isp 450 s (was 8.25, a nuclear-class figure)
+  thrust: 101800           # RL10C-1: 101.8 kN
+  maxLifeSupport: 0        # uncrewed
+  reusability: 0           # expendable, like Iris
+  timeToBuildInDays: 60
+  buildResources:          # nothing in vanilla (it was never meant to be built). ~2x dry mass:
+    id_resource_steel: 3.5     # stainless balloon tanks
+    id_resource_alloy: 0.6     # RL10 engine
+    id_resource_plastic: 0.3   # tank insulation
+    id_resource_chips: 0.2     # avionics
+  # Delta-v: 5.7 km/s with 4.5 t of cargo (TLI + lunar orbit, or a Mars transfer), 9.6 km/s empty.
+
+spacecraft_chem_large:     # STRATOS = Starship upper stage (rides on Eagle = Super Heavy)
+  mass: 120                # 40 -> 120  (Starship dry ~100-120 t)
+  fuelCapacity: 1200       # 1000 -> 1200 (Starship ~1,200 t of methalox)
+  cargoCapacity: 150       # 100 -> 150 (100-150 t to orbit). Full ship 1,470 t -> Eagle payload 1,500 t
+
+spacecraft_chem_mid2:      # SELENE = solar-electric (Hall thruster) cargo tug
+  mass: 6                  # 2 -> 6     (~600 kW of advanced solar arrays + thrusters + bus)
+  fuelCapacity: 4          # 10 -> 4    (xenon/krypton; real electric tugs are 20-40 % propellant)
+  cargoCapacity: 5         # unchanged. Delta-v: 6.2 km/s full, 10.2 km/s empty (Hall, 20 km/s)
+
+spacecraft_electric_metis: # METIS = Dawn-class ion probe
+  mass: 1.2                # 1 -> 1.2
+  fuelCapacity: 0.5        # 50 -> 0.5  (Dawn carried 0.43 t of xenon; 50 t was more than a year of world output)
+
+spacecraft_electric_small: # HERMES = nuclear-electric crewed ship (AI only)
+  mass: 150                # 55 -> 150  (multi-MW reactor + radiators + rotating habitat)
+  fuelCapacity: 100        # 300 -> 100
+  cargoCapacity: 100       # 300 -> 100
+
+# --- Speculative (capacities kept, dry mass made realistic) ---------------------------------------
+
+spacecraft_electric_mid:   # HECATE = nuclear-electric (MPD) heavy cargo hauler
+  mass: 150                # 30 -> 150  (a ~10 MWe reactor + radiators at ~10-15 kg/kW)
+
+spacecraft_nuke_small:     # PROMETHEUS = solid-core nuclear thermal (NERVA/Phoebus class)
+  mass: 220                # 50 -> 220  (hydrogen tanks alone are ~15 % of 1,000 t of LH2, + reactor, shield, habitat)
+
+spacecraft_nuke_mid:       # HEPHAISTOS = gas-core nuclear thermal
+  mass: 300                # 100 -> 300
+
+spacecraft_nuke_large:     # ARIANE = nuclear salt-water / fission-fragment class
+  mass: 500                # 200 -> 500
+
+spacecraft_nuke_nolv:      # CRONOS = Orion nuclear-pulse ship (launches without a rocket)
+  mass: 1500               # 700 -> 1,500 (the 4,000 t Orion study needed ~1,600 t of plate, absorbers, structure)
+
+spacecraft_fusion_small:   # NIKE
+  mass: 600                # 400 -> 600
+
+spacecraft_fusion_mid:     # SIRIUS
+  mass: 800                # 500 -> 800
+
+spacecraft_fusion_large:   # ZEUS
+  mass: 1500               # 1,000 -> 1,500
