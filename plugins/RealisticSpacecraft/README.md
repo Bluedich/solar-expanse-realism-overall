@@ -2,7 +2,8 @@
 
 A BepInEx 5 plugin for Solar Expanse. It works together with the Teddit mod **Realistic Rockets**, which
 sets ship masses, tanks and cargo; the full ship table is in that mod's README. This plugin does what
-Teddit cannot: sections 1 to 4 change data, section 5 changes the mission planner's launch rules.
+Teddit cannot: sections 1 to 4 change data, section 5 changes the mission planner's launch rules, section 6
+changes what a crew member weighs.
 
 ## 1. Engine parts: exhaust velocity and thrust
 
@@ -163,6 +164,21 @@ so.
 Where Launch Fix relied on Harmony priorities to order several patches on one method, the rules are merged
 into one patch method that runs them in that order.
 
+## 6. Crew mass
+
+A person aboard a crew module counts **0.1 t** of payload (`[Crew] MassPerPersonTonnes`). Vanilla counts 1 t
+per person: `Cargo.get_cargoMass` returns module mass + crew count, and the value is hard-coded, so Teddit
+cannot change it.
+
+Why 0.1 t: a person is about 80 kg, and a flight suit and personal effects bring that to roughly 100 kg. The
+seat, cabin and life-support hardware are the crew module's own mass, and food, water and air are the
+supplies cargo, so neither belongs in the per-person figure. At 1 t each, a full crew outweighed its module.
+
+The plugin multiplies the crew term in that getter, so payload checks, free cargo space and fuel
+calculations all follow. The planner's cargo row computes its own text, so it is patched separately and
+shows crew modules with one decimal (vanilla truncates to whole tonnes). Setting the value to 1 leaves the
+game unpatched. Only mass changes: crew counts, life support and supply needs are untouched.
+
 ## Config
 
 `BepInEx\config\local.solarexpanse.realisticspacecraft.cfg` (created on the first launch). Restart the game
@@ -177,6 +193,7 @@ after editing.
 | `[ShipRecipes] <ship id>` | `resource:tonnes`, comma-separated | Resource = id without `id_resource_`. |
 | `[ShipRecipes] StripFromParts` | resource names | Default `hel3`. |
 | `[LaunchRules]` | `true`/`false` per rule, plus the atmosphere penalty list | `Enabled` is the master switch. See section 5. |
+| `[Crew] MassPerPersonTonnes` | tonnes | Default 0.1. Vanilla is 1. See section 6. |
 
 ## Build
 

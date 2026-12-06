@@ -13,6 +13,7 @@
 //      granted.
 //   4. Launch rules: mission-planner fixes for the player's launches (payload and fuel checks, fuel from
 //      orbit, no-rocket launches, tooltips). They live in LaunchRules.cs.
+//   5. Crew mass: a person aboard a crew module counts 0.1 t of payload instead of vanilla's 1 t.
 // All values are absolute, so re-applying is harmless. Written for C# 5 (.NET Framework csc.exe).
 
 using System;
@@ -20,6 +21,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using System.Reflection.Emit;
 using BepInEx;
 using BepInEx.Configuration;
 using BepInEx.Logging;
@@ -42,6 +44,7 @@ namespace RealisticSpacecraft
         internal static readonly List<string[]> ExtraUnlocks = new List<string[]>(); // research, action, id
         internal static readonly Dictionary<string, Dictionary<string, double>> ShipRecipes = new Dictionary<string, Dictionary<string, double>>();
         internal static readonly HashSet<string> StripFromParts = new HashSet<string>();
+        public static double CrewMass = 0.1; // tonnes per person; read by the CrewMassPatch transpiler
 
         // Total build materials per completed ship design (~2x dry mass: typical aerospace buy-to-fly ratio),
         // split by what the ship is really made of. Vanilla piled 20 t of steel into a 1 t probe bus.
@@ -147,11 +150,17 @@ namespace RealisticSpacecraft
                 if (p.Length == 3) ExtraUnlocks.Add(new[] { p[0].Trim(), p[1].Trim(), p[2].Trim() });
             }
 
+            CrewMass = Config.Bind("Crew", "MassPerPersonTonnes", 0.1,
+                "Payload mass of one person aboard a crew module, in tonnes. Vanilla counts 1 t per person. " +
+                "0.1 t is a person with suit, seat and personal effects; supplies are separate cargo. 1 leaves the game unpatched.").Value;
+            if (CrewMass < 0) CrewMass = 0;
+
             bool launchRules = LaunchRules.Bind(Config);
 
             if (!enabled.Value) { Log.LogInfo(Name + " disabled in config."); return; }
             Harmony h = new Harmony(Guid);
             List<Type> patches = new List<Type> { typeof(ApplyPatch), typeof(UnlockReconcilePatch) };
+            if (CrewMass != 1.0) { patches.Add(typeof(CrewMassPatch)); patches.Add(typeof(CrewMassTextPatch)); }
             if (launchRules) { patches.AddRange(LaunchRules.PatchTypes); LaunchRules.LogApplied(); }
             foreach (Type t in patches)
             {
@@ -432,6 +441,59 @@ namespace RealisticSpacecraft
             {
                 Plugin.Log.LogError("Realistic Spacecraft update failed: " + e);
                 next = Time.unscaledTime + 30f;
+            }
+        }
+    }
+
+    // Crew mass. Cargo.get_cargoMass returns module mass + crewValue for a crew module, i.e. 1 t per person.
+    // Multiply the crew term by Plugin.CrewMass. Payload limits, free cargo space and fuel all read this getter.
+    [HarmonyPatch(typeof(Game.ObjectInfoDataScripts.Cargo), "cargoMass", MethodType.Getter)]
+    internal static class CrewMassPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            FieldInfo crewValue = AccessTools.Field(typeof(Game.ObjectInfoDataScripts.Cargo), "crewValue");
+            FieldInfo crewMass = AccessTools.Field(typeof(Plugin), "CrewMass");
+            List<CodeInstruction> code = new List<CodeInstruction>(instructions);
+            int hits = 0;
+            for (int i = 0; i + 2 < code.Count; i++)
+            {
+                if (code[i].opcode == OpCodes.Ldfld && crewValue.Equals(code[i].operand) &&
+                    code[i + 1].opcode == OpCodes.Conv_R8 && code[i + 2].opcode == OpCodes.Add)
+                {
+                    code.Insert(i + 2, new CodeInstruction(OpCodes.Ldsfld, crewMass));
+                    code.Insert(i + 3, new CodeInstruction(OpCodes.Mul));
+                    hits++;
+                    i += 3;
+                }
+            }
+            if (hits == 1) Plugin.Log.LogInfo("Crew mass: " + Plugin.CrewMass.ToString(CultureInfo.InvariantCulture) + " t per person (vanilla 1).");
+            else Plugin.Log.LogError("Crew mass: expected 1 crew term in Cargo.get_cargoMass, found " + hits + ". Crew mass may be unchanged.");
+            return code;
+        }
+    }
+
+    // The cargo row in the mission planner computes its own text: (int)(module mass + crew slider).
+    // Show the same mass the game now uses, with one decimal.
+    [HarmonyPatch(typeof(ResorceRow), "UpdateTextWeight")]
+    internal static class CrewMassTextPatch
+    {
+        private static void Postfix(ResorceRow __instance)
+        {
+            try
+            {
+                Traverse row = Traverse.Create(__instance);
+                if (!row.Property("CrewModuleOn").GetValue<bool>()) return;
+                TMPro.TextMeshProUGUI text = row.Field("moduleWeightMeshPro").GetValue<TMPro.TextMeshProUGUI>();
+                Game.ObjectInfoDataScripts.Cargo cargo = row.Field("cargo").GetValue<Game.ObjectInfoDataScripts.Cargo>();
+                UnityEngine.UI.Slider slider = row.Field("sliderCrew").GetValue<UnityEngine.UI.Slider>();
+                if (text == null || cargo == null || slider == null || cargo.moduleData == null) return;
+                double mass = cargo.moduleData.GetMass(Manager.GameManager.Instance.Player) + slider.value * Plugin.CrewMass;
+                text.text = mass.ToString("0.#", CultureInfo.InvariantCulture);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Crew mass text failed: " + e);
             }
         }
     }
