@@ -39,14 +39,22 @@ Real chemical rockets burn about 20–45 t of propellant per tonne delivered to 
 | Hawk (`id_Rocket_RocketType7`) | maxPayload 200 | **25** | 2.5 → **20** | Normal heavy expendable. 25 t exactly fits a fully fuelled **Centaur** (24.8 t). |
 | Eagle (`id_Rocket_RocketType4`) | maxPayload 800, costLaunch 3,000 | **1,500 / 45,000** | 3.75 → **30** | Super Heavy lifting a full Stratos (1,470 t). |
 | Hidden Eagle twin (`id_Rocket_ForCycleMision`) | same as Eagle | **1,500 / 45,000** | 30 | Prices cycler missions, so it must match Eagle. |
-| Condor (`lv_chemadvanced`) | maxPayload 8,000, costLaunch 8,000 | **1,000 / 20,000** | 1 → **20** | 1 t per tonne is impossible for any chemical rocket. |
+| Condor (`lv_chemadvanced`) | maxPayload 8,000, costLaunch 8,000 | **1,500 / 30,000** | 1 → **20** | 1 t per tonne is impossible for any chemical rocket. 1,500 t fits a full Stratos (1,470 t). |
 
 **Eagle and Stratos.** Eagle is the Super Heavy booster and Stratos is the Starship upper stage. The game
 puts Stratos in orbit with full tanks, so Eagle's 30 t per tonne also covers Stratos' own climb and the
 tanker flights a real Starship needs to refuel in orbit.
 
-**Condor** is the next-generation fully reusable super-heavy. 20 t per tonne is about the best a chemical
-rocket can do, and it beats Eagle's 30 because it doesn't include a tanker campaign.
+**Condor** is the next-generation fully reusable super-heavy, unlocked by Polynitrogen Fuel.
+
+- **20 t of propellant per tonne.** That matches the best expendable rockets (Saturn V, Falcon 9). Full
+  reuse normally costs more (Starship needs about 31–46), so this relies on the advanced propellant. It
+  beats Eagle's 30 because it doesn't include a tanker campaign.
+- **1,500 t of payload,** the same as Eagle, so a fully loaded Stratos fits on one Condor and the AI can
+  fly it. Its advantage over Eagle is cost per tonne, not size. 30,000 t of propellant is about 6×
+  Starship, the scale of the 1960s Sea Dragon concept.
+- **Exhaust velocity 10 → 4.5 km/s** (Isp about 460 s, hydrolox class). Vanilla's 10 km/s is beyond any
+  chemical propellant. The game only shows this number; it doesn't use it for launches.
 
 **Unchanged:**
 
@@ -62,6 +70,7 @@ rocket can do, and it beats Eagle's 30 because it doesn't include a tanker campa
 | Hawk | 25 t | Centaur | 2.3 + 18 + 4.5 = 24.8 t |
 | Falcon | 20 t | Selene, or Iris with more cargo | 6 + 4 + 5 = 15 t |
 | Eagle | 1,500 t | Stratos | 120 + 1,200 + 150 = 1,470 t |
+| Condor | 1,500 t | Stratos | 120 + 1,200 + 150 = 1,470 t |
 
 ---
 
@@ -157,7 +166,7 @@ made of.
 | Falcon | metal 80, rare metal 15 | metal 70 (Al-Li tanks), alloy 10 (Merlins), plastic 6 (composites), steel 5, rare metal 2, chips 1 |
 | Hawk | metal 120 | metal 90, steel 25, plastic 15 (booster casings), alloy 10, rare metal 2, chips 1 |
 | Eagle | metal 250, rare metal 25 | steel 380 (stainless), alloy 45 (33 Raptors), rare metal 5, chips 3, plastic 2 |
-| Condor | metal 500, plastic 500, rare metal 100 | steel 500, plastic 250, alloy 100, rare metal 40, chips 10 |
+| Condor | metal 500, plastic 500, rare metal 100 | steel 1,000, plastic 500, alloy 200, rare metal 80, chips 20 (about 1,500 t dry: 5 % of its propellant, against Starship's 7 %) |
 | Pelican | metal 400, rare metal 50, uranium 40 | metal 250, steel 150, alloy 60, rare metal 20, uranium 15, chips 5 |
 | Magpie | steel 500, rare metal 100, uranium 100 | steel 450, metal 250, alloy 150, rare metal 60, uranium 40, chips 10 |
 | Teratorn | steel 1,000, alloy 100, uranium 200 | steel 1,000, metal 400, alloy 300, rare metal 120, uranium 100, chips 20 |

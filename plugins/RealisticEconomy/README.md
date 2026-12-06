@@ -94,7 +94,7 @@ per-flight fee on every launch, for refurbishment, expended parts and operations
 | Pelican | $320M (auto) | $18.4M | $9M (3,000 t H2) | 23k | 250 | x91 | 33 % |
 | Magpie | $660M (auto) | $29.5M | $14.4M | 11k | 120 | x91 | 33 % |
 | Teratorn | $1.8B (auto) | $92M | $45M | 6.9k | 75 | x91 | 33 % |
-| Condor | $2.0B (auto) | $2M | $8M (20,000 t) | 10k | 70 | x143 | 80 % |
+| Condor | $2.0B (auto) | $10M | $12M (30,000 t) | 14.7k | 70 | x210 | 55 % |
 | Al-Ice (small / heavy) | $10M / $25M (auto) | — | — | 250k | 125 | x2,000 | — |
 
 "auto" means MoneyScale × vanilla build cost. Vanilla $/t counts the hardware of expendables and only the
@@ -107,8 +107,12 @@ How these were set:
   refurbishment and recovery. Reused, it is about 5× cheaper per tonne than the Sparrow.
 - **Eagle (Super Heavy):** about $90M to build, with an $18M fee per launch. Propellant is half the
   marginal cost, like Starship's targets.
-- **Speculative launchers:** their fees keep their vanilla cost per tonne relative to Eagle, which preserves
-  the vanilla progression.
+- **Speculative nuclear launchers:** their fees keep their vanilla cost per tonne relative to Eagle, which
+  preserves the vanilla progression.
+- **Condor:** can't follow that rule. Its real propellant alone ($8k/t) costs more than the rule allows
+  ($6.4k/t). Its $10M fee is about half Eagle's for the same 1,500 t payload: a next-generation design
+  that is cheaper to turn around, but not by a token amount. At $14.7k/t it is about 40 % cheaper per
+  tonne than Eagle, but now dearer than the Magpie ($11k/t). In vanilla it was the cheapest rocket of all.
 
 ## What is multiplied by 2000
 
@@ -166,7 +170,7 @@ custom designs are priced consistently, and the hull carries the rest of the shi
    costs fall:
    - Falcon: x1,136.
    - Eagle and the nuclear launchers: x91.
-   - Condor: x143.
+   - Condor: x210.
 
    Once you have Eagle, launches are about 15–20× cheaper relative to the rest of the economy than in
    vanilla. That is the "Starship effect". If the late game feels too easy, raise the fees.

@@ -85,8 +85,8 @@ namespace RealisticEconomy
                 "Magpie (speculative nuclear). Same rule (~$11k/t)." },
             new[] { "lv_nuke_large", "auto, 92000000",
                 "Teratorn (speculative nuclear). Same rule (~$6.9k/t)." },
-            new[] { "lv_chemadvanced", "auto, 2000000",
-                "Condor (advanced chemical, 1,000 t at 20 t/t). $8M fuel + $2M fee = ~$10k per tonne, below Eagle." },
+            new[] { "lv_chemadvanced", "auto, 10000000",
+                "Condor (advanced chemical, 1,500 t at 20 t/t). $12M fuel + $10M fee = ~$14.7k per tonne, below Eagle." },
         };
 
         private void Awake()

@@ -71,18 +71,23 @@ id_Rocket_ForCycleMision:
     id_resource_chips: 3
     id_resource_plastic: 2
 
-# CONDOR = advanced fully reusable chemical super-heavy. Vanilla burned 1 t of propellant per tonne
-# of payload (8,000 t for 8,000 t), which no chemical rocket can do. 20 t/t is about the best a
-# chemical rocket gets (better than Eagle's 30 because it carries no tanker campaign).
+# CONDOR = advanced fully reusable chemical super-heavy (needs Polynitrogen Fuel). Vanilla burned 1 t
+# of propellant per tonne of payload (8,000 t for 8,000 t), which no chemical rocket can do. 20 t/t
+# matches the best expendable rockets (Saturn V, Falcon 9); full reuse normally costs more (Starship
+# ~31-46), so this relies on the advanced propellant. Better than Eagle's 30 because it carries no
+# tanker campaign.
+# 1,500 t of payload fits a fully loaded Stratos (1,470 t), so the AI can fly it on a Condor.
+# 30,000 t of propellant is about 6x Starship, the scale of the Sea Dragon concept.
 lv_chemadvanced:           # CONDOR
-  maxPayload: 1000         # 8000 -> 1000
-  costLaunch: 20000        # 8000 -> 20000 (20 t/t)
+  maxPayload: 1500         # 8000 -> 1500
+  costLaunch: 30000        # 8000 -> 30000 (20 t/t)
+  exhaustV: 4.5            # 10 -> 4.5 km/s (Isp ~460 s, hydrolox class). Shown in the UI only
   buildResources:          # was: metal 500, plastic 500, raremetal 100
-    id_resource_steel: 500
-    id_resource_plastic: 250   # carbon composites
-    id_resource_alloy: 100
-    id_resource_raremetal: 40
-    id_resource_chips: 10
+    id_resource_steel: 1000    # ~1,500 t dry + 20 % scrap: 5 % of its propellant (Starship ~7 %; bigger tanks are lighter per tonne)
+    id_resource_plastic: 500   # carbon composites
+    id_resource_alloy: 200     # engines
+    id_resource_raremetal: 80
+    id_resource_chips: 20
 
 # Nuclear-thermal launchers: aluminium hydrogen tanks, steel structure and shielding, refractory
 # reactor and nozzle alloys, and the first reactor core (enriched uranium). Propellant unchanged.

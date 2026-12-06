@@ -10,7 +10,7 @@ new = {
     'lv_nuke_small': 'auto, 18400000',
     'lv_nuke_mid': 'auto, 29500000',
     'lv_nuke_large': 'auto, 92000000',
-    'lv_chemadvanced': 'auto, 2000000',
+    'lv_chemadvanced': 'auto, 10000000',
 }
 t = io.open(path, encoding='utf-8-sig').read()
 for k, v in new.items():
