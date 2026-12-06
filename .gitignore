@@ -1,0 +1,25 @@
+# Track only our own mods. Everything else in BepInEx (core, Workshop mods, logs, caches) is ignored.
+/*
+!/.gitignore
+!/README.md
+!/tools/
+
+!/config/
+/config/*
+!/config/local.solarexpanse.realisticeconomy.cfg
+!/config/local.solarexpanse.realisticspacecraft.cfg
+!/config/hugos.solarexpanse.solexonlyreusables.cfg
+
+!/plugins/
+/plugins/*
+!/plugins/RealisticEconomy/
+!/plugins/RealisticSpacecraft/
+!/plugins/SolexOnlyReusables/
+!/plugins/SpacecraftStatsDump/
+!/plugins/TedditMods/
+/plugins/TedditMods/*
+!/plugins/TedditMods/RealisticRockets/
+
+# Build outputs (rebuild with each plugin's src\build.ps1)
+*.dll
+*.pdb
