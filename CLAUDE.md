@@ -12,7 +12,7 @@ mod, and update it (with the real-world reasoning) in the same change.
 |---|---|
 | `plugins/TedditMods/RealisticRockets/` | Teddit YAML: prices, launch vehicles, spacecraft, recipes, research unlocks, starting placements |
 | `plugins/RealisticEconomy/` | Plugin: rocket prices, per-flight fees, MoneyScale |
-| `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation |
+| `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation, launch rules (`LaunchRules.cs`, our rewrite of the Launch Fix mod) |
 | `plugins/SolexOnlyReusables/` | Plugin "Starting Tech Rules": starting tech, facility locks, tech-tree changes |
 | `plugins/SpacecraftStatsDump/` | Temporary diagnostic plugin |
 | `config/*.cfg` | Our plugins' configs (tracked) |

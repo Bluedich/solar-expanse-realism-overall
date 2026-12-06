@@ -1,8 +1,8 @@
 # Realistic Spacecraft
 
 A BepInEx 5 plugin for Solar Expanse. It works together with the Teddit mod **Realistic Rockets**, which
-sets ship masses, tanks and cargo; the full ship table is in that mod's README. This plugin does the three
-things Teddit cannot.
+sets ship masses, tanks and cargo; the full ship table is in that mod's README. This plugin does what
+Teddit cannot: sections 1 to 4 change data, section 5 changes the mission planner's launch rules.
 
 ## 1. Engine parts: exhaust velocity and thrust
 
@@ -112,6 +112,57 @@ unlock that its completed research should give. It also grants `ExtraUnlocks` fr
 default is **Early Launch Systems → Centaur**, so every company that has the Hawk also gets the Centaur.
 The log lists what was granted.
 
+## 5. Launch rules (mission planner)
+
+Fixes to how the planner checks and prices the **player's** launches. AI companies keep the vanilla rules,
+because the AI plans against them. The code is in `src\LaunchRules.cs`.
+
+These rules reproduce the behaviour of the third-party mod **Launch Fix** (`com.launchfix` 0.1.0), rewritten
+here so the mods do not depend on it. **Do not install Launch Fix as well**: both would change the same
+numbers twice. If its DLL is found under `plugins`, the launch rules switch themselves off and the log says
+so.
+
+| Rule (`[LaunchRules]` key) | What it does | Why |
+|---|---|---|
+| `LvPayloadCheck` | A rocket must lift the ship's dry mass, cargo, supplies and the propellant loaded on the ground. When the game trims fuel to the minimum, the fuel slider is also capped at what the rocket can lift. | Vanilla checks cargo only, so a 10 t rocket could launch a 1,470 t Stratos. Realistic Rockets sizes each rocket to its ship, which only means something with this check. |
+| `OrbitFuelCredit` | A ship launched on a rocket from a body with a low-orbit station fills its tanks from the station's stock first. Only the rest rides on the rocket, counts against its payload and adds launch fuel. | This is orbital refuelling: Starship cannot leave Earth orbit without it. |
+| `LvOrbitTransfer` | No ship delta-v is charged when the rocket launches it to the low orbit of the body it starts from. | The rocket does that whole trip. Vanilla also bills the ship a transfer burn. |
+| `LvGravityCost` | Surface gravity scales a rocket's launch fuel once. | Vanilla divides payload capacity by gravity and also multiplies the fuel by it, so gravity counts squared. |
+| `AtmospherePenalty` | Kinetic launchers lose payload in an atmosphere. `AtmospherePayloadPenalty` lists `launcher id:factor`; payload is multiplied by the factor at `AtmosphereReferencePressure` (1.2), is unchanged in vacuum and is linear in between. Defaults: Rotary Launcher and Magnetic Launch Rails keep 5 %. | A projectile leaving a spin or rail launcher at orbital speed in dense air loses most of it to drag and heating. These launchers belong on airless bodies. |
+| `SelfLaunchFuelCheck` | A ship launching without a rocket is blocked when launch fuel + transfer fuel exceed its tanks. | Vanilla lets it go with fuel it cannot hold. |
+| `SelfLaunchDv` | For a launch without a rocket, fuel comes from two rocket-equation burns on the mass actually loaded: the climb to low orbit (circular orbital speed at the surface), then the transfer. | Vanilla charges a fixed launch cost based on the minimum transfer fuel, whatever the ship carries. |
+| `SelfLaunchCost` | For a launch without a rocket, the launch cost is the loaded fuel minus transfer fuel and leftover. | The total charged then always equals the fuel slider. |
+| `NoLvFromOrbit` | A mission without a rocket whose ship really departs from somewhere other than the selected start is charged no transfer delta-v. | Kept from Launch Fix as it was. |
+| `SolarSailNoFuel` | Solar sails need no fuel: fuel need and loaded fuel are zero, and the no-rocket fuel check passes. | A sail has no propellant. |
+| `SupplyMassInFuel` | Life-support supplies set with the slider count as mass in the fuel calculation and the payload check. Their mass is shown next to the life-support time. | Supplies are payload like any other. |
+| `FuelSliderDefault` | With a rocket selected, the fuel slider starts at what the rocket can still lift (plus fuel waiting in orbit) and its range covers the whole tank. | The vanilla default of a full tank fails the payload check straight away. |
+| `DetailedTooltips` | When the planner blocks a mission, the tooltip lists the numbers behind it: payload vs capacity, burn time, fuel, supplies. | |
+| `ScDryMassTooltip` | Ship tooltips show the dry mass. | |
+
+**Off by default:**
+
+- **`LvDryMass`** (on by default in Launch Fix). Counts the rocket's own dry mass against its payload and in
+  its launch fuel, and shows it in rocket tooltips. Dry mass = `costLaunch` × the percentage in
+  `LvDryMassRatio` (Launch Fix's 4–13 %, with `default` for rockets not listed). Those ratios were tuned for
+  vanilla's small `costLaunch`. With realistic propellant loads the estimate equals or exceeds the whole
+  capacity (Sparrow 10.5 t vs 10 t, Hawk 25 vs 25, Falcon 28 vs 20, Eagle 3,150 vs 1,500, Condor 2,400 vs
+  1,500), so nothing could launch. It is also wrong in principle here: our `maxPayload` values are real
+  payload-to-orbit figures, already net of the rocket's own mass. Leave it off unless the payload figures
+  change meaning.
+- **`FuelCalcDiagnostics`** (off in Launch Fix too). Logs the inputs and results of every fuel calculation in
+  the planner as `[LaunchRules:DIAG]` lines.
+
+**Differences from Launch Fix:**
+
+- Config is in the plugin's cfg instead of `config.yaml`.
+- The "LV dry mass" tooltip lines appear only when `LvDryMass` is on. Launch Fix printed them even with the
+  rule off.
+- `NoLvFromOrbit` and `SolarSailNoFuel` had no switch in Launch Fix.
+- A few null checks where Launch Fix would throw.
+
+Where Launch Fix relied on Harmony priorities to order several patches on one method, the rules are merged
+into one patch method that runs them in that order.
+
 ## Config
 
 `BepInEx\config\local.solarexpanse.realisticspacecraft.cfg` (created on the first launch). Restart the game
@@ -125,6 +176,7 @@ after editing.
 | `[Unlocks] ExtraUnlocks` | `research:Action:id`, comma-separated | |
 | `[ShipRecipes] <ship id>` | `resource:tonnes`, comma-separated | Resource = id without `id_resource_`. |
 | `[ShipRecipes] StripFromParts` | resource names | Default `hel3`. |
+| `[LaunchRules]` | `true`/`false` per rule, plus the atmosphere penalty list | `Enabled` is the master switch. See section 5. |
 
 ## Build
 

@@ -11,6 +11,8 @@
 //      saved unlock list. So an unlock added to research a company already has (Centaur on Early Launch
 //      Systems) never arrives. After each company loads, missing unlocks of its completed research are
 //      granted.
+//   4. Launch rules: mission-planner fixes for the player's launches (payload and fuel checks, fuel from
+//      orbit, no-rocket launches, tooltips). They live in LaunchRules.cs.
 // All values are absolute, so re-applying is harmless. Written for C# 5 (.NET Framework csc.exe).
 
 using System;
@@ -145,9 +147,13 @@ namespace RealisticSpacecraft
                 if (p.Length == 3) ExtraUnlocks.Add(new[] { p[0].Trim(), p[1].Trim(), p[2].Trim() });
             }
 
+            bool launchRules = LaunchRules.Bind(Config);
+
             if (!enabled.Value) { Log.LogInfo(Name + " disabled in config."); return; }
             Harmony h = new Harmony(Guid);
-            foreach (Type t in new[] { typeof(ApplyPatch), typeof(UnlockReconcilePatch) })
+            List<Type> patches = new List<Type> { typeof(ApplyPatch), typeof(UnlockReconcilePatch) };
+            if (launchRules) { patches.AddRange(LaunchRules.PatchTypes); LaunchRules.LogApplied(); }
+            foreach (Type t in patches)
             {
                 try { h.PatchAll(t); }
                 catch (Exception e) { Log.LogError("Patch " + t.Name + " failed: " + e); }

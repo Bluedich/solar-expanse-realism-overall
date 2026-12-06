@@ -1,0 +1,1086 @@
+// Launch rules - mission-planner fixes for player missions (part of Realistic Spacecraft).
+//
+// Our own implementation of the behaviour of the third-party "Launch Fix" mod (com.launchfix 0.1.0), so
+// the mods do not depend on it. Every rule is a toggle in the [LaunchRules] config section. AI companies
+// are never affected: the AI plans with the vanilla rules.
+//
+// Two rules are off by default:
+//   - LvDryMass (rocket dry mass counted against payload, as a percentage of costLaunch). Realistic
+//     Rockets' maxPayload is real payload to orbit, already net of the rocket's own mass, and with
+//     realistic propellant loads Launch Fix's 5-8 % exceeds the whole capacity (Hawk: 25 t dry vs 25 t
+//     payload). Launch Fix has it on by default.
+//   - FuelCalcDiagnostics (verbose debug logging; off in Launch Fix too).
+//
+// Several rules patch the same game method and hand state to each other. Where Launch Fix relied on
+// Harmony priorities for the order, the rules are merged here into one patch method that runs them in
+// that order. Written for C# 5 (.NET Framework csc.exe).
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Configuration;
+using HarmonyLib;
+using UnityEngine.UI;
+using CustomUpdate;
+using Data;
+using Data.ScriptableObject;
+using Data.ScriptableObject.Terraformation;
+using Extensions;
+using Game;
+using Game.Info;
+using Game.ObjectInfoDataScripts;
+using Game.UI.Windows.Elements.PlanMissionElements;
+using Game.UI.Windows.Elements.PlanMissionElements.PMScheduleElements;
+using Game.UI.Windows.Windows;
+using Language;
+using Manager;
+using ScriptableObjectScripts;
+
+namespace RealisticSpacecraft
+{
+    internal static class LaunchRules
+    {
+        internal static bool LvPayloadCheck, SelfLaunchFuelCheck, SelfLaunchCost, SelfLaunchDv, LvOrbitTransfer,
+            SupplyMassInFuel, FuelSliderDefault, DetailedTooltips, ScDryMassTooltip, LvGravityCost,
+            AtmospherePenalty, OrbitFuelCredit, NoLvFromOrbit, SolarSailNoFuel, LvDryMass, FuelCalcDiagnostics;
+
+        // Launch vehicle id -> dry mass as a percentage of costLaunch; DryMassDefault for the rest.
+        internal static readonly Dictionary<string, double> DryMassRatio =
+            new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        internal static double DryMassDefault;
+
+        // Launch vehicle id -> payload factor at AtmosphereReferencePressure.
+        internal static readonly Dictionary<string, double> AtmPenalty =
+            new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        internal static double AtmReferencePressure = 1.2;
+
+        private const string S = "LaunchRules";
+        private const string White = "<color=white>{0}</color>";
+
+        internal static readonly Type[] PatchTypes =
+        {
+            typeof(MaxPayloadOnThisObjectPatch), typeof(StartHermesCasePatch), typeof(CalculateCostStartPatch),
+            typeof(CreateFlyPatch), typeof(CheckMaximumPayloadPatch), typeof(CheckLVPatch),
+            typeof(MaxValueSliderFuelPatch), typeof(CalculateCostInFuelPatch), typeof(SetTextTooltipPatch),
+            typeof(CheckSCNoLVFuelOkPatch), typeof(FunctionCalculateFuelPatch), typeof(GetMassToCalculateFuelPatch),
+            typeof(LifeValueSupportChangePatch), typeof(FuelSliderSetDatePatch), typeof(SpacecraftTooltipPatch),
+            typeof(SelectLvTooltipPatch), typeof(GetTextToltipPatch), typeof(LvTooltipPatch),
+            typeof(FuelCalcDiagnosticsPatch),
+        };
+
+        /// <summary>Reads the [LaunchRules] config. Returns false when the rules must not be patched in.</summary>
+        internal static bool Bind(ConfigFile cfg)
+        {
+            bool on = cfg.Bind(S, "Enabled", true,
+                "Master switch for all launch rules below (restart the game). They apply to the player's missions only.").Value;
+
+            LvPayloadCheck = cfg.Bind(S, "LvPayloadCheck", true,
+                "A launch vehicle must lift the spacecraft's dry mass, its cargo, its supplies and the propellant loaded on " +
+                "the ground. Vanilla only checks the cargo. Also caps the fuel slider at what the rocket can lift when the " +
+                "game trims fuel to the minimum.").Value;
+            OrbitFuelCredit = cfg.Bind(S, "OrbitFuelCredit", true,
+                "A spacecraft launched on a rocket from a body that has a low-orbit station fills its tanks from the " +
+                "station's stock first. Only the rest rides on the rocket and counts against its payload and launch fuel.").Value;
+            LvOrbitTransfer = cfg.Bind(S, "LvOrbitTransfer", true,
+                "No spacecraft delta-v is charged when a rocket launches it to the low orbit of the body it starts from. " +
+                "The rocket does that whole trip; vanilla also bills the spacecraft a transfer burn.").Value;
+            LvGravityCost = cfg.Bind(S, "LvGravityCost", true,
+                "Surface gravity scales a rocket's launch fuel once. Vanilla divides the payload capacity by gravity and " +
+                "also multiplies the fuel by it, so gravity counts squared.").Value;
+            AtmospherePenalty = cfg.Bind(S, "AtmospherePenalty", true,
+                "Kinetic launchers (AtmospherePayloadPenalty) lose payload in an atmosphere.").Value;
+            string pen = cfg.Bind(S, "AtmospherePayloadPenalty", "id_LV_launch_spin_Fake:0.05, id_LV_launch_magrails_Fake:0.05",
+                "Launch vehicle id:factor, comma-separated. Payload is multiplied by the factor at AtmosphereReferencePressure, " +
+                "is unchanged in vacuum and is interpolated linearly in between (never below zero). Defaults: Rotary " +
+                "Launcher and Magnetic Launch Rails keep 5 %; a projectile leaving a spin or rail launcher at orbital " +
+                "speed in a dense atmosphere loses nearly all of it to drag and heating.").Value;
+            AtmReferencePressure = cfg.Bind(S, "AtmosphereReferencePressure", 1.2,
+                "Pressure, in the game's units, at which AtmospherePayloadPenalty factors apply in full.").Value;
+            SelfLaunchFuelCheck = cfg.Bind(S, "SelfLaunchFuelCheck", true,
+                "A spacecraft that launches without a rocket is blocked when its launch fuel plus its transfer fuel exceed " +
+                "its tanks.").Value;
+            SelfLaunchCost = cfg.Bind(S, "SelfLaunchCost", true,
+                "For a launch without a rocket, the launch cost shown and charged is the loaded fuel minus transfer fuel " +
+                "and leftover, so the total always equals the fuel slider.").Value;
+            SelfLaunchDv = cfg.Bind(S, "SelfLaunchDv", true,
+                "For a launch without a rocket, fuel is worked out in two rocket-equation stages from the mass actually " +
+                "loaded: first the climb to low orbit (circular orbital speed at the surface), then the transfer. Vanilla " +
+                "charges a fixed launch cost based on the minimum transfer fuel.").Value;
+            NoLvFromOrbit = cfg.Bind(S, "NoLvFromOrbit", true,
+                "A mission without a rocket whose spacecraft actually departs from somewhere other than the selected " +
+                "start (e.g. it is already on a mission) is charged no transfer delta-v.").Value;
+            SolarSailNoFuel = cfg.Bind(S, "SolarSailNoFuel", true,
+                "Solar sails need no fuel: fuel need and loaded fuel are zero and the no-rocket fuel check passes.").Value;
+            SupplyMassInFuel = cfg.Bind(S, "SupplyMassInFuel", true,
+                "Life-support supplies set with the slider count as mass in the fuel calculation and the payload check; " +
+                "their mass is shown next to the life-support time.").Value;
+            FuelSliderDefault = cfg.Bind(S, "FuelSliderDefault", true,
+                "With a rocket selected, the fuel slider starts at what the rocket can still lift (plus fuel waiting in " +
+                "orbit) instead of a full tank, and its range covers the whole tank.").Value;
+            DetailedTooltips = cfg.Bind(S, "DetailedTooltips", true,
+                "When the planner blocks a mission, the tooltip lists the numbers behind it (payload vs capacity, burn " +
+                "time, fuel, supplies).").Value;
+            ScDryMassTooltip = cfg.Bind(S, "ScDryMassTooltip", true, "Spacecraft tooltips show the dry mass.").Value;
+            LvDryMass = cfg.Bind(S, "LvDryMass", false,
+                "Count the rocket's own dry mass (LvDryMassRatio) against its payload capacity and in its launch fuel, " +
+                "and show it in rocket tooltips. Keep this off with Realistic Rockets: its payload figures are real " +
+                "payload to orbit, already net of the rocket's own mass, and with realistic propellant loads the " +
+                "default ratios exceed the whole capacity (Hawk: 25 t dry vs 25 t payload).").Value;
+            string ratios = cfg.Bind(S, "LvDryMassRatio",
+                "default:5, id_Rocket_RocketType1:5, id_Rocket_RocketType2:6, id_Rocket_RocketType3:7, id_Rocket_RocketType7:5, " +
+                "id_Rocket_RocketType4:7, lv_chem_seadragon:4, lv_chemadvanced:8, lv_nuke_small:13, lv_nuke_mid:12, lv_nuke_large:10",
+                "Used only when LvDryMass is on. Launch vehicle id:percent, comma-separated: dry mass = costLaunch x " +
+                "percent / 100. 'default' covers rockets not listed; 0 means no dry mass. The defaults are Launch Fix's, " +
+                "tuned for vanilla costLaunch (Sparrow, Kestrel, Falcon, Hawk, Eagle, Albatross, Condor, Pelican, Magpie, " +
+                "Teratorn).").Value;
+            FuelCalcDiagnostics = cfg.Bind(S, "FuelCalcDiagnostics", false,
+                "Log the inputs and results of every fuel calculation in the planner (verbose; for debugging).").Value;
+
+            AtmPenalty.Clear();
+            foreach (string part in pen.Split(','))
+            {
+                string[] kv = part.Trim().Split(':');
+                double f;
+                if (kv.Length == 2 && kv[0].Trim().Length > 0 &&
+                    double.TryParse(kv[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f))
+                    AtmPenalty[kv[0].Trim()] = Math.Max(0.0, Math.Min(1.0, f));
+                else if (part.Trim().Length > 0)
+                    Plugin.Log.LogError("Bad [LaunchRules] AtmospherePayloadPenalty entry: " + part.Trim());
+            }
+            if (!(AtmReferencePressure > 0)) AtmReferencePressure = 1.2;
+
+            DryMassRatio.Clear();
+            DryMassDefault = 0.0;
+            foreach (string part in ratios.Split(','))
+            {
+                string[] kv = part.Trim().Split(':');
+                double f;
+                if (kv.Length == 2 && kv[0].Trim().Length > 0 &&
+                    double.TryParse(kv[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f))
+                {
+                    if (kv[0].Trim().Equals("default", StringComparison.OrdinalIgnoreCase)) DryMassDefault = f;
+                    else DryMassRatio[kv[0].Trim()] = f;
+                }
+                else if (part.Trim().Length > 0)
+                    Plugin.Log.LogError("Bad [LaunchRules] LvDryMassRatio entry: " + part.Trim());
+            }
+
+            if (!on) { Plugin.Log.LogInfo("Launch rules disabled in config."); return false; }
+            string other = FindLaunchFix();
+            if (other != null)
+            {
+                Plugin.Log.LogWarning("Launch rules NOT applied: the Launch Fix mod is still installed (" + other +
+                    ") and both would change the same numbers twice. Remove its folder to use the built-in rules.");
+                return false;
+            }
+            return true;
+        }
+
+        private static string FindLaunchFix()
+        {
+            try
+            {
+                if (BepInEx.Bootstrap.Chainloader.PluginInfos.ContainsKey("com.launchfix")) return "com.launchfix";
+                string[] found = Directory.GetFiles(Paths.PluginPath, "LaunchFix.dll", SearchOption.AllDirectories);
+                if (found.Length > 0) return found[0];
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Could not check for Launch Fix: " + e.Message); }
+            return null;
+        }
+
+        internal static void LogApplied()
+        {
+            List<string> onList = new List<string>(), offList = new List<string>();
+            Add(onList, offList, "LvPayloadCheck", LvPayloadCheck);
+            Add(onList, offList, "OrbitFuelCredit", OrbitFuelCredit);
+            Add(onList, offList, "LvOrbitTransfer", LvOrbitTransfer);
+            Add(onList, offList, "LvGravityCost", LvGravityCost);
+            Add(onList, offList, "AtmospherePenalty", AtmospherePenalty);
+            Add(onList, offList, "SelfLaunchFuelCheck", SelfLaunchFuelCheck);
+            Add(onList, offList, "SelfLaunchCost", SelfLaunchCost);
+            Add(onList, offList, "SelfLaunchDv", SelfLaunchDv);
+            Add(onList, offList, "NoLvFromOrbit", NoLvFromOrbit);
+            Add(onList, offList, "SolarSailNoFuel", SolarSailNoFuel);
+            Add(onList, offList, "SupplyMassInFuel", SupplyMassInFuel);
+            Add(onList, offList, "FuelSliderDefault", FuelSliderDefault);
+            Add(onList, offList, "DetailedTooltips", DetailedTooltips);
+            Add(onList, offList, "ScDryMassTooltip", ScDryMassTooltip);
+            Add(onList, offList, "LvDryMass", LvDryMass);
+            Add(onList, offList, "FuelCalcDiagnostics", FuelCalcDiagnostics);
+            Plugin.Log.LogInfo("Launch rules on: " + string.Join(", ", onList.ToArray()) +
+                (offList.Count > 0 ? ". Off: " + string.Join(", ", offList.ToArray()) : "") +
+                ". Atmosphere penalty entries: " + AtmPenalty.Count + ".");
+        }
+
+        private static void Add(List<string> on, List<string> off, string name, bool value)
+        {
+            (value ? on : off).Add(name);
+        }
+
+        // ---- shared helpers ----------------------------------------------------------------------------
+
+        internal static PMMissionParameter Param(PMTab tab)
+        {
+            if ((object)tab == null) return null;
+            PlanMissionWindow w = tab.PlanMissionWindow;
+            return (object)w == null ? null : w.PMMissionParameter;
+        }
+
+        internal static bool IsAICompany(Company company)
+        {
+            GameManager gm = MonoBehaviourSingleton<GameManager>.Instance;
+            if (company == null || gm == null) return false;
+            return company != gm.Player;
+        }
+
+        internal static bool IsAIMission(PMMissionParameter p)
+        {
+            return p != null && IsAICompany(p.FlyCompany);
+        }
+
+        internal static bool IsAsteroidOrInterstellar(PMMissionParameter p)
+        {
+            if (p == null) return false;
+            CargoAll cargo = p.CargoAll;
+            if (cargo != null && cargo.entireAsteroid) return true;
+            ISpacecraftInfo sc = p.SC;
+            return sc != null && sc.GetTypeSpaceCraft().IsInterstellarShipOrAsteroidPullingShipFromFacility;
+        }
+
+        /// <summary>Fuel set on the slider (0 when there is no fuel cargo).</summary>
+        internal static double SliderFuel(PMMissionParameter p)
+        {
+            CargoAll cargo = p.CargoAll;
+            if (cargo == null || cargo.cargoFuel == null) return 0.0;
+            return cargo.cargoFuel.cargoMassPotencjal;
+        }
+
+        /// <summary>Fuel of the mission's type stocked where the spacecraft takes its fuel from.</summary>
+        internal static double FuelAtFuelSource(PMMissionParameter p)
+        {
+            return p.StartHermesCaseDataCheckResources.CheckResourcesInterface(p.FuelNeedToStart);
+        }
+
+        internal static string MassFormat()
+        {
+            return LEManager.Get("UI.MassFormat", null);
+        }
+
+        internal static string Mass(double tonnes, string format)
+        {
+            if (double.IsNaN(tonnes) || double.IsInfinity(tonnes)) return "N/A";
+            return MyExtensions.ToPostfixString(tonnes, format, false, false, 0, White);
+        }
+
+        internal static string Duration(double totalSeconds)
+        {
+            if (double.IsNaN(totalSeconds) || double.IsInfinity(totalSeconds)) return "N/A";
+            TimeSpan t = TimeSpan.FromSeconds(Math.Abs(totalSeconds));
+            if (t.TotalDays >= 1.0) return string.Format("{0}d {1}h", (int)t.TotalDays, t.Hours);
+            if (t.TotalHours >= 1.0) return string.Format("{0}h {1}m", (int)t.TotalHours, t.Minutes);
+            return string.Format("{0}m {1}s", (int)t.TotalMinutes, t.Seconds);
+        }
+
+        // ---- supplies ----------------------------------------------------------------------------------
+
+        internal static bool CountsSliderSupplies(PMMissionParameter p)
+        {
+            if (p == null || p.CargoAll == null || p.CargoAll.cargoFuel == null) return false;
+            if (IsAIMission(p)) return false;
+            if (p.FlyCompany != MonoBehaviourSingleton<GameManager>.Instance.Player) return false;
+            if (p.ForCyclicalMission) return false;
+            if (p.MissionCreator != MissionInfo.EMissionCreator.Manual &&
+                p.MissionCreator != MissionInfo.EMissionCreator.DragAndDrop) return false;
+            if (p.StageWindow != PlanMissionWindow.EStageWindow.Schedule) return false;
+            return p.CargoAll.cargoFuel.lifeSupportValue > 0.0;
+        }
+
+        /// <summary>Mass of the life-support supplies set with the slider on the schedule tab.</summary>
+        internal static double SliderSupplyMass(PMMissionParameter p)
+        {
+            if (!CountsSliderSupplies(p)) return 0.0;
+            return Math.Max(0.0, p.CargoAll.cargoFuel.lifeSupportValue /
+                MonoBehaviourSingleton<GameManager>.Instance.Economic.SupplyToLifeSupportMultiplayer);
+        }
+
+        // ---- what the rocket lifts ---------------------------------------------------------------------
+
+        /// <summary>The rocket's own dry mass, estimated from its propellant load. 0 unless LvDryMass is on.</summary>
+        internal static double LvDryMassOf(LaunchVehicleType lv)
+        {
+            if (!LvDryMass || lv == null) return 0.0;
+            double percent;
+            if (!DryMassRatio.TryGetValue(lv.ID, out percent)) percent = DryMassDefault;
+            double ratio = Math.Max(0.0, percent) / 100.0;
+            return ratio > 0.0 ? lv.costLaunch * ratio : 0.0;
+        }
+
+        /// <summary>Everything on the rocket except propellant: cargo, supplies and the spacecraft itself.</summary>
+        internal static double LvNonFuelPayload(PMMissionParameter p)
+        {
+            if (IsAIMission(p)) return 0.0;
+            if (p == null || p.SC == null || p.CargoAll == null) return 0.0;
+            double mass = p.CargoAll.CargoCurrent + SliderSupplyMass(p);
+            if (p.LV != null) mass += LvDryMassOf(p.LV.GetLaunchVehicleType()) * p.LVCount;
+            // A ship that is already in orbit, or is built there, is not lifted.
+            if (p.Start != null && p.Start.objectTypes != EObjectTypes.Orbit && !p.SC.GetTypeSpaceCraft().OrbitSC)
+                mass += p.SC.GetMass() * p.SCCount;
+            return mass;
+        }
+
+        /// <summary>Propellant the rocket lifts: all of it, or what the low-orbit stock cannot supply.</summary>
+        internal static double LvCarriedFuel(PMMissionParameter p)
+        {
+            if (IsAIMission(p)) return 0.0;
+            if (p == null || p.CargoAll == null) return 0.0;
+            double fuel = SliderFuel(p);
+            if (p.Start != p.StartHermesCase) return Math.Max(0.0, fuel - FuelAtFuelSource(p));
+            return fuel;
+        }
+
+        internal static double LvPayload(PMMissionParameter p)
+        {
+            if (IsAIMission(p)) return 0.0;
+            if (p == null || p.CargoAll == null) return 0.0;
+            return LvNonFuelPayload(p) + LvCarriedFuel(p);
+        }
+
+        internal static double LvCapacity(PMMissionParameter p)
+        {
+            return p.LV.GetLaunchVehicleType().MaxPayloadOnThisObject(p.Start, p.FlyCompany) * p.LVCount;
+        }
+
+        /// <summary>Propellant the rocket can still lift on top of ship, cargo and supplies. Null: not applicable.</summary>
+        internal static double? LvFuelBudget(PMMissionParameter p)
+        {
+            if (IsAIMission(p)) return null;
+            if (p == null || p.LV == null || p.SC == null || p.CargoAll == null) return null;
+            return Math.Max(0.0, LvCapacity(p) - LvNonFuelPayload(p));
+        }
+
+        /// <summary>Highest useful slider value: the rocket's budget plus fuel waiting at the orbital fuel source.</summary>
+        internal static double LvAwareSliderLimit(PMMissionParameter p, double fuelBudget)
+        {
+            if (p == null) return fuelBudget;
+            if (p.Start != p.StartHermesCase) return FuelAtFuelSource(p) + fuelBudget;
+            return fuelBudget;
+        }
+
+        // ---- no-rocket launches ------------------------------------------------------------------------
+
+        internal static double SelfLaunchFuelShortfall(PMMissionParameter p)
+        {
+            if (IsAIMission(p)) return 0.0;
+            if (p.LV != null || p.SC == null || p.CargoAll == null) return 0.0;
+            double launch = p.AllFuelNeedLV;
+            if (!(launch > 0.0)) return 0.0;
+            double tank = p.SC.GetTypeSpaceCraft().GetFuelCapacity(p.FlyCompany) * p.SCCount;
+            return Math.Max(0.0, launch + p.MINFuelCost - tank);
+        }
+
+        // State handed from the CalculateCostInFuel prefix to the patches that run inside and after it.
+        internal static bool SuppressPromotion;          // OrbitFuelCredit: read the game's own StartHermesCase
+        internal static bool CostIsSelfLaunch;           // SelfLaunchCost
+        internal static double CostLaunchProp;
+        internal static bool DvActive;                   // SelfLaunchDv
+        internal static double DvOrbV, DvDV1, DvDV2, DvPowBase;
+        internal static float DvExhaustV;
+
+        /// <summary>Two rocket-equation burns from the loaded mass: climb to low orbit, then the transfer.</summary>
+        internal static void TwoStage(PMMissionParameter p, out double launchFuel, out double transferFuel, out double leftOver)
+        {
+            double dry = p.GetMassToCalculateFuel();
+            double wet = dry + p.CargoAll.cargoFuel.cargoMassPotencjal;
+            double afterLaunch = wet * Math.Pow(DvPowBase, -DvOrbV / DvExhaustV);
+            launchFuel = wet - afterLaunch;
+            double afterTransfer = afterLaunch * Math.Pow(DvPowBase, -(DvDV1 + DvDV2) / DvExhaustV);
+            transferFuel = afterLaunch - afterTransfer;
+            leftOver = Math.Max(0.0, Math.Floor(afterTransfer - dry));
+        }
+    }
+
+    // ---- AtmospherePenalty -----------------------------------------------------------------------------
+
+    [HarmonyPatch(typeof(LaunchVehicleType), "MaxPayloadOnThisObject")]
+    internal static class MaxPayloadOnThisObjectPatch
+    {
+        private static void Postfix(LaunchVehicleType __instance, ObjectInfo objectInfo, Company company, ref double __result)
+        {
+            if (!LaunchRules.AtmospherePenalty) return;
+            if (LaunchRules.IsAICompany(company)) return;
+            if (double.IsNaN(__result) || !(__result > 0.0)) return;
+            double factor;
+            if (__instance == null || objectInfo == null || !LaunchRules.AtmPenalty.TryGetValue(__instance.ID, out factor)) return;
+            TerraformationConfig.HabitabilityParametersNew hab = objectInfo.HabitabilityParameters;
+            double pressure = hab == null ? 0.0 : hab.pressure;
+            if (!(pressure > 0.0)) return;
+            __result *= Math.Max(0.0, 1.0 - (1.0 - factor) * pressure / LaunchRules.AtmReferencePressure);
+        }
+    }
+
+    // ---- OrbitFuelCredit -------------------------------------------------------------------------------
+    // The game's StartHermesCase is the place the spacecraft really departs from and takes fuel from. For a
+    // rocket launch from a body with a low-orbit station we answer with that station, so the game draws
+    // fuel from its stock.
+
+    [HarmonyPatch(typeof(PMMissionParameter), "StartHermesCase", MethodType.Getter)]
+    internal static class StartHermesCasePatch
+    {
+        private static void Postfix(PMMissionParameter __instance, ref ObjectInfo __result)
+        {
+            if (!LaunchRules.OrbitFuelCredit || LaunchRules.SuppressPromotion) return;
+            if (LaunchRules.IsAIMission(__instance)) return;
+            if (__result != __instance.Start) return;
+            if (__instance.LV == null) return;
+            PlanMissionWindow.EStageWindow stage = __instance.StageWindow;
+            if (stage == PlanMissionWindow.EStageWindow.Cargo || stage == PlanMissionWindow.EStageWindow.CargoB) return;
+            ObjectInfo start = __instance.Start;
+            if (start == null || start.objectTypes == EObjectTypes.Orbit) return;
+            if (start.LowOrbitCustom == null) return;
+            ObjectInfo orbit = start.LowOrbitCustom.GetObjectInfo();
+            if (orbit == null) return;
+            __result = orbit;
+        }
+    }
+
+    [HarmonyPatch(typeof(PMTabSchedule), "CalculateCostStart", new Type[] { typeof(double), typeof(bool) },
+        new ArgumentType[] { ArgumentType.Normal, ArgumentType.Out })]
+    internal static class CalculateCostStartPatch
+    {
+        // OrbitFuelCredit: the rocket's launch fuel is charged for the propellant it lifts, not for what
+        // comes from the orbital stock.
+        private static void Prefix(PMTabSchedule __instance, ref double fuelNoOnOrbit)
+        {
+            if (!LaunchRules.OrbitFuelCredit) return;
+            PMMissionParameter p = LaunchRules.Param(__instance);
+            if (p == null || p.Start == null || p.CargoAll == null) return;
+            if (LaunchRules.IsAIMission(p)) return;
+            if (p.Start.objectTypes == EObjectTypes.Orbit) return;
+            if (p.Start == p.StartHermesCase) return;
+
+            double fuel = LaunchRules.SliderFuel(p);
+            double inOrbit = LaunchRules.FuelAtFuelSource(p);
+            double carried = Math.Max(0.0, fuel - inOrbit);
+
+            // Was the fuel source moved to orbit by our own StartHermesCase patch?
+            LaunchRules.SuppressPromotion = true;
+            bool promoted = p.Start == p.StartHermesCase;
+            LaunchRules.SuppressPromotion = false;
+            if (promoted)
+            {
+                // The game must cost the launch from the surface; the finalizer lifts this again.
+                LaunchRules.SuppressPromotion = true;
+                fuelNoOnOrbit = -Math.Min(fuel, inOrbit);
+                return;
+            }
+            fuelNoOnOrbit = carried;
+        }
+
+        private static void Postfix(PMTabSchedule __instance, double fuelNoOnOrbit, ref double __result)
+        {
+            PMMissionParameter p = LaunchRules.Param(__instance);
+
+            // LvDryMass: the rocket burns fuel to lift itself too, in proportion to the mass it carries.
+            if (LaunchRules.LvDryMass && __result > 0.0 && p != null && p.LV != null && p.CargoAll != null &&
+                p.CargoAll.cargoFuel != null && !LaunchRules.IsAIMission(p))
+            {
+                double dry = LaunchRules.LvDryMassOf(p.LV.GetLaunchVehicleType()) * p.LVCount;
+                if (dry > 0.0)
+                {
+                    double lifted = p.Start != p.StartHermesCase
+                        ? p.AllFuelNeedNotOnPlanet + p.CargoAll.CargoCurrent
+                        : p.GetMassToCalculateFuel() + p.CargoAll.cargoFuel.cargoMassPotencjal;
+                    lifted += fuelNoOnOrbit;
+                    if (lifted > 0.0) __result = Math.Round(__result * (lifted + dry) / lifted * 10.0) / 10.0;
+                }
+            }
+
+            // LvGravityCost: undo one of the two gravity factors.
+            if (LaunchRules.LvGravityCost && __result > 0.0 && p != null && p.LV != null && p.Start != null &&
+                !LaunchRules.IsAIMission(p))
+            {
+                GameManager gm = MonoBehaviourSingleton<GameManager>.Instance;
+                Company player = gm == null ? null : gm.Player;
+                ObjectInfo home = player == null ? null : player.mainObjectInfo;
+                if (home != null)
+                {
+                    double massRatio = p.Start.Mass / home.Mass;
+                    double radiusRatioSq = Math.Pow(p.Start.Radius / home.Radius, 2.0);
+                    if (Math.Abs(radiusRatioSq) >= 1E-05)
+                    {
+                        double gravity = massRatio / radiusRatioSq;   // surface gravity relative to the home world
+                        if (gravity > 1E-09) __result = Math.Round(__result / gravity * 10.0) / 10.0;
+                    }
+                }
+            }
+
+            // SelfLaunchCost: remember that this calculation is a launch without a rocket from a surface.
+            if (LaunchRules.SelfLaunchCost && p != null && p.LV == null && p.SC != null && !LaunchRules.IsAIMission(p) &&
+                p.Start != null && p.Start.objectTypes != EObjectTypes.Orbit)
+                LaunchRules.CostIsSelfLaunch = true;
+        }
+
+        private static void Finalizer()
+        {
+            LaunchRules.SuppressPromotion = false;
+        }
+    }
+
+    // While the mission is created the game must see its own fuel source, or it would take fuel from orbit
+    // that the rocket was already charged for.
+    [HarmonyPatch(typeof(PMTabSchedule), "CreateFly")]
+    internal static class CreateFlyPatch
+    {
+        private static void Prefix()
+        {
+            if (LaunchRules.OrbitFuelCredit) LaunchRules.SuppressPromotion = true;
+        }
+
+        private static void Finalizer()
+        {
+            LaunchRules.SuppressPromotion = false;
+        }
+    }
+
+    // ---- LvPayloadCheck --------------------------------------------------------------------------------
+
+    [HarmonyPatch(typeof(LaunchVehicleType), "CheckMaximumPayload")]
+    internal static class CheckMaximumPayloadPatch
+    {
+        private static bool Prefix(LaunchVehicleType __instance, CargoAll cargo, ISpacecraftInfo spacraft, ref bool __result)
+        {
+            if (!LaunchRules.LvPayloadCheck) return true;
+            if (cargo == null || cargo.cargoFuel == null || spacraft == null) return true;
+            if (LaunchRules.IsAICompany(spacraft.GetCompany())) return true;
+            if (cargo.entireAsteroid) return true;
+            SpacecraftType type = spacraft.GetTypeSpaceCraft();
+            if (type.IsInterstellarShipOrAsteroidPullingShipFromFacility) return true;
+
+            double mass = cargo.CargoCurrent + cargo.cargoFuel.cargoMassPotencjal;
+            if (!type.OrbitSC) mass += spacraft.GetMass();
+            mass += LaunchRules.LvDryMassOf(__instance);
+            __result = __instance.maxPayload >= mass;
+            return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(PMMissionParameter), "CheckLV")]
+    internal static class CheckLVPatch
+    {
+        private static void Postfix(PMMissionParameter __instance, ref bool __result)
+        {
+            if (!LaunchRules.LvPayloadCheck || !__result) return;
+            if (LaunchRules.IsAIMission(__instance)) return;
+            if (__instance.UseVirtualStorageForFuel) return;
+            if (LaunchRules.IsAsteroidOrInterstellar(__instance)) return;
+            PlanMissionWindow.EStageWindow stage = __instance.StageWindow;
+            if (stage == PlanMissionWindow.EStageWindow.SelectLaunchVehicle ||
+                stage == PlanMissionWindow.EStageWindow.SelectLaunchVehicleB) return;
+            if (__instance.LV == null) return;
+            if (LaunchRules.LvPayload(__instance) > LaunchRules.LvCapacity(__instance)) __result = false;
+        }
+    }
+
+    [HarmonyPatch(typeof(PMMissionParameter), "MaxValueSliderFuel", new Type[] { typeof(bool) },
+        new ArgumentType[] { ArgumentType.Out })]
+    internal static class MaxValueSliderFuelPatch
+    {
+        private static void Postfix(PMMissionParameter __instance, ref double __result)
+        {
+            if (!LaunchRules.LvPayloadCheck) return;
+            if (LaunchRules.IsAIMission(__instance)) return;
+            if (LaunchRules.IsAsteroidOrInterstellar(__instance)) return;
+            if (__instance.UseVirtualStorageForFuel) return;
+            // Only while the game trims fuel to the minimum; otherwise the player may overfill and be told why.
+            if (__instance.FlyCompany == MonoBehaviourSingleton<GameManager>.Instance.Player &&
+                !__instance.ReduceFuelToMinimum) return;
+            double? budget = LaunchRules.LvFuelBudget(__instance);
+            if (!budget.HasValue) return;
+            double limit = LaunchRules.LvAwareSliderLimit(__instance, budget.Value);
+            if (__result > limit) __result = limit;
+        }
+    }
+
+    // ---- fuel calculation ------------------------------------------------------------------------------
+
+    [HarmonyPatch(typeof(PMTabSchedule), "CalculateCostInFuel")]
+    internal static class CalculateCostInFuelPatch
+    {
+        private static void Prefix(PMTabSchedule __instance, ref double dV1, ref double dV2)
+        {
+            LaunchRules.CostIsSelfLaunch = false;
+            LaunchRules.CostLaunchProp = 0.0;
+            LaunchRules.DvActive = false;
+
+            PMMissionParameter p = LaunchRules.Param(__instance);
+            if (p == null || LaunchRules.IsAIMission(p)) return;
+
+            if (p.LV == null)
+            {
+                // NoLvFromOrbit
+                if (LaunchRules.NoLvFromOrbit && p.Start != p.StartHermesCase) { dV1 = 0.0; dV2 = 0.0; }
+            }
+            else if (LaunchRules.LvOrbitTransfer)
+            {
+                // The rocket delivers the ship to the start body's own low orbit: nothing left to burn.
+                ObjectInfo start = p.Start;
+                if (start != null && start.objectTypes != EObjectTypes.Orbit && p.Target != null &&
+                    start.LowOrbitCustom != null && start.LowOrbitCustom.GetObjectInfo() == p.Target)
+                { dV1 = 0.0; dV2 = 0.0; }
+            }
+
+            // SelfLaunchDv: capture what the two-stage calculation needs.
+            if (!LaunchRules.SelfLaunchDv) return;
+            if (p.LV != null || p.SC == null) return;
+            if (p.OrbitCase) return;
+            if (p.Start == null || p.Start.objectTypes == EObjectTypes.Orbit) return;
+            Company company = p.FlyCompany;
+            if (company == null) return;
+            float exhaustV = p.SC.GetTypeSpaceCraft().GetExhaustV(company);
+            if (!(exhaustV > 0f)) return;
+            double orbV = Math.Sqrt(6.67E-11 * p.Start.Mass / p.Start.Radius) / 1000.0;   // km/s
+            if (!(orbV > 0.0)) return;
+            LaunchRules.DvOrbV = orbV;
+            LaunchRules.DvDV1 = dV1;
+            LaunchRules.DvDV2 = dV2;
+            LaunchRules.DvExhaustV = exhaustV;
+            LaunchRules.DvPowBase = MonoBehaviourSingleton<GameManager>.Instance.Economic.PowVariable;
+            LaunchRules.DvActive = true;
+        }
+
+        private static void Postfix(PMTabSchedule __instance, ref double costStart, ref double leftOverFuel,
+            ref double _flightCost, ref double __result)
+        {
+            if (LaunchRules.CostIsSelfLaunch)
+            {
+                costStart = LaunchRules.CostLaunchProp;
+                LaunchRules.CostIsSelfLaunch = false;
+            }
+
+            if (!LaunchRules.DvActive) return;
+            LaunchRules.DvActive = false;
+            PMMissionParameter p = LaunchRules.Param(__instance);
+            if (p == null || LaunchRules.IsAIMission(p)) return;
+            double launchFuel, transferFuel, leftOver;
+            LaunchRules.TwoStage(p, out launchFuel, out transferFuel, out leftOver);
+            costStart = launchFuel;
+            _flightCost = transferFuel;
+            leftOverFuel = leftOver;
+            __result = Math.Round((transferFuel + leftOver) * 10.0) / 10.0;
+        }
+    }
+
+    [HarmonyPatch(typeof(PMTabSchedule), "SetTextTooltip")]
+    internal static class SetTextTooltipPatch
+    {
+        private static readonly FieldInfo PmLabelsField = AccessTools.Field(typeof(PMTabSchedule), "pmLabels");
+        private static readonly FieldInfo EstimatedFuelTipField = AccessTools.Field(typeof(PMLabels), "showToolTipEstimatedFuel");
+
+        private static void Prefix(PMTabSchedule __instance, ref double flightCost, ref double leftOverFuel, ref double launchCost)
+        {
+            PMMissionParameter p = LaunchRules.Param(__instance);
+
+            // SelfLaunchDv
+            if (LaunchRules.DvActive && p != null && !LaunchRules.IsAIMission(p))
+            {
+                double launchFuel, transferFuel, leftOver;
+                LaunchRules.TwoStage(p, out launchFuel, out transferFuel, out leftOver);
+                launchCost = launchFuel;
+                flightCost = transferFuel;
+                leftOverFuel = leftOver;
+            }
+
+            // SelfLaunchCost: whatever is loaded beyond transfer fuel and leftover is the launch.
+            if (LaunchRules.CostIsSelfLaunch && p != null && p.CargoAll != null && p.CargoAll.cargoFuel != null &&
+                !LaunchRules.IsAIMission(p))
+            {
+                LaunchRules.CostLaunchProp = Math.Max(0.0, p.CargoAll.cargoFuel.cargoMassPotencjal - flightCost - leftOverFuel);
+                launchCost = LaunchRules.CostLaunchProp;
+            }
+        }
+
+        // OrbitFuelCredit: say where the fuel comes from.
+        private static void Postfix(PMTabSchedule __instance)
+        {
+            if (!LaunchRules.OrbitFuelCredit) return;
+            PMMissionParameter p = LaunchRules.Param(__instance);
+            if (p == null || p.Start == null || p.CargoAll == null) return;
+            if (LaunchRules.IsAIMission(p)) return;
+            if (p.Start == p.StartHermesCase) return;
+            PMLabels labels = PmLabelsField == null ? null : PmLabelsField.GetValue(__instance) as PMLabels;
+            if (labels == null) return;
+            ShowToolTip tip = EstimatedFuelTipField == null ? null : EstimatedFuelTipField.GetValue(labels) as ShowToolTip;
+            if (tip == null) return;
+
+            double fuel = LaunchRules.SliderFuel(p);
+            double fromOrbit = Math.Min(fuel, LaunchRules.FuelAtFuelSource(p));
+            double onRocket = Math.Max(0.0, fuel - fromOrbit);
+            if (!(fromOrbit > 0.0)) return;
+
+            string format = LaunchRules.MassFormat();
+            string fuelName = p.FuelNeedToStart.GetText(false, true, null, false, null, false);
+            string text = Environment.NewLine + "<color=#88CCFF>Orbit-staged: " + fuelName + " " + Amount(format, fromOrbit) + "</color>";
+            if (onRocket > 0.0)
+                text += Environment.NewLine + "<color=#FFCC88>LV-carried: " + fuelName + " " + Amount(format, onRocket) + "</color>";
+            tip.CustomTextFromCode = tip.CustomTextFromCode + text;
+        }
+
+        private static string Amount(string format, double tonnes)
+        {
+            return MyExtensions.MyFormat(format, new object[]
+                { MyExtensions.ToPostfixString(tonnes, "{0}{1}", false, false, 0, "<color=white>{0}</color>"), "" });
+        }
+    }
+
+    [HarmonyPatch(typeof(PMMissionParameter), "CheckSCNoLVFuelOk")]
+    internal static class CheckSCNoLVFuelOkPatch
+    {
+        private static void Postfix(PMMissionParameter __instance, ref bool __result)
+        {
+            if (LaunchRules.IsAIMission(__instance)) return;
+            if (LaunchRules.SolarSailNoFuel && __instance.SolarSC) { __result = true; return; }
+            if (!LaunchRules.SelfLaunchFuelCheck || !__result) return;
+            if (LaunchRules.SelfLaunchFuelShortfall(__instance) > 0.0) __result = false;
+        }
+    }
+
+    [HarmonyPatch(typeof(PMTabSchedule), "FunctionCalculateFuel")]
+    internal static class FunctionCalculateFuelPatch
+    {
+        private static void Postfix(PMTabSchedule __instance)
+        {
+            if (!LaunchRules.SolarSailNoFuel) return;
+            PMMissionParameter p = LaunchRules.Param(__instance);
+            if (p == null || !p.SolarSC) return;
+            if (LaunchRules.IsAIMission(p)) return;
+            p.SetFuelNeed(0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+            if (p.CargoAll != null && p.CargoAll.cargoFuel != null) p.CargoAll.cargoFuel.cargoMassPotencjal = 0.0;
+        }
+    }
+
+    // ---- SupplyMassInFuel ------------------------------------------------------------------------------
+
+    [HarmonyPatch(typeof(PMMissionParameter), "GetMassToCalculateFuel")]
+    internal static class GetMassToCalculateFuelPatch
+    {
+        private static void Postfix(PMMissionParameter __instance, ref double __result)
+        {
+            if (!LaunchRules.SupplyMassInFuel) return;
+            __result += LaunchRules.SliderSupplyMass(__instance);
+        }
+    }
+
+    [HarmonyPatch(typeof(PMLifeSupport), "LifeValueSupportChange")]
+    internal static class LifeValueSupportChangePatch
+    {
+        private static readonly MethodInfo FunctionCalculateFuel = AccessTools.Method(typeof(PMTabSchedule), "FunctionCalculateFuel");
+        private static bool recalculating;
+
+        private static void Postfix(PlanMissionWindow ___planMissionWindow, TMPro.TextMeshProUGUI ___time)
+        {
+            if (!LaunchRules.SupplyMassInFuel) return;
+            bool started = false;
+            try
+            {
+                PMMissionParameter p = (object)___planMissionWindow == null ? null : ___planMissionWindow.PMMissionParameter;
+                if (!LaunchRules.CountsSliderSupplies(p) || ___time == null) return;
+                ___time.text = LaunchRules.Mass(LaunchRules.SliderSupplyMass(p), LaunchRules.MassFormat()) + " | " + ___time.text;
+
+                // The supplies changed the ship's mass: redo the fuel numbers (guarded, it can call back here).
+                if (recalculating || FunctionCalculateFuel == null) return;
+                recalculating = true;
+                started = true;
+                FunctionCalculateFuel.Invoke(___planMissionWindow.PmTabSchedule, new object[] { true });
+            }
+            catch { }
+            finally
+            {
+                if (started) recalculating = false;
+            }
+        }
+    }
+
+    // ---- FuelSliderDefault -----------------------------------------------------------------------------
+
+    [HarmonyPatch(typeof(FuelSpaceCraftUI), "SetDate")]
+    internal static class FuelSliderSetDatePatch
+    {
+        private static void Postfix(FuelSpaceCraftUI __instance, Cargo _cargoFuel, SpacecraftType spacecraftType,
+            PMTabSchedule ___tabSchedule, Slider ___slider, ref double ___maxValueOld)
+        {
+            if (!LaunchRules.FuelSliderDefault) return;
+            try
+            {
+                PMMissionParameter p = LaunchRules.Param(___tabSchedule);
+                if (p == null || p.LV == null || p.CargoAll == null || p.SC == null) return;
+                if (p.FlyCompany != MonoBehaviourSingleton<GameManager>.Instance.Player) return;
+                if (p.ForCyclicalMission) return;
+                if (p.MissionCreator != MissionInfo.EMissionCreator.Manual &&
+                    p.MissionCreator != MissionInfo.EMissionCreator.DragAndDrop) return;
+                if (p.StageWindow != PlanMissionWindow.EStageWindow.Schedule) return;
+                if (p.ReduceFuelToMinimum || p.BlockAutoMaxValueFuel) return;
+                if (_cargoFuel != p.CargoAll.cargoFuel) return;
+
+                double tank = Math.Max(0.0, spacecraftType.GetFuelCapacity(p.FlyCompany) * p.SCCount);
+                if (tank > ___slider.maxValue)
+                {
+                    ___slider.maxValue = (float)Math.Round(tank);
+                    ___maxValueOld = Math.Round(tank);
+                }
+
+                double? budget = LaunchRules.LvFuelBudget(p);
+                if (!budget.HasValue) return;
+                double target = LaunchRules.LvAwareSliderLimit(p, budget.Value);
+                target = Math.Max(0.0, Math.Min(target, tank));
+                if (Math.Abs(__instance.SliderValue - target) < 0.5) return;
+                __instance.SliderSetValue((float)Math.Floor(target));
+            }
+            catch { }
+        }
+    }
+
+    // ---- tooltips --------------------------------------------------------------------------------------
+
+    [HarmonyPatch(typeof(SpacecraftType), "GetTooltipStats")]
+    internal static class SpacecraftTooltipPatch
+    {
+        private static void Postfix(SpacecraftType __instance, Company company, List<ValueTuple<string, string>> __result)
+        {
+            if (!LaunchRules.ScDryMassTooltip || __result == null) return;
+            if (company == null) company = MonoBehaviourSingleton<GameManager>.Instance.Player;
+            string mass = MyExtensions.ToPostfixString(__instance.GetMass(company), LaunchRules.MassFormat(), false, false, 0,
+                "<color=white>{0}</color>");
+            __result.Insert(0, new ValueTuple<string, string>("Dry Mass", mass));
+        }
+    }
+
+    // Launch-vehicle tab: when Next is greyed out, show the payload sums on its tooltip.
+    [HarmonyPatch(typeof(PMTab), "Update")]
+    internal static class SelectLvTooltipPatch
+    {
+        private const string Marker = "LV payload check:";
+
+        private static void Postfix(PMTab __instance, ShowToolTip ___buttonNextShowToolTip)
+        {
+            if (!LaunchRules.DetailedTooltips) return;
+            if (!(__instance is PMTabSelectLV) || ___buttonNextShowToolTip == null) return;
+            if (!__instance.Active || __instance.ButtonNextInteractable) return;
+            string text = Build(LaunchRules.Param(__instance));
+            if (string.IsNullOrEmpty(text)) return;
+            string current = ___buttonNextShowToolTip.CustomTextFromCode ?? "";
+            if (current.Contains(Marker)) return;
+            ___buttonNextShowToolTip.CustomTextFromCode = current + text;
+        }
+
+        private static string Build(PMMissionParameter p)
+        {
+            if (p == null || p.LV == null || p.SC == null || p.CargoAll == null) return "";
+            if (LaunchRules.IsAIMission(p)) return "";
+            try
+            {
+                string f = LaunchRules.MassFormat();
+                double capacity = LaunchRules.LvCapacity(p);
+                return "\n\n<color=#AAAAAA>" + Marker +
+                    "\nCargo-only load: " + LaunchRules.Mass(p.CargoAll.CargoCurrent, f) + " / " + LaunchRules.Mass(capacity, f) +
+                    "\nLV-carried propellant: " + LaunchRules.Mass(LaunchRules.LvCarriedFuel(p), f) +
+                    DryLine("\nLV dry mass: ", p, f, "") +
+                    "\nLV payload: " + LaunchRules.Mass(LaunchRules.LvPayload(p), f) + " / " + LaunchRules.Mass(capacity, f) +
+                    string.Format(" ({0} SC, {1} LV)</color>", p.SCCount, p.LVCount);
+            }
+            catch { return ""; }
+        }
+
+        internal static string DryLine(string label, PMMissionParameter p, string format, string end)
+        {
+            double dry = LaunchRules.LvDryMassOf(p.LV.GetLaunchVehicleType()) * p.LVCount;
+            return dry > 0.0 ? label + LaunchRules.Mass(dry, format) + end : "";
+        }
+    }
+
+    [HarmonyPatch(typeof(LaunchVehicleType), "GetTooltipStats")]
+    internal static class LvTooltipPatch
+    {
+        private static void Postfix(LaunchVehicleType __instance, List<ValueTuple<string, string>> __result)
+        {
+            if (!LaunchRules.LvDryMass || __result == null) return;
+            double dry = LaunchRules.LvDryMassOf(__instance);
+            if (!(dry > 0.0)) return;
+            __result.Insert(0, new ValueTuple<string, string>("Dry Mass",
+                MyExtensions.ToPostfixString(dry, LaunchRules.MassFormat(), false, false, 0, "<color=white>{0}</color>")));
+        }
+    }
+
+    // The planner's "why can't I launch" tooltip: add the numbers behind each failed check.
+    [HarmonyPatch(typeof(PMTabSchedule), "GetTextToltip")]
+    internal static class GetTextToltipPatch
+    {
+        private const string Grey = "\n<color=#AAAAAA>";
+        private const string End = "</color>";
+
+        private static void Postfix(PMMissionParameter PMMissionParameter, ref string __result)
+        {
+            PMMissionParameter p = PMMissionParameter;
+            if (!LaunchRules.DetailedTooltips || p == null) return;
+            if (LaunchRules.IsAIMission(p)) return;
+            string f = LaunchRules.MassFormat();
+            string text = "";
+
+            if (!p.CheckLvOk && p.LV != null && p.SC != null && p.CargoAll != null)
+            {
+                try
+                {
+                    text += Grey + "Payload: " + LaunchRules.Mass(LaunchRules.LvPayload(p), f) + " / " +
+                        LaunchRules.Mass(LaunchRules.LvCapacity(p), f) + " capacity" + End +
+                        Grey + "LV-carried propellant: " + LaunchRules.Mass(LaunchRules.LvCarriedFuel(p), f) + End +
+                        SelectLvTooltipPatch.DryLine(Grey + "LV dry mass: ", p, f, End);
+                }
+                catch { }
+            }
+
+            if (!p.ThrustOk && p.SC != null && p.CargoAll != null)
+            {
+                try
+                {
+                    double acceleration = p.GetAcceleration();
+                    double dv = 0.0;
+                    if (p.DV11.HasValue && p.DV22.HasValue) dv = p.DV11.Value + p.DV22.Value;
+                    float margin = MonoBehaviourSingleton<GameManager>.Instance.Economic.DeltaVMultiplayerCheckingThrust;
+                    double burnSeconds = dv * 1000.0 * margin / acceleration;
+                    double availableSeconds = p.TimeSpanMissionLenght.TotalSeconds;
+                    float thrust = p.SC.GetTypeSpaceCraft().GetThrust(p.FlyCompany) * p.SCCount;
+                    double wet = p.SC.GetMass() + p.CargoAll.CargoCurrent + p.CargoAll.cargoFuel.cargoMassPotencjal +
+                        LaunchRules.SliderSupplyMass(p);
+                    text += Grey + "Burn time: " + LaunchRules.Duration(burnSeconds) + " / " +
+                        LaunchRules.Duration(availableSeconds) + " available\nThrust " +
+                        MyExtensions.ToPostfixString(thrust, LEManager.Get("UI.ForceFormat", null), false, false, 0,
+                            "<color=white>{0}</color>") +
+                        " · Wet mass " + LaunchRules.Mass(wet, f) + End;
+                }
+                catch { }
+            }
+
+            if (!p.MAXCapacityFuelOk && !p.CheckMaxCapacityFuelOkTooltip() && p.SC != null && p.CargoAll != null)
+            {
+                try
+                {
+                    double fuel = p.CargoAll.cargoFuel.cargoMassPotencjal;
+                    double max = p.MaxValueSliderFuel();
+                    double min = p.MINFuelCost;
+                    if (fuel > max)
+                        text += Grey + "Fuel: " + LaunchRules.Mass(fuel, f) + " / " + LaunchRules.Mass(max, f) + " tank capacity" + End;
+                    else if (fuel < min)
+                        text += Grey + "Fuel: " + LaunchRules.Mass(fuel, f) + " / " + LaunchRules.Mass(min, f) + " minimum needed" + End;
+                }
+                catch { }
+            }
+
+            if (!p.RemoveFuelOk && p.CargoAll != null)
+            {
+                try { text += Grey + "Fuel required: " + LaunchRules.Mass(p.AllFuelNeed, f) + End; }
+                catch { }
+            }
+
+            if (!p.ScNoLVFuelOk && p.SC != null && p.LV == null)
+            {
+                try
+                {
+                    double launch = p.AllFuelNeedLV;
+                    double transfer = p.MINFuelCost;
+                    double tank = p.SC.GetTypeSpaceCraft().GetFuelCapacity(p.FlyCompany) * p.SCCount;
+                    if (launch > 0.0 && launch + transfer > tank)
+                        text += Grey + "Launch: " + LaunchRules.Mass(launch, f) + " + Transfer: " + LaunchRules.Mass(transfer, f) +
+                            " = " + LaunchRules.Mass(launch + transfer, f) + " / " + LaunchRules.Mass(tank, f) + " tank capacity" + End;
+                }
+                catch { }
+            }
+
+            if (!p.LifeSupportOk && p.SC != null)
+            {
+                try
+                {
+                    double perTonne = MonoBehaviourSingleton<GameManager>.Instance.Economic.SupplyToLifeSupportMultiplayer;
+                    double required = p.LifeSupportNeed / perTonne;
+                    double loaded = (p.CargoAll.cargoFuel.lifeSupportValue + p.CargoAll.GetLifeSupportFromCargoSupply()) / perTonne;
+                    text += Grey + "Supplies: " + LaunchRules.Mass(loaded, f) + " / " + LaunchRules.Mass(required, f) + " required" + End;
+                }
+                catch { }
+            }
+
+            if (text.Length > 0) __result = __result + text;
+        }
+    }
+
+    // ---- FuelCalcDiagnostics ---------------------------------------------------------------------------
+
+    [HarmonyPatch(typeof(PMTabSchedule), "FunctionCalculateFuel")]
+    internal static class FuelCalcDiagnosticsPatch
+    {
+        private const string Tag = "[LaunchRules:DIAG] ";
+
+        private static string Name(ObjectInfo o)
+        {
+            return (object)o == null ? "null" : (o.ObjectName ?? "null");
+        }
+
+        private static string Kind(ObjectInfo o)
+        {
+            return (object)o == null ? "null" : o.objectTypes.ToString();
+        }
+
+        private static void Postfix(PMTabSchedule __instance)
+        {
+            if (!LaunchRules.FuelCalcDiagnostics) return;
+            try
+            {
+                PMMissionParameter p = LaunchRules.Param(__instance);
+                if (p == null) { Plugin.Log.LogInfo(Tag + "PMMissionParameter is null"); return; }
+                if (LaunchRules.IsAIMission(p)) return;
+
+                string hermes = "?";
+                bool startIsHermes = false;
+                try
+                {
+                    ObjectInfo h = p.StartHermesCase;
+                    hermes = Name(h);
+                    startIsHermes = p.Start == h;
+                }
+                catch (Exception e) { hermes = "ERR:" + e.GetType().Name; }
+
+                LaunchVehicleType lvType = p.LV == null ? null : p.LV.GetLaunchVehicleType();
+                SpacecraftType scType = p.SC == null ? null : p.SC.GetTypeSpaceCraft();
+                string lv = (object)lvType == null ? "none" : (lvType.ID ?? "none");
+                string sc = (object)scType == null ? "none" : (scType.ID ?? "none");
+                double sliderFuel = p.CargoAll == null || p.CargoAll.cargoFuel == null ? -1.0 : p.CargoAll.cargoFuel.cargoMassPotencjal;
+                double mass = p.GetMassToCalculateFuel();
+                double dv11 = p.DV11.GetValueOrDefault();
+                double dv22 = p.DV22.GetValueOrDefault();
+                float exhaustV = 0f;
+                if (p.SC != null && p.FlyCompany != null) exhaustV = p.SC.GetTypeSpaceCraft().GetExhaustV(p.FlyCompany);
+                double powBase = MonoBehaviourSingleton<GameManager>.Instance.Economic.PowVariable;
+                double wet = mass + sliderFuel;
+                double ratio = Math.Pow(powBase, (0.0 - (dv11 + dv22)) / exhaustV);
+                double afterBurn = wet * ratio;
+
+                Plugin.Log.LogInfo(Tag + "=== FunctionCalculateFuel ===");
+                Plugin.Log.LogInfo(Tag + "Route: " + Name(p.Start) + " (" + Kind(p.Start) + ") -> " + Name(p.Target) + " (" + Kind(p.Target) + ")");
+                Plugin.Log.LogInfo(Tag + string.Format("LV={0}  SC={1}  OrbitCase={2}", lv, sc, p.OrbitCase));
+                Plugin.Log.LogInfo(Tag + string.Format("DV11={0:F4}  DV22={1:F4}  exhaustV={2:F4}  powBase={3:F6}", dv11, dv22, exhaustV, powBase));
+                Plugin.Log.LogInfo(Tag + string.Format("massToCalcFuel={0:F2}  sliderFuel={1:F2}", mass, sliderFuel));
+                Plugin.Log.LogInfo(Tag + string.Format("wetMass={0:F2}  tsiolRatio={1:F6}  afterBurn={2:F2}", wet, ratio, afterBurn));
+                Plugin.Log.LogInfo(Tag + string.Format("recomputedLeftover={0:F2}", afterBurn - mass));
+                Plugin.Log.LogInfo(Tag + string.Format("STORED: leftOver={0:F2}  flightCost={1:F2}  costLV={2:F2}  minFuel={3:F2}  fuelToOrbit={4:F2}  allFuelNeed={5:F2}",
+                    p.LeftOverFuel, p.FlightCost, p.AllFuelNeedLV, p.MINFuelCost, p.FuelNeedToGetFuelToOrbit, p.AllFuelNeed));
+                Plugin.Log.LogInfo(Tag + string.Format("StartHermesCase={0}  Start==Hermes={1}", hermes, startIsHermes));
+                if ((object)p.Start != null && p.Start.LowOrbitCustom != null)
+                {
+                    ObjectInfo low = p.Start.LowOrbitCustom.GetObjectInfo();
+                    Plugin.Log.LogInfo(Tag + string.Format("Start.LowOrbit={0}  Target==Start.LowOrbit={1}", Name(low), low == p.Target));
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogInfo(Tag + "EXCEPTION: " + e); }
+        }
+    }
+}

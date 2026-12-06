@@ -72,6 +72,12 @@ tanker flights a real Starship needs to refuel in orbit.
 | Eagle | 1,500 t | Stratos | 120 + 1,200 + 150 = 1,470 t |
 | Condor | 1,500 t | Stratos | 120 + 1,200 + 150 = 1,470 t |
 
+### Launch rules
+
+The planner's payload and fuel checks (a rocket must lift ship + cargo + loaded fuel, fuel from orbit, and so
+on) are in the RealisticSpacecraft plugin; see section 5 of its README. They replace the third-party Launch
+Fix mod, which must not be installed alongside.
+
 ---
 
 ## Spacecraft
