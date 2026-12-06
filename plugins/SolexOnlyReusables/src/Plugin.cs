@@ -54,6 +54,8 @@ namespace SolexOnlyReusables
         internal static ConfigEntry<string> PerCompanyAdd;
         internal static ConfigEntry<bool> LockEnabled;
         internal static ConfigEntry<string> LockFacilities;
+        internal static ConfigEntry<string> TreeRequirements;
+        internal static ConfigEntry<string> TreeSwapRoot;
 
         private void Awake()
         {
@@ -73,20 +75,19 @@ namespace SolexOnlyReusables
             MaxStartYear = Config.Bind("General", "MaxStartYear", 2030,
                 "Only apply to starts on or before this year (later epochs keep vanilla tech). 0 = apply to every start.");
             RemoveForAll = Config.Bind("AllCompanies", "RemoveResearch",
-                "research_power_solar1,research_mine_1,SubBranch_Material,research_launch_pad",
+                "research_power_solar1,research_mine_1,research_lifesup_9,research_agriculture_1,SubBranch_Material,research_launch_pad",
                 "Research removed from EVERY company's starting tech (Solex included), together with the facilities, " +
                 "bonuses etc. it unlocked. Comma-separated research IDs, or a research sub-branch name for the whole branch. " +
-                "Defaults: Solar Cell Arrays, In-Situ Resource Utilization, every Materials tech, Launch Pad.");
-            PerCompanyRemove = Config.Bind("PerCompany", "RemoveResearch", "Solex:research_lv_upgr3,Solex:research_lifesup_9",
+                "Defaults: Solar Cell Arrays, In-Situ Resource Utilization, Planetary Habitats, Space Farming, every Materials tech, Launch Pad.");
+            PerCompanyRemove = Config.Bind("PerCompany", "RemoveResearch", "Solex:research_lv_upgr3",
                 "Starting research removed from one company, with its unlocks (and dependents if RemoveDependents). " +
                 "Format Company:researchId, comma-separated. Company can also be * (every company) or !Name (every company " +
-                "except Name); the World Government is never included. Default: Solex loses Improved Reusable Rockets and " +
-                "Planetary Habitats.");
+                "except Name); the World Government is never included. Default: Solex loses Improved Reusable Rockets.");
             PerCompanyAdd = Config.Bind("PerCompany", "AddResearch",
-                "Solex:research_commsats,!Solex:research_lifesup_9,!Solex:research_station_modular",
+                "Solex:research_commsats,!Solex:research_station_modular",
                 "Research given to one company at the start, with its unlocks. Skipped (with a warning) if the company lacks a " +
                 "prerequisite. Same format as RemoveResearch. Default: Solex gets Communication Satellites; every other " +
-                "company starts with Planetary Habitats and Modular Microgravity Infrastructure (space-station experience).");
+                "company starts with Modular Microgravity Infrastructure (space-station experience).");
             RemoveDependents = Config.Bind("AllCompanies", "RemoveDependents", true,
                 "Also remove starting research that requires a removed one (e.g. CNSA's Regolith Sifting needs ISRU). " +
                 "If false, a company with such research is skipped instead, to keep its tech tree consistent.");
@@ -96,7 +97,17 @@ namespace SolexOnlyReusables
                 "built stay). Which research unlocks each one is set in TedditMods\\RealisticRockets\\research.yaml.");
             LockFacilities = Config.Bind("FacilityLocks", "Facilities", FacilityLocks.DefaultList,
                 "Comma-separated facility/module IDs that are buildable without research in vanilla and are locked here. " +
+                "Every facility that some research unlocks is locked as well, whether or not it is listed. " +
                 "A company can build one once a research it has finished unlocks it.");
+            TreeRequirements = Config.Bind("TechTree", "Requirements",
+                "research_station_modular=research_category_lifesup;research_lifesup_9=research_station_modular;research_lifesup_8=research_station_modular",
+                "Research prerequisites set by the plugin, so they are already in place when a new game's starting tech is " +
+                "edited (Teddit applies research.yaml later). Format research=req1+req2, separated by ';'. Keep in step " +
+                "with research.yaml, which sets the same prerequisites for the tree display.");
+            TreeSwapRoot = Config.Bind("TechTree", "SwapRoot", "research_lifesup_9>research_station_modular",
+                "old>new: the new research takes the old one's place as a branch root of the research tree (showInTree, stage, " +
+                "position) and the old one becomes a normal node. Default: Modular Microgravity Infrastructure replaces " +
+                "Planetary Habitats as the root of the Colonization branch. Empty = off.");
 
             Harmony h = new Harmony(Guid);
             foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass) })
@@ -118,6 +129,7 @@ namespace SolexOnlyReusables
         private static void Prefix(SaveGameData saveGameData)
         {
             StartedAt = UnityEngine.Time.unscaledTime;
+            try { TechTree.Apply(); } catch (Exception e) { Plugin.Log.LogError("Tech tree changes failed: " + e); }
             try { FacilityLocks.EnsureLocked(); } catch (Exception e) { Plugin.Log.LogError("Facility locking failed: " + e); }
             AllCompaniesRule.Pending.Clear();
             AllCompaniesRule.PendingAdd.Clear();
@@ -525,9 +537,25 @@ namespace SolexOnlyReusables
             FieldInfo f = AccessTools.Field(typeof(Game.Company), "dictionaryUnlockData");
             Dictionary<EActionUnlock, List<string>> dict = f != null ? f.GetValue(c) as Dictionary<EActionUnlock, List<string>> : null;
             if (dict == null) return;
+            // An unlock that a research the company has finished still grants stays, even if a removed research
+            // granted it too. Uses the live research data, so it also covers unlocks Teddit adds after the start.
+            HashSet<string> stillGranted = new HashSet<string>();
+            object rm = null;
+            try { rm = c.ResearchManager; } catch { }
+            FieldInfo fDone = rm != null ? AccessTools.Field(rm.GetType(), "completedResearch") : null;
+            IEnumerable done = fDone != null ? fDone.GetValue(rm) as IEnumerable : null;
+            if (done != null)
+                foreach (object o in done)
+                {
+                    ResearchDefinition rd = o as ResearchDefinition;
+                    if (rd == null) continue;
+                    foreach (UnlockData u in Unlocks(rd))
+                        foreach (string e in Entries(u)) stillGranted.Add(u.actionUnlock + ":" + e);
+                }
             List<string> removed = new List<string>();
             foreach (KeyValuePair<EActionUnlock, string> kv in pending)
             {
+                if (stillGranted.Contains(kv.Key + ":" + kv.Value)) continue;
                 List<string> list;
                 if (!dict.TryGetValue(kv.Key, out list) || list == null) continue;
                 if (list.RemoveAll(delegate (string x) { return x == kv.Value; }) > 0) removed.Add(kv.Value);
@@ -604,6 +632,11 @@ namespace SolexOnlyReusables
             throw new MissingMethodException("Company.ExtractFromSaveGameData not found");
         }
 
+        private static void Prefix()
+        {
+            try { TechTree.Apply(); } catch (Exception e) { Plugin.Log.LogError("Tech tree changes failed: " + e); }
+        }
+
         private static void Postfix(Game.Company __instance)
         {
             try { AllCompaniesRule.StripLive(__instance, "after load"); AllCompaniesRule.GrantLive(__instance); }
@@ -641,6 +674,97 @@ namespace SolexOnlyReusables
         }
     }
 
+    // Research prerequisites and branch roots changed in code, so they hold before a new game's starting tech is edited
+    // (Teddit applies research.yaml only after the companies have loaded on the first load after launch).
+    internal static class TechTree
+    {
+        private static FieldInfo fReq, fShow, fStage, fSub;
+        private static bool done;
+
+        private static Dictionary<string, ResearchDefinition> All()
+        {
+            Dictionary<string, ResearchDefinition> all = new Dictionary<string, ResearchDefinition>(StringComparer.Ordinal);
+            foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(ResearchDefinition)))
+            {
+                ResearchDefinition r = o as ResearchDefinition;
+                if (r != null && r.ID != null && !all.ContainsKey(r.ID)) all[r.ID] = r;
+            }
+            return all;
+        }
+
+        // Idempotent. Logs only when it changes something.
+        internal static void Apply()
+        {
+            if (fReq == null)
+            {
+                Type t = typeof(ResearchDefinition);
+                fReq = AccessTools.Field(t, "requirementsResearch");
+                fShow = AccessTools.Field(t, "showInTree");
+                fStage = AccessTools.Field(t, "stage");
+                fSub = AccessTools.Field(t, "subStage");
+            }
+            if (fReq == null) return;
+            Dictionary<string, ResearchDefinition> all = All();
+            if (all.Count == 0) return;
+            List<string> changed = new List<string>();
+
+            string reqCfg = Plugin.TreeRequirements.Value ?? "";
+            foreach (string entry in reqCfg.Split(';'))
+            {
+                string[] kv = entry.Split('=');
+                if (kv.Length != 2) continue;
+                ResearchDefinition rd;
+                if (!all.TryGetValue(kv[0].Trim(), out rd)) { if (!done) Plugin.Log.LogWarning("Tech tree: research " + kv[0].Trim() + " not found."); continue; }
+                List<ResearchDefinition> reqs = new List<ResearchDefinition>();
+                bool ok = true;
+                foreach (string r in kv[1].Split('+'))
+                {
+                    ResearchDefinition q;
+                    if (r.Trim().Length == 0) continue;
+                    if (!all.TryGetValue(r.Trim(), out q)) { ok = false; if (!done) Plugin.Log.LogWarning("Tech tree: research " + r.Trim() + " not found."); break; }
+                    reqs.Add(q);
+                }
+                if (!ok) continue;
+                ResearchDefinition[] cur = fReq.GetValue(rd) as ResearchDefinition[];
+                if (SameSet(cur, reqs)) continue;
+                fReq.SetValue(rd, reqs.ToArray());
+                changed.Add(rd.ID + " now requires " + kv[1].Trim());
+            }
+
+            string swap = (Plugin.TreeSwapRoot.Value ?? "").Trim();
+            string[] sw = swap.Split('>');
+            if (sw.Length == 2 && fShow != null && fStage != null && fSub != null)
+            {
+                ResearchDefinition oldRoot, newRoot;
+                if (all.TryGetValue(sw[0].Trim(), out oldRoot) && all.TryGetValue(sw[1].Trim(), out newRoot))
+                {
+                    if ((bool)fShow.GetValue(oldRoot) && !(bool)fShow.GetValue(newRoot))
+                    {
+                        object st = fStage.GetValue(oldRoot), ss = fSub.GetValue(oldRoot);
+                        fShow.SetValue(oldRoot, false);
+                        fStage.SetValue(oldRoot, fStage.GetValue(newRoot));
+                        fSub.SetValue(oldRoot, fSub.GetValue(newRoot));
+                        fShow.SetValue(newRoot, true);
+                        fStage.SetValue(newRoot, st);
+                        fSub.SetValue(newRoot, ss);
+                        changed.Add(newRoot.ID + " replaces " + oldRoot.ID + " as a tree branch root");
+                    }
+                }
+                else if (!done) Plugin.Log.LogWarning("Tech tree: SwapRoot research not found: " + swap);
+            }
+            done = true;
+            if (changed.Count > 0) Plugin.Log.LogInfo("Tech tree: " + string.Join("; ", changed.ToArray()) + ".");
+        }
+
+        private static bool SameSet(ResearchDefinition[] cur, List<ResearchDefinition> want)
+        {
+            if (cur == null) return want.Count == 0;
+            if (cur.Length != want.Count) return false;
+            foreach (ResearchDefinition r in cur) if (!want.Contains(r)) return false;
+            return true;
+        }
+    }
+
     // Facilities that vanilla lets everyone build without research are locked here (FacilityBaseDescriptor.isLocked,
     // the flag Company.IsUnlockFacility checks). The research that unlocks each one comes from Teddit
     // (RealisticRockets\research.yaml). The game only applies a research's unlocks when it completes, and on the first
@@ -649,15 +773,12 @@ namespace SolexOnlyReusables
     internal static class FacilityLocks
     {
         internal const string DefaultList =
-            "module_metalmining,module_icemining,module_raremining,module_fuel," +
+            "module_basemining,module_fuel," +
             "build_siliconmine,build_co2mine,build_fuelmine,build_hydrogenmine,build_nitrogenmine,build_noblegasmine,build_oxygenmine," +
             "module_construction,build_space_construction,module_space_construction_cargo,build_space_drydock,build_space_fuel," +
             "module_habitat,build_veh_assembly,module_station_drydock," +
             "build_electrolysis,build_fuel,module_station_fuel_prod," +
-            "build_power_battery,module_station_power_batery,module_power,build_earthnuke,build_earthhe3," +
-            "build_carbon_deposition,build_co2_deposition,build_hel3_deposition,build_hydrogen_deposition,build_metal_deposition," +
-            "build_nitrogen_deposition,build_noblegas_deposition,build_oxygen_deposition,build_raremetal_deposition," +
-            "build_silicon_deposition,build_uran_deposition";
+            "build_power_battery,module_station_power_batery,module_power";
 
         internal static float GrantUntil;
         private static Dictionary<string, Data.ScriptableObject.FacilityBaseDescriptor> facilities;
@@ -680,25 +801,65 @@ namespace SolexOnlyReusables
             }
         }
 
+        // Facilities that were not locked when the plugin first looked (vanilla state). The World Government keeps them.
+        internal static HashSet<string> VanillaFree;
+
+        // Facility IDs that some research unlocks.
+        internal static HashSet<string> ResearchUnlockable()
+        {
+            HashSet<string> set = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(ResearchDefinition)))
+            {
+                ResearchDefinition rd = o as ResearchDefinition;
+                if (rd == null) continue;
+                foreach (UnlockData u in AllCompaniesRule.UnlocksOf(rd))
+                    if (u.actionUnlock == EActionUnlock.UnlockFacility)
+                        foreach (string id in AllCompaniesRule.EntriesOf(u)) set.Add(id);
+            }
+            return set;
+        }
+
         // Idempotent; cheap enough to call every few seconds.
         internal static void EnsureLocked()
         {
             if (!Plugin.LockEnabled.Value) return;
             Resolve();
             if (fLocked == null || facilities.Count == 0) return;
+
+            if (VanillaFree == null)
+            {
+                VanillaFree = new HashSet<string>(StringComparer.Ordinal);
+                foreach (KeyValuePair<string, Data.ScriptableObject.FacilityBaseDescriptor> kv in facilities)
+                    if (!(bool)fLocked.GetValue(kv.Value)) VanillaFree.Add(kv.Key);
+                List<string> free = new List<string>(VanillaFree);
+                free.Sort(StringComparer.Ordinal);
+                Plugin.Log.LogInfo("Facility locks: buildable without research in vanilla (" + free.Count + "): " + string.Join(", ", free.ToArray()));
+            }
+
+            HashSet<string> want = StartingTechStripper.ToSet(Plugin.LockFacilities.Value);
+            foreach (string id in ResearchUnlockable()) want.Add(id);
+
             int newly = 0;
             List<string> missing = new List<string>();
-            foreach (string id in StartingTechStripper.ToSet(Plugin.LockFacilities.Value))
+            List<string> lockedNow = new List<string>();
+            foreach (string id in want)
             {
                 Data.ScriptableObject.FacilityBaseDescriptor f;
                 if (!facilities.TryGetValue(id, out f)) { missing.Add(id); continue; }
-                if (!(bool)fLocked.GetValue(f)) { fLocked.SetValue(f, true); newly++; }
+                if (!(bool)fLocked.GetValue(f)) { fLocked.SetValue(f, true); newly++; lockedNow.Add(id); }
             }
             if (newly > 0 || !reported)
             {
                 reported = true;
+                lockedNow.Sort(StringComparer.Ordinal);
                 Plugin.Log.LogInfo("Facility locks: " + newly + " facilities locked behind research" +
+                    (newly > 0 ? " (" + string.Join(", ", lockedNow.ToArray()) + ")" : "") +
                     (missing.Count > 0 ? "; not found: " + string.Join(", ", missing.ToArray()) : "") + ".");
+                List<string> still = new List<string>();
+                foreach (KeyValuePair<string, Data.ScriptableObject.FacilityBaseDescriptor> kv in facilities)
+                    if (!(bool)fLocked.GetValue(kv.Value)) still.Add(kv.Key);
+                still.Sort(StringComparer.Ordinal);
+                Plugin.Log.LogInfo("Facility locks: still buildable without research (" + still.Count + "): " + string.Join(", ", still.ToArray()));
             }
         }
 
@@ -723,6 +884,14 @@ namespace SolexOnlyReusables
                 list = new List<string>();
                 dict[EActionUnlock.UnlockFacility] = list;   // IsUnlockFacility indexes this key directly
             }
+            if (StartingTechStripper.IsWorldGovernment(c.ID))
+            {
+                // The market counterparty has no research; let it keep everything vanilla left unlocked.
+                if (VanillaFree != null)
+                    foreach (string id in VanillaFree)
+                        if (!list.Contains(id)) list.Add(id);
+                return;
+            }
             object rm = null;
             try { rm = c.ResearchManager; } catch { }
             FieldInfo fDone = rm != null ? AccessTools.Field(rm.GetType(), "completedResearch") : null;
@@ -740,7 +909,6 @@ namespace SolexOnlyReusables
                     foreach (string id in AllCompaniesRule.EntriesOf(u))
                     {
                         if (!facilities.ContainsKey(id) || list.Contains(id)) continue;
-                        if (AllCompaniesRule.IsPendingStrip(c.ID, EActionUnlock.UnlockFacility, id)) continue;
                         list.Add(id);
                         added.Add(id);
                     }
@@ -775,6 +943,162 @@ namespace SolexOnlyReusables
         }
     }
 
+    // The research tree window is laid out in the game's scene, not from the data: each branch row stores its root
+    // research. After TechTree swaps a branch root, this re-points the row (and its header) to the new root and
+    // respawns the branch the same way Teddit rebuilds the branches it patches.
+    internal static class TreeUi
+    {
+        private static bool failed, resolved;
+        private static int fixedTreeId;
+        private static Type tTree, tRow, tRte, tRight;
+        private static FieldInfo fDictParent, fListSpawn, fRows, fRowElem, fHeaders, fHeaderRd, fHeaderTitle;
+        private static PropertyInfo pElemRd;
+        private static MethodInfo mSpawn, mRowHigh, mTreeHigh, mHLayout, mMarkAll, mGetList, mMyInit, mClearCache, mElemDeInit;
+
+        private static bool Resolve()
+        {
+            if (resolved) return true;
+            tTree = AccessTools.TypeByName("Game.UI.Windows.Windows.ResearchTree.ResearchTree");
+            Type tTypeUI = AccessTools.TypeByName("Game.UI.Windows.Windows.ResearchTree.ResearchTreeTypeUI");
+            tRow = AccessTools.TypeByName("Game.UI.Windows.Windows.ResearchTree.ResearchTreeTypeStageUI");
+            Type tElem = AccessTools.TypeByName("ResearchTreeTypeStageUIElement");
+            tRte = AccessTools.TypeByName("Game.UI.Windows.Windows.ResearchTree.ResearchTreeElement");
+            tRight = AccessTools.TypeByName("Game.UI.Windows.Windows.ResearchTree.ResearchTreeRightPanel");
+            Type tHeader = AccessTools.TypeByName("ResearchCategoryUIElement");
+            if (tTree == null || tTypeUI == null || tRow == null || tElem == null || tRte == null) return false;
+            fDictParent = AccessTools.Field(tTree, "dictionaryResearchParent");
+            fListSpawn = AccessTools.Field(tTree, "listSpawnRD");
+            fRows = AccessTools.Field(tTypeUI, "listResearchTreeTypeStageUI");
+            fHeaders = AccessTools.Field(tTypeUI, "listResearchCategoryUIElement");
+            fRowElem = AccessTools.Field(tRow, "researchTreeTypeStageUIElement");
+            pElemRd = AccessTools.Property(tElem, "ResearchDefinition");
+            mElemDeInit = AccessTools.Method(tElem, "OnDeInit");
+            mSpawn = AccessTools.Method(tRow, "Spawn", new[] { typeof(ResearchDefinition) });
+            mRowHigh = AccessTools.Method(tRow, "SetCorrectHighAfterSpawn", new[] { typeof(bool) });
+            mGetList = AccessTools.Method(tRow, "GetListResearchElement");
+            mTreeHigh = AccessTools.Method(tTree, "SetCorrectHighAfterSpawn", new[] { typeof(bool) });
+            mHLayout = AccessTools.Method(tTree, "HorizontalLayoutRebuild");
+            mMarkAll = AccessTools.Method(tTree, "MarkAllDirty");
+            mMyInit = AccessTools.Method(tRte, "MyInit");
+            mClearCache = tRight != null ? AccessTools.Method(tRight, "ClearDictionaryAllRDNeedCash") : null;
+            if (tHeader != null)
+            {
+                fHeaderRd = AccessTools.Field(tHeader, "rd");
+                fHeaderTitle = AccessTools.Field(tHeader, "titleText");
+            }
+            // OnDeInit is required: without it the old branch's elements stay subscribed to the window's selection
+            // event after they are destroyed, and every click then throws before the tech panel opens.
+            resolved = fDictParent != null && fListSpawn != null && fRows != null && fRowElem != null && pElemRd != null &&
+                       mSpawn != null && mElemDeInit != null;
+            return resolved;
+        }
+
+        internal static void TryFix()
+        {
+            if (failed) return;
+            string[] sw = (Plugin.TreeSwapRoot.Value ?? "").Trim().Split('>');
+            if (sw.Length != 2) return;
+            try
+            {
+                if (!Resolve()) { failed = true; Plugin.Log.LogWarning("Tech tree display: research tree UI types not found; the tree keeps its old layout."); return; }
+                ResearchDefinition oldRoot = null, newRoot = null;
+                foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(ResearchDefinition)))
+                {
+                    ResearchDefinition r = o as ResearchDefinition;
+                    if (r == null) continue;
+                    if (r.ID == sw[0].Trim()) oldRoot = r;
+                    else if (r.ID == sw[1].Trim()) newRoot = r;
+                }
+                if (oldRoot == null || newRoot == null || !newRoot.ShowInTree || newRoot.ResearchType == null) return;
+
+                foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(tTree))
+                {
+                    UnityEngine.MonoBehaviour tree = o as UnityEngine.MonoBehaviour;
+                    if (tree == null || !tree.gameObject.scene.IsValid()) continue;   // skip prefab assets
+                    int iid = tree.GetInstanceID();
+                    if (iid == fixedTreeId) continue;
+                    IDictionary dict = fDictParent.GetValue(tree) as IDictionary;
+                    if (dict == null || !dict.Contains(newRoot.ResearchType)) continue;
+                    object typeUI = dict[newRoot.ResearchType];
+                    IList rows = typeUI != null ? fRows.GetValue(typeUI) as IList : null;
+                    if (rows == null) continue;
+
+                    object row = null;
+                    bool already = false;
+                    foreach (object r in rows)
+                    {
+                        UnityEngine.Object el = r != null ? fRowElem.GetValue(r) as UnityEngine.Object : null;
+                        if (el == null) continue;
+                        ResearchDefinition rd = pElemRd.GetValue(el, null) as ResearchDefinition;
+                        if (rd == newRoot) already = true;
+                        else if (rd == oldRoot) row = r;
+                    }
+                    if (already) { fixedTreeId = iid; continue; }
+                    if (row == null) continue;   // branch not built yet; try again later
+
+                    Rebuild(tree, typeUI, row, oldRoot, newRoot);
+                    fixedTreeId = iid;
+                    Plugin.Log.LogInfo("Tech tree display: " + newRoot.ID + " is now drawn as the root of the branch that started with " + oldRoot.ID + ".");
+                }
+            }
+            catch (Exception e)
+            {
+                failed = true;
+                Plugin.Log.LogError("Tech tree display: rebuilding the branch failed, the tree keeps its old layout: " + e);
+            }
+        }
+
+        private static void Rebuild(UnityEngine.MonoBehaviour tree, object typeUI, object row, ResearchDefinition oldRoot, ResearchDefinition newRoot)
+        {
+            // The tree refuses to spawn research it thinks is already shown.
+            IList spawned = fListSpawn.GetValue(tree) as IList;
+            if (spawned != null)
+            {
+                List<object> rm = new List<object>();
+                foreach (object x in spawned)
+                {
+                    ResearchDefinition rd = x as ResearchDefinition;
+                    if (rd != null && (rd == oldRoot || rd == newRoot || ResearchDefinition.GetRoot(rd) == newRoot)) rm.Add(x);
+                }
+                foreach (object x in rm) spawned.Remove(x);
+            }
+
+            UnityEngine.Component oldEl = fRowElem.GetValue(row) as UnityEngine.Component;
+            if (oldEl != null)
+            {
+                // Unsubscribe the old elements from the tree's events. Their OnDestroy would do it, but Unity skips
+                // OnDestroy for objects that were never active, i.e. if the research window has not been opened yet.
+                mElemDeInit.Invoke(oldEl, null);
+                oldEl.gameObject.SetActive(false);
+                UnityEngine.Object.Destroy(oldEl.gameObject);
+            }
+            fRowElem.SetValue(row, null);
+            mSpawn.Invoke(row, new object[] { newRoot });
+
+            // The new elements subscribe to the tree's events themselves (ResearchTreeElement.Awake -> MyInit) once the
+            // window is active. Initialising them here would subscribe objects that Unity never calls OnDestroy on if
+            // they are destroyed before the window first opens (e.g. by a later Teddit rebuild of this branch).
+
+            // Branch header ("PLANETARY HABITATS"): takes its title from its research.
+            IList headers = fHeaders != null ? fHeaders.GetValue(typeUI) as IList : null;
+            if (headers != null && fHeaderRd != null)
+                foreach (object h in headers)
+                {
+                    if (h == null || !ReferenceEquals(fHeaderRd.GetValue(h), oldRoot)) continue;
+                    fHeaderRd.SetValue(h, newRoot);
+                    object text = fHeaderTitle != null ? fHeaderTitle.GetValue(h) : null;
+                    PropertyInfo pText = text != null ? text.GetType().GetProperty("text") : null;
+                    if (pText != null) pText.SetValue(text, newRoot.Title, null);
+                }
+
+            if (mRowHigh != null) mRowHigh.Invoke(row, new object[] { true });
+            if (mTreeHigh != null) mTreeHigh.Invoke(tree, new object[] { true });
+            if (mHLayout != null) mHLayout.Invoke(tree, null);
+            if (mMarkAll != null) mMarkAll.Invoke(tree, null);
+            if (mClearCache != null && mClearCache.IsStatic) mClearCache.Invoke(null, null);
+        }
+    }
+
     // Keeps the locks applied and, for 90 s after each load, grants unlocks of finished research (see FacilityLocks).
     [HarmonyPatch(typeof(Manager.ObjectInfoManager), "Update")]
     internal static class FacilityLockPass
@@ -782,15 +1106,23 @@ namespace SolexOnlyReusables
         private static float nextLock, nextGrant;
         private static bool checkedReach;
 
+        private static float nextTreeUi;
+
         private static void Postfix()
         {
-            if (!Plugin.LockEnabled.Value) return;
             float now = UnityEngine.Time.unscaledTime;
+            if (now >= nextTreeUi)
+            {
+                nextTreeUi = now + 2f;
+                TreeUi.TryFix();
+            }
+            if (!Plugin.LockEnabled.Value) return;
             try
             {
                 if (now >= nextLock)
                 {
                     nextLock = now + 5f;
+                    TechTree.Apply();
                     FacilityLocks.EnsureLocked();
                 }
                 if (now < FacilityLocks.GrantUntil && now >= nextGrant)

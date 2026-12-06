@@ -1,18 +1,20 @@
 # Starting Tech Rules (folder: SolexOnlyReusables)
 
-A BepInEx 5 plugin for Solar Expanse that edits each company's starting tech on a new game, and puts most of
-the facilities and modules that vanilla gives everyone for free behind research. Rules 1–3 only apply to new
-games; rule 4 applies to every game.
+A BepInEx 5 plugin for Solar Expanse that edits each company's starting tech on a new game, puts the
+facilities and modules that vanilla gives everyone for free behind research, and reshapes the start of the
+Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply to every game.
 
 1. **Reusable rockets for Solex only.** It removes **Reusable Launch Vehicles** (`research_lv_main3`, which
    unlocks Falcon and Eagle) from every company except Solex. In 2020 only SpaceX (the game's Solex) flew
    reusable boosters.
 2. **Techs nobody starts with.** It removes these from every company, Solex included:
 
-   | Tech | ID | Unlocks taken back |
+   | Tech | ID | What it unlocks now |
    |---|---|---|
-   | Solar Cell Arrays | `research_power_solar1` | solar power plant, station solar module (and now batteries, rule 4) |
-   | In-Situ Resource Utilization | `research_mine_1` | the mobile mining kit (rule 4); the ground mines moved to Regolith Sifting |
+   | Solar Cell Arrays | `research_power_solar1` | solar power plant, batteries |
+   | In-Situ Resource Utilization | `research_mine_1` | mining module, mobile refinery |
+   | Planetary Habitats | `research_lifesup_9` | outpost, habitat, construction equipment |
+   | Space Farming (one agency's start save) | `research_agriculture_1` | hydroponic farm, station agriculture module |
    | Materials | `research_category_mat` | alloy smelter, glass factory |
    | Space-Worthy Fibers | `research_mat_fibre1` | polymer factory |
    | Debris Shields (CNSA only) | `research_mat_upgr1` | — |
@@ -25,9 +27,12 @@ games; rule 4 applies to every game.
    a lab). You just can't build new ones until you research the tech again.
 
 3. **Per-company changes.** These are applied after the two rules above:
-   - **Space-station experience for the agencies.** NASA, ESA, CNSA and Roscosmos start with **Planetary
-     Habitats** and **Modular Microgravity Infrastructure** (ISS and Tiangong heritage). Solex starts with
-     neither and has to research both. Both are now root techs of the Life Support tree (see below).
+   - **Space-station experience for the agencies.** NASA, ESA, CNSA and Roscosmos start with **Modular
+     Microgravity Infrastructure** (ISS and Tiangong heritage) and a **finished station core in Earth orbit**
+     (placed by the Realistic Rockets mod, `facility_placements.yaml`). Orbital construction only comes with
+     Spin-Grav Habitation, so without it they could not build that first station. Solex has to research the
+     tech. A station core comes with its own small habitat and solar array, so it has some crew room and power
+     from day one.
    - **Solex loses Improved Reusable Rockets** (`research_lv_upgr3`): −25 % build cost and +25 % build speed
      for Falcon and Eagle. Nothing it starts with depends on it.
    - **Solex gains Communication Satellites** (`research_commsats`), which unlocks the commsat facility. It
@@ -36,34 +41,52 @@ games; rule 4 applies to every game.
    A tech is only given if the company has all its prerequisites; otherwise it is skipped, with a warning
    in the log.
 
-4. **Facilities and modules that need research.** In vanilla about 40 facilities and modules can be built
-   without any research. In 2020 nobody had off-world mining, construction or habitats, orbital shipyards or
-   refineries, or industrial-scale RTGs and batteries, so these are now locked until a tech unlocks them:
+4. **Colonization branch.** Modular Microgravity Infrastructure is now the root of the Colonization branch
+   (it used to sit behind Planetary Habitats):
+
+   ```
+   Life Support ── Modular Microgravity Infrastructure (root; agencies start with it)
+                     ├── Planetary Habitats (nobody starts with it)
+                     │     ├── Regolith Shielding
+                     │     └── On-Site 3D Printing
+                     └── Spin-Grav Habitation (orbital construction, shipyard, refineries)
+                           └── In-Orbit Production ── ...
+   ```
+
+5. **Facilities and modules that need research.** In 2020 nobody had off-world mining, construction or
+   habitats, orbital shipyards or refineries, or industrial-scale RTGs and batteries, so these are locked
+   until a tech unlocks them:
 
    | Facility / module | Unlocked by | Who starts with it |
    |---|---|---|
-   | Metal, ice and rare-metal mining modules, mobile refinery | In-Situ Resource Utilization | nobody |
-   | All ground extractors: metal, ice, rare metal, carbon, silicon, O₂, H₂, N₂, CO₂, noble gas, fuel | Regolith Sifting (needs ISRU) | nobody |
-   | Construction equipment (needed to build anything off Earth) | Planetary Habitats | agencies |
-   | Orbital construction, orbital construction cargo, orbital shipyard, orbital fuel refinery | Modular Microgravity Infrastructure | agencies |
+   | Mining module (water, volatiles, metal, rare metal, silicon), mobile refinery | In-Situ Resource Utilization | nobody |
+   | All ground mines and extractors: metal, ice, rare metal, carbon, silicon, O₂, H₂, N₂, CO₂, noble gas, fuel | Regolith Sifting (needs ISRU) | nobody |
+   | Construction equipment (needed to build anything on another body) | Planetary Habitats | nobody |
+   | Station core, station solar module, station battery module | Modular Microgravity Infrastructure | agencies |
+   | Orbital construction module and facility (needed to build in orbit, new station cores included), orbital shipyard, orbital fuel refinery, station fuel production module | Spin-Grav Habitation | nobody |
    | Mobile habitat | Improved Atmosphere Recycling | nobody |
-   | Vehicle assembly (new ones; the one on Earth stays) | On-Site 3D Printing (needs Planetary Habitats) | nobody |
+   | Vehicle assembly (new ones; the one on Earth stays) | On-Site 3D Printing | nobody |
    | Station spacecraft-construction module | In-Orbit Production | nobody |
-   | Electrolysis plant, fuel refinery, station fuel module | Hydrolox | Solex |
-   | Batteries, station battery module | Solar Cell Arrays | nobody |
-   | Radioisotope generator (an industrial-size RTG, not a rover's), fissile extraction facility (Earth) | Nuclear Power | NASA |
-   | Helium-3 factory (Earth) | Fusion Theory | nobody |
-   | The 11 resource release stations | Terraforming | nobody |
+   | Electrolysis plant, fuel refinery (ground) | Hydrolox | Solex |
+   | Batteries (ground) | Solar Cell Arrays | nobody |
+   | Radioisotope generator (an industrial-size RTG, not a rover's) | Nuclear Power | NASA |
 
-   **Still free:** HQ, research lab, observatory, Earth mining facility, probe, ground probe, space
-   telescope module. The station lab, construction module and solar/nuclear modules already need a station
-   or their own tech. Crew compartment S and the orbital telescope come from techs everyone starts with.
+   On top of this list, **every facility that some research unlocks is locked**. Vanilla forgets the lock on
+   several of them (the metal, ice, rare-metal and carbon mines, the mining module, the outpost, the alloy
+   smelter...), so in vanilla they were buildable without their research.
 
-   **Life Support tree changes** (in `TedditMods\RealisticRockets\research.yaml`):
-   - Modular Microgravity Infrastructure is a root tech (it needed Planetary Habitats), next to Planetary
-     Habitats.
-   - Spin-Grav Habitation now follows Modular Microgravity Infrastructure instead of Planetary Habitats.
-   - Planetary Habitats now leads only to Regolith Shielding and On-Site 3D Printing.
+   **Still free:** research lab, observatory, probe, space telescope module. The station lab and
+   construction modules need a station first. Crew compartment S and the orbital telescope come from techs
+   everyone starts with.
+
+   **Hidden content stays hidden.** The game files also contain facilities that vanilla keeps locked with
+   nothing unlocking them, so they never appear: "big" mining bases (same names as the mines, 10× output),
+   single-resource metal, ice and rare-metal mining modules, 11 resource release stations, an Earth
+   helium-3 factory and an Earth fissile extraction facility. They are left that way.
+
+   **Consequence:** the agencies start with one station in Earth orbit and can add modules to it (solar,
+   battery, lab, construction) by launching them from Earth. Building anything new in orbit, including more
+   station cores, needs Spin-Grav Habitation; building on the Moon or another body needs Planetary Habitats.
 
 ## Research times
 
@@ -78,9 +101,11 @@ thanks to research-speed techs and observatory boosts.
 | Solar Cell Arrays | 1,200,000 | ~29 | ~16.5 |
 | In-Situ Resource Utilization | 1,200,000 | ~29 | ~16.5 |
 | Launch Pad | 1,200,000 | ~29 | ~16.5 |
-| *All five, one after another* | *5,448,000* | *~131 (about 11 years)* | *~75 (about 6 years)* |
+| Planetary Habitats (needs the station tech) | 1,200,000 | ~29 | ~16.5 |
+| *All six, one after another* | *6,648,000* | *~160 (about 13 years)* | *~91 (about 7.5 years)* |
+| Space Farming | 1,200,000 | ~29 | ~16.5 |
+| Spin-Grav Habitation (needs the station tech) | 3,000,000 | ~72 | ~41 |
 | Regolith Sifting (needs ISRU) | 2,160,000 | ~52 | ~30 |
-| Planetary Habitats (Solex only) | 1,200,000 | ~29 | ~16.5 |
 | Modular Microgravity Infrastructure (Solex only) | 2,160,000 | ~52 | ~30 |
 | Hydrolox (everyone but Solex) | 1,200,000 | ~29 | ~16.5 |
 | Nuclear Power (everyone but NASA) | 648,000 | ~15.5 | ~9 |
@@ -88,9 +113,6 @@ thanks to research-speed techs and observatory boosts.
 | Improved Atmosphere Recycling | 3,000,000 | ~72 | ~41 |
 | On-Site 3D Printing (needs Planetary Habitats) | 3,000,000 | ~72 | ~41 |
 | Debris Shields (CNSA) | 1,200,000 | ~29 | ~16.5 |
-
-The prerequisites (the Power, Mining, Life Support, Launch Facility and Chemical Propulsion nodes) are not
-removed, so every tech in the table except the "needs" ones can be researched straight away.
 
 ## How it works
 
@@ -103,24 +125,39 @@ loading it. The plugin edits the copy:
    re-applies that list after research, so removing only the research would leave the rockets unlocked.
 
 Unlocks are taken back the same way the game itself undoes them (`Company.UnDoUnlockFeature`): facility
-IDs for facilities, bonus name + level for bonuses. An unlock that another kept tech also grants is left
-alone. The start save is not always where a company's unlocks end up, so the removable unlocks are also
+IDs for facilities, bonus name + level for bonuses. An unlock that a tech the company still has also grants
+is left alone (checked against the live research data, so unlocks Teddit adds later count too). The start save is not always where a company's unlocks end up, so the removable unlocks are also
 stripped from each company right after it loads, and kept removed for the first minute of the game.
 
 Loading an existing save never goes through this code.
 
-**Facility locks (rule 4).** Each listed facility gets the game's own lock flag
+**Tech tree (rule 4).** Prerequisites are set by Teddit (`TedditMods\RealisticRockets\research.yaml`), but
+on the first load after launching the game Teddit only applies them after the new game's starting tech has
+been edited. So the plugin sets the same prerequisites itself first (`[TechTree] Requirements`). It also
+moves the branch root: in the game's tree, a research is a branch root when its `showInTree` flag is set,
+so the plugin swaps that flag, the stage and the position between Planetary Habitats and Modular
+Microgravity Infrastructure.
+
+The research window itself is laid out in the game's scene: each branch row stores its root and is not
+rebuilt from the data, and Teddit only rebuilds rows whose stored root it recognises. So once the window
+exists, the plugin re-points that row and its header to Modular Microgravity Infrastructure and respawns
+the branch, the same way Teddit rebuilds branches. If that fails, the log says so and the window keeps
+the old layout; the research rules are unaffected.
+
+**Facility locks (rule 5).** Each locked facility gets the game's own lock flag
 (`FacilityBaseDescriptor.isLocked`). A locked facility can only be built once the company's unlock list
-contains it, which happens when a research that unlocks it completes. The research side lives in
-`TedditMods\RealisticRockets\research.yaml`.
+contains it, which happens when a research that unlocks it completes. Which research unlocks what is set in
+`research.yaml`.
 
 - **Research finished before the lock existed.** The game applies a research's unlocks only when it
   completes, so a company that finished it earlier (in the start save, or in an older save) would never get
   the facility. For 90 seconds after every load, the plugin grants each company the facility unlocks of the
-  research it has already finished. It waits that long because, on the first load after launching the game,
-  Teddit patches the research data only after the companies have loaded.
+  research it has already finished.
+- **World Government.** It has no research, so it keeps every facility vanilla left unlocked.
 - **Saves.** The locks apply to saves too. Facilities you already built stay.
-- **Typos.** The log warns about any locked facility that no research unlocks.
+- **Log.** Once a game is loaded, `LogOutput.log` lists every facility vanilla leaves buildable without
+  research, what the plugin locked, and what is still free. It also warns about any locked facility that no
+  research unlocks.
 
 ## Config
 
@@ -133,12 +170,14 @@ contains it, which happens when a research that unlocks it completes. The resear
 | `ResearchIds` | research_lv_main3 | Research removed from everyone else. |
 | `VehicleIds` | id_Rocket_RocketType3, id_Rocket_RocketType4 | Falcon and Eagle. |
 | `MaxStartYear` | 2030 | Later start dates keep vanilla tech (rules 1–3). 0 = apply to every start. |
-| `[AllCompanies] RemoveResearch` | research_power_solar1, research_mine_1, SubBranch_Material, research_launch_pad | Removed from everyone. Research IDs, or a sub-branch name for the whole branch. |
+| `[AllCompanies] RemoveResearch` | research_power_solar1, research_mine_1, research_lifesup_9, research_agriculture_1, SubBranch_Material, research_launch_pad | Removed from everyone. Research IDs, or a sub-branch name for the whole branch. |
 | `[AllCompanies] RemoveDependents` | true | Also remove starting techs that require a removed one. If false, those companies are skipped. |
-| `[PerCompany] RemoveResearch` | Solex:research_lv_upgr3, Solex:research_lifesup_9 | `Company:researchId`, comma-separated. `*` = every company, `!Name` = every company except Name (never the World Government). |
-| `[PerCompany] AddResearch` | Solex:research_commsats, !Solex:research_lifesup_9, !Solex:research_station_modular | Same format; prerequisites required. |
-| `[FacilityLocks] Enabled` | true | Turns rule 4 on or off (every game). |
-| `[FacilityLocks] Facilities` | the list in rule 4 | Facility IDs to lock. Which research unlocks them is set in research.yaml. |
+| `[PerCompany] RemoveResearch` | Solex:research_lv_upgr3 | `Company:researchId`, comma-separated. `*` = every company, `!Name` = every company except Name (never the World Government). |
+| `[PerCompany] AddResearch` | Solex:research_commsats, !Solex:research_station_modular | Same format; prerequisites required. |
+| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Spin-Grav Habitation → station tech | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
+| `[TechTree] SwapRoot` | research_lifesup_9>research_station_modular | `old>new` branch root swap. Empty = off. |
+| `[FacilityLocks] Enabled` | true | Turns rule 5 on or off (every game). |
+| `[FacilityLocks] Facilities` | the list in rule 5 | Facilities to lock besides those some research unlocks. |
 
 ## Build
 

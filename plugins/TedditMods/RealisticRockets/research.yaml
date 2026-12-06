@@ -15,22 +15,21 @@ research_lv_main1:         # EARLY LAUNCH SYSTEMS: also the Centaur, the Hawk's 
 
 # ---------------------------------------------------------------- tech-gated facilities and modules
 # In 2020 nobody had off-world mining, construction or habitats, orbital shipyards or refineries, or
-# industrial-scale RTGs and batteries, so these need research. Free from the start: HQ, research lab,
-# observatory, Earth mining facility, probe, ground probe, space telescope module.
+# industrial-scale RTGs and batteries, so these need research. Free from the start: research lab,
+# observatory, probe, space telescope module.
+# Content that vanilla keeps locked with nothing unlocking it stays hidden and is not listed here: the "big"
+# mining bases, the single-resource metal/ice/rare-metal mining modules, the resource release stations, and the
+# Earth helium-3 and fissile facilities.
 
-research_mine_1:           # IN-SITU RESOURCE UTILIZATION: only the mobile kit (mines moved to Regolith Sifting)
-  replaceUnlocks: true
+research_mine_1:           # IN-SITU RESOURCE UTILIZATION: the multi-resource mining module and the mobile refinery
+  replaceUnlocks: true       # (its four mines moved to Regolith Sifting)
   unlocks:
     - action: UnlockFacility
-      id: module_metalmining
-    - action: UnlockFacility
-      id: module_icemining
-    - action: UnlockFacility
-      id: module_raremining
+      id: module_basemining  # also still unlocked by Automated Fissile Extraction, as in vanilla
     - action: UnlockFacility
       id: module_fuel
 
-research_mine_2:           # REGOLITH SIFTING: every ground extractor (keeps its mining-efficiency bonus)
+research_mine_2:           # REGOLITH SIFTING: every ground mine and extractor (keeps its mining-efficiency bonus)
   replaceUnlocks: false
   unlocks:
     - action: UnlockFacility
@@ -56,29 +55,43 @@ research_mine_2:           # REGOLITH SIFTING: every ground extractor (keeps its
     - action: UnlockFacility
       id: build_oxygenmine
 
-research_lifesup_9:        # PLANETARY HABITATS (root; children: Regolith Shielding, On-Site 3D Printing)
-  replaceUnlocks: false
-  unlocks:
-    - action: UnlockFacility
-      id: module_construction
-
-research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE: moved to the root, next to Planetary Habitats
+# The Colonization branch now starts with Modular Microgravity Infrastructure (given to every company except Solex
+# at the start, together with a station core in Earth orbit: facility_placements.yaml) instead of Planetary
+# Habitats (nobody starts with it). The Starting Tech Rules plugin sets the same prerequisites itself ([TechTree] in
+# its config) and makes the station tech the branch root of the tree.
+research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE: branch root; station core, solar and battery modules
   requirementsResearch:
     - research_category_lifesup
   replaceUnlocks: false
   unlocks:
     - action: UnlockFacility
-      id: build_space_construction
+      id: module_station_power_solar
     - action: UnlockFacility
-      id: module_space_construction_cargo
-    - action: UnlockFacility
-      id: build_space_drydock
-    - action: UnlockFacility
-      id: build_space_fuel
+      id: module_station_power_batery
 
-research_lifesup_8:        # SPIN-GRAV HABITATION: now follows the station branch instead of Planetary Habitats
+research_lifesup_9:        # PLANETARY HABITATS: behind the station tech; leads to Regolith Shielding and On-Site 3D Printing
+  requirementsResearch:      # (construction equipment for building on other bodies)
+    - research_station_modular
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: module_construction
+
+research_lifesup_8:        # SPIN-GRAV HABITATION: follows the station tech; in-orbit construction and fuel production
   requirementsResearch:
     - research_station_modular
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: build_space_construction         # orbital construction facility
+    - action: UnlockFacility
+      id: module_space_construction_cargo  # the cargo module that installs it
+    - action: UnlockFacility
+      id: build_space_drydock              # orbital shipyard
+    - action: UnlockFacility
+      id: build_space_fuel                 # orbital fuel refinery
+    - action: UnlockFacility
+      id: module_station_fuel_prod         # station fuel production module
 
 research_lifesup_6:        # IMPROVED ATMOSPHERE RECYCLING
   replaceUnlocks: false
@@ -98,60 +111,24 @@ research_lifesup_14:       # IN-ORBIT PRODUCTION
     - action: UnlockFacility
       id: module_station_drydock
 
-research_chem_main4:       # HYDROLOX: water electrolysis and propellant production
+research_chem_main4:       # HYDROLOX: water electrolysis and propellant production on the ground
   replaceUnlocks: false
   unlocks:
     - action: UnlockFacility
       id: build_electrolysis
     - action: UnlockFacility
       id: build_fuel
-    - action: UnlockFacility
-      id: module_station_fuel_prod
 
-research_power_solar1:     # SOLAR CELL ARRAYS: grid-scale batteries
-  replaceUnlocks: false
+research_power_solar1:     # SOLAR CELL ARRAYS: solar array and grid-scale batteries (station solar moved to the station tech)
+  replaceUnlocks: true
   unlocks:
     - action: UnlockFacility
-      id: build_power_battery
+      id: build_power_solar
     - action: UnlockFacility
-      id: module_station_power_batery
+      id: build_power_battery
 
-research_category_nukepower:  # NUCLEAR POWER: the (industrial-size) RTG and Earth fissile extraction
+research_category_nukepower:  # NUCLEAR POWER: the (industrial-size) RTG
   replaceUnlocks: false
   unlocks:
     - action: UnlockFacility
       id: module_power
-    - action: UnlockFacility
-      id: build_earthnuke
-
-research_fusionpower_1:    # FUSION THEORY
-  replaceUnlocks: false
-  unlocks:
-    - action: UnlockFacility
-      id: build_earthhe3
-
-research_category_terraforming:  # TERRAFORMING: resource release stations
-  replaceUnlocks: false
-  unlocks:
-    - action: UnlockFacility
-      id: build_carbon_deposition
-    - action: UnlockFacility
-      id: build_co2_deposition
-    - action: UnlockFacility
-      id: build_hel3_deposition
-    - action: UnlockFacility
-      id: build_hydrogen_deposition
-    - action: UnlockFacility
-      id: build_metal_deposition
-    - action: UnlockFacility
-      id: build_nitrogen_deposition
-    - action: UnlockFacility
-      id: build_noblegas_deposition
-    - action: UnlockFacility
-      id: build_oxygen_deposition
-    - action: UnlockFacility
-      id: build_raremetal_deposition
-    - action: UnlockFacility
-      id: build_silicon_deposition
-    - action: UnlockFacility
-      id: build_uran_deposition

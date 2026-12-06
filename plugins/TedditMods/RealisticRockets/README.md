@@ -220,10 +220,11 @@ provisioning segment and test/placeholder entries are left alone.
   Companies that already have it (for example in the start save) get the Centaur from the Realistic
   Spacecraft plugin, because the game only applies unlocks at the moment research completes.
 - **Tech-gated facilities.** It says which research unlocks the facilities and modules that vanilla lets
-  everyone build without research: mining kit → ISRU, ground extractors → Regolith Sifting, orbital
-  shipyard → Modular Microgravity Infrastructure, and so on. It also moves Modular Microgravity
-  Infrastructure to the root of the Life Support tree and puts Spin-Grav Habitation after it. The Starting
-  Tech Rules plugin (`plugins\SolexOnlyReusables`) sets the locks and has the full table in its README.
+  everyone build without research: mining module → ISRU, ground mines and extractors → Regolith Sifting,
+  construction equipment → Planetary Habitats, and so on. It also makes Modular Microgravity
+  Infrastructure the start of the Colonization branch, with Planetary Habitats and Spin-Grav Habitation
+  behind it. The Starting Tech Rules plugin (`plugins\SolexOnlyReusables`) sets the locks, applies the same
+  prerequisites early, moves the branch root in the tree display, and has the full table in its README.
 
 ## Decisions
 
@@ -240,5 +241,6 @@ provisioning segment and test/placeholder entries are left alone.
 - `launch_vehicles.yaml`: rocket propellant and recipes.
 - `spacecraft.yaml`: ship masses, tanks and cargo; the Centaur's full definition.
 - `research.yaml`: Centaur unlock; which research unlocks each tech-gated facility; Life Support tree changes.
-- `facility_placements.yaml`: every company starts with one launch pad on Earth (new games). Launch Pad
-  research is removed from everyone's starting tech by the Starting Tech Rules plugin.
+- `facility_placements.yaml` (new games): every company starts with one launch pad on Earth (Launch Pad
+  research is removed from everyone's starting tech by the Starting Tech Rules plugin), and every company
+  except Solex starts with a finished modular station core in Earth orbit.

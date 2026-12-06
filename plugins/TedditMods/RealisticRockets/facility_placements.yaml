@@ -3,6 +3,11 @@
 # Launch Pad research is removed from every company's starting tech (Starting Tech Rules plugin,
 # plugins\SolexOnlyReusables), so nobody can build new pads until they research it again (~29 months).
 # In vanilla no company starts with a pad either; here every company gets exactly one on Earth.
+#
+# Every company except Solex starts with Modular Microgravity Infrastructure (ISS / Tiangong heritage). Orbital
+# construction comes later (Spin-Grav Habitation), so those companies also start with a finished station core in
+# Earth orbit. Teddit places it pre-built, which makes the game create the station as it does when a core finishes
+# building (including the core's own small habitat and solar array).
 enabled: true
 
 EARTH:
@@ -20,4 +25,18 @@ EARTH:
     count: 1
   - company: Roscosmos
     facility: build_launch_pad
+    count: 1
+
+"EARTH [ORBIT]":
+  - company: NASA
+    facility: station_modular_construction
+    count: 1
+  - company: ESA
+    facility: station_modular_construction
+    count: 1
+  - company: CNSA
+    facility: station_modular_construction
+    count: 1
+  - company: Roscosmos
+    facility: station_modular_construction
     count: 1
