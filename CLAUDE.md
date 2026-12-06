@@ -1,0 +1,92 @@
+# CLAUDE.md
+
+Realism mods for **Solar Expanse** (Unity 2022.3, Mono) built on BepInEx 5.4 + HarmonyX and the Teddit data-mod
+framework (Workshop item `plugins/3830119104`, v1.14.7). The goal is full realism while the game stays
+balanced.
+
+The git repo root is the game's `BepInEx` folder. `.gitignore` tracks only our own mods; `README.md` has the
+folder table. **Each mod folder's README is the record of what changed and why.** Read it before changing a
+mod, and update it (with the real-world reasoning) in the same change.
+
+| Folder | Kind |
+|---|---|
+| `plugins/TedditMods/RealisticRockets/` | Teddit YAML: prices, launch vehicles, spacecraft, recipes, research unlocks, starting placements |
+| `plugins/RealisticEconomy/` | Plugin: rocket prices, per-flight fees, MoneyScale |
+| `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation |
+| `plugins/SolexOnlyReusables/` | Plugin "Starting Tech Rules": starting tech, facility locks, tech-tree changes |
+| `plugins/SpacecraftStatsDump/` | Temporary diagnostic plugin |
+| `config/*.cfg` | Our plugins' configs (tracked) |
+| `tools/` | `gen_recipes.py`, `patch_economy_cfg.py`, `inspect_il.ps1` (usage in README.md) |
+
+Game names: Solex = SpaceX; Falcon and Eagle are the reusable rockets (`id_Rocket_RocketType3`/`4`, Eagle =
+Super Heavy), Stratos = Starship. The companies are Solex, NASA, ESA, CNSA, Roscosmos and the World Government.
+
+## Build and install
+
+- Build: `powershell -ExecutionPolicy Bypass -File plugins\<Plugin>\src\build.ps1`. It uses the .NET Framework
+  `csc` that ships with Windows, so **C# 5 only**: no `$"..."`, `?.`, `nameof`, `=>` members, `out var`.
+- The game locks plugin DLLs while it runs. Check `Get-Process "Solar Expanse"` first. If it is running,
+  compile with the same `csc` arguments but `/out:` in the scratchpad, then install with a background job:
+  `Wait-Process -Id <pid>; Start-Sleep 3; Copy-Item <dll> plugins\<Plugin>\`. Another session may already
+  have such a job waiting; sequence installs instead of racing them.
+- DLLs are not tracked. YAML changes need no build; Teddit reads them on each game load.
+
+## Testing
+
+There are no automated tests; the user tests in game and reports back. When asking them to test, say what to
+look for in the logs:
+
+- `BepInEx\LogOutput.log`: our plugins and Teddit. Every plugin logs what it applied.
+- `%USERPROFILE%\AppData\LocalLow\SpaceOps\Solar Expanse\Player.log`: Unity exceptions. Exceptions thrown in
+  game code (e.g. from a broken UI patch) appear only here.
+
+## Reading the game
+
+- Game code: `tools\inspect_il.ps1 -Mode search|type|method|strings|callers` (Mono.Cecil from `core\`).
+  Do not download or run external decompilers; the permission classifier blocked `ilspycmd`.
+- Vanilla data and IDs: Teddit's dump, `plugins\3830119104\dump\*.yaml`.
+- Serialized values missing from the dump (e.g. `FacilityBaseDescriptor.isLocked`) can be parsed from
+  `..\Solar Expanse_Data\sharedassets0.assets`.
+
+## Gotchas
+
+- **The game never calls a plugin's `Update()`.** For periodic work, Harmony-postfix
+  `Manager.ObjectInfoManager.Update` and throttle with a timer.
+- **Teddit applies YAML late.** It patches in its own `ObjectInfoManager.Update` postfix on each load. On the
+  first load after launching the game that is after companies have loaded and after the new-game start save
+  was edited. Anything that must hold at the start (research prerequisites, unlocks) needs plugin-side code
+  too, kept in step with the YAML (e.g. `[TechTree] Requirements` vs `research.yaml`).
+- **Research unlocks apply only when a research completes.** Companies that finished it earlier (start
+  saves, old saves) never get new unlocks, so plugins grant them on load: RealisticSpacecraft for ships,
+  SolexOnlyReusables for facilities.
+- **Teddit's facility `isLocked` only works on facilities Teddit creates.** SolexOnlyReusables sets the flag
+  at runtime for existing ones.
+- **New-game start dates are pre-built saves.** Edits to them hook
+  `GameManager.EndGameToStartLoadFromFileAndModifySaveGameData`.
+- **The research window layout is baked into the scene**, not built from data. Moving a branch root needs
+  the `TreeUi` rebuild in SolexOnlyReusables. Unity skips `OnDestroy` on objects that were never active, so
+  call the element's `OnDeInit` before destroying it, or stale event handlers break clicking in the tree.
+- **BepInEx cfg files keep old values when a default changes.** Edit the cfg in `config/` as well
+  (`tools/patch_economy_cfg.py` for the economy).
+- `config/local.solarexpanse.realisticeconomy.cfg`: the plugin switches `ScaleMoneyOfNextLoadedSave` to
+  `false` itself after converting a save. That diff is runtime state; leave it out of commits.
+
+## Design decisions (the user's)
+
+- **Economy ("option C"):** real resource prices (He-3 capped at $20M/t) and real rocket prices. Every other
+  money amount is multiplied by MoneyScale = 2000. The user's rule: if launches cost x times more on average,
+  multiply every other money amount by x.
+- **Hidden vanilla content stays hidden:** facilities locked in vanilla with nothing unlocking them ("_big"
+  bases, single-resource mining modules, release stations, Earth He-3 and fissile facilities, ground probe).
+- **Keep out:** Kestrel and Albatross (unused cut content). The refinery recipe stays vanilla (the user
+  reverted the hydrolox fix).
+- **Tech gating:** facilities nobody had in 2020 are locked behind research. The mapping lives in
+  `research.yaml` and the SolexOnlyReusables README. Modular Microgravity Infrastructure is the Colonization
+  root. The agencies start with it and with a station core in Earth orbit; Solex does not.
+
+## Git
+
+- No remote. Branch off `main` for new work, and commit only when asked.
+- Several Claude sessions may work in this tree at once. Check `git status` and `git log` before committing,
+  and stage only your own files.
+- A new top-level file or a new mod folder needs a `!` rule in `.gitignore`.
