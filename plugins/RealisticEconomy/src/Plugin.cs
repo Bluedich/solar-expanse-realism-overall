@@ -1,0 +1,907 @@
+// Realistic Economy - BepInEx 5 plugin for Solar Expanse.
+//
+// Goal: real-world prices and cost structure without breaking the game's balance.
+//   - Physical goods (fuel, metal, chips, ...) cost what they cost in reality: set by the Teddit mod
+//     Realistic Rockets (resources.yaml).
+//   - Rockets cost what real rockets cost (config section [LaunchVehicles]); reusable rockets also pay a
+//     per-flight refurbishment fee when they launch (the game has no per-flight cost otherwise).
+//   - A Sparrow launch thus costs ~MoneyScale (x = 2000) times its vanilla price per tonne, so every
+//     other money amount is multiplied by the same x to keep vanilla's balance:
+//
+//   x applied to                          how
+//   ------------------------------------  ------------------------------------------------------------
+//   contract money rewards                transpiler at payout + in the two contract UIs (the stored
+//                                         value is an int and would overflow)
+//   starting money (incl. World Govt)     new games only (start save edited before it loads)
+//   facility / ship / rocket upkeep       maintenanceCostPerDay fields
+//   research cost per day, fixed costs    Economic.researchCostPerDay, EconomySystem.constCostsPerMonth
+//   colonist and commsat income           Economic.humanDailyMoneyProduction, commsat income curves
+//   overdraft limit                       MoneyController.maxDebit
+//   price of recruiting humans            "human" market resource (optional)
+//   building facilities / ships / parts   total cost = x times the vanilla cost (vanilla materials at
+//                                         vanilla prices); the materials are now paid at real prices and
+//                                         the rest is a money cost (labour, equipment, overheads)
+//
+// Values are re-applied every few seconds (absolute targets, so re-applying is harmless), always after
+// Teddit, which re-applies its YAML on every game load. Written for C# 5 (.NET Framework csc.exe).
+
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Reflection;
+using System.Reflection.Emit;
+using System.Runtime.CompilerServices;
+using System.Text;
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+using HarmonyLib;
+using UnityEngine;
+
+namespace RealisticEconomy
+{
+    [BepInPlugin(Guid, Name, Version)]
+    public class Plugin : BaseUnityPlugin
+    {
+        public const string Guid = "local.solarexpanse.realisticeconomy";
+        public const string Name = "Realistic Economy";
+        public const string Version = "1.0.0";
+
+        internal static ManualLogSource Log;
+        internal static ConfigFile Cfg;
+        internal static ConfigEntry<bool> Enabled;
+        internal static ConfigEntry<float> MoneyScale;
+        internal static ConfigEntry<float> BuildCostScale;
+        internal static ConfigEntry<bool> ScaleHumanPrice;
+        internal static ConfigEntry<bool> ScaleMoneyOfNextLoadedSave;
+        internal static ConfigEntry<bool> LogLaunchFees;
+
+        // id -> (build cost or NaN for automatic, per-flight fee)
+        internal static readonly Dictionary<string, double[]> LvCosts = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
+
+        // Defaults in real dollars. buildCost = TOTAL hardware cost (materials at market price + money).
+        // Reusable rockets also pay perFlightFee on every launch (refurbishment, expended parts, operations).
+        private static readonly string[][] DefaultLvCosts =
+        {
+            new[] { "id_Rocket_RocketType1", "40000000, 0",
+                "Sparrow, expendable (Soyuz-2 / Atlas V 401 class, real $35-80M). Full launch: + 210 t of fuel ($84k). ~$4M per tonne." },
+            new[] { "id_Rocket_RocketType7", "150000000, 0",
+                "Hawk, expendable heavy (Atlas V 551 ~$150M, Delta IV Heavy ~$350M). ~$6M per tonne." },
+            new[] { "id_Rocket_RocketType3", "50000000, 15000000",
+                "Falcon, reusable (Falcon 9: ~$50M to build; ~$15M per reflight for a new upper stage, refurbishment and " +
+                "recovery). Reused: ~$0.76M per tonne, ~5x cheaper than Sparrow." },
+            new[] { "id_Rocket_RocketType4", "90000000, 18000000",
+                "Eagle, reusable super-heavy booster (Super Heavy) lifting a full Stratos (1,500 t). Per full launch: $18M fee + " +
+                "$18M fuel = ~$24k per tonne (propellant ~50% of the marginal cost, like Starship targets)." },
+            new[] { "id_Rocket_ForCycleMision", "90000000, 0",
+                "Hidden Eagle twin used to price cycler missions. Never built; no fee." },
+            new[] { "id_Rocket_RocketType5", "auto, 0", "Al-Ice (small). auto = MoneyScale x vanilla build cost." },
+            new[] { "id_Rocket_RocketType6", "auto, 0", "Al-Ice (heavy). auto = MoneyScale x vanilla build cost." },
+            new[] { "lv_nuke_small", "auto, 18400000",
+                "Pelican (speculative nuclear). Fee sized so its cost per tonne keeps its vanilla ratio to Eagle (~$23k/t)." },
+            new[] { "lv_nuke_mid", "auto, 29500000",
+                "Magpie (speculative nuclear). Same rule (~$11k/t)." },
+            new[] { "lv_nuke_large", "auto, 92000000",
+                "Teratorn (speculative nuclear). Same rule (~$6.9k/t)." },
+            new[] { "lv_chemadvanced", "auto, 2000000",
+                "Condor (advanced chemical, 1,000 t at 20 t/t). $8M fuel + $2M fee = ~$10k per tonne, below Eagle." },
+        };
+
+        private void Awake()
+        {
+            Log = Logger;
+            Cfg = Config;
+
+            Enabled = Config.Bind("General", "Enabled", true,
+                "Turn the plugin on or off (restart the game after changing). Saves made with it on expect it on.");
+            MoneyScale = Config.Bind("General", "MoneyScale", 2000f,
+                "x: how many times more a launch costs than in vanilla (a Sparrow at real prices is ~2000x per tonne). " +
+                "Every other money amount (contract rewards, starting money, upkeep, research cost, fixed costs, colonist " +
+                "and commsat income, overdraft limit, build costs) is multiplied by this so the game stays as hard as vanilla. " +
+                "Resource prices are real-world values set by the Realistic Rockets Teddit mod.");
+            BuildCostScale = Config.Bind("General", "BuildCostScale", 1f,
+                "Share of MoneyScale applied to facility/spacecraft/part build costs: total = (1 + (MoneyScale - 1) x this) x " +
+                "vanilla cost. Materials are paid at market price and the rest is money. 0 = vanilla total.");
+            ScaleHumanPrice = Config.Bind("General", "ScaleHumanPrice", true,
+                "Multiply the market price of humans (crew/colonists) by MoneyScale. Humans are not a raw material, " +
+                "and colonist income is scaled, so this keeps colonies as profitable as in vanilla.");
+            ScaleMoneyOfNextLoadedSave = Config.Bind("General", "ScaleMoneyOfNextLoadedSave", true,
+                "One-shot: multiply the player's money by MoneyScale the next time a SAVE is loaded, then switch back off. " +
+                "On by default so the first old save you load after installing is converted (otherwise its vanilla money " +
+                "meets scaled costs and goes bankrupt). New games are scaled automatically and never trigger this. " +
+                "Set it to true again before loading another save that was started before this plugin was installed.");
+            LogLaunchFees = Config.Bind("General", "LogLaunchFees", true, "Write a log line whenever a per-flight fee is charged.");
+
+            foreach (string[] d in DefaultLvCosts)
+            {
+                ConfigEntry<string> e = Config.Bind("LaunchVehicles", d[0], d[1],
+                    d[2] + "  Format: buildCost, perFlightFee (dollars). buildCost = TOTAL build cost (materials at market " +
+                    "price + money); 'auto' = MoneyScale x vanilla build cost. The fee is charged on every launch of a reusable rocket.");
+                double[] v = ParseLv(d[0], e.Value);
+                if (v != null) LvCosts[d[0]] = v;
+            }
+
+            if (!Enabled.Value)
+            {
+                Log.LogInfo(Name + " " + Version + " is disabled in its config.");
+                return;
+            }
+            if (MoneyScale.Value < 1f) Log.LogWarning("MoneyScale < 1 makes everything cheaper; using it anyway.");
+
+            Harmony h = new Harmony(Guid);
+            Type[] patches = { typeof(ApplyPatch), typeof(NewGameMoneyPatch), typeof(LaunchFeePatch),
+                               typeof(RewardPayoutPatch), typeof(RewardWindowPatch), typeof(RewardPopupPatch),
+                               typeof(NegativeNumberFormatPatch), typeof(BuildCostTextPatch), typeof(UpkeepLogPatch) };
+            foreach (Type p in patches)
+            {
+                try { h.PatchAll(p); }
+                catch (Exception e) { Log.LogError("Patch " + p.Name + " failed (that part of the economy stays vanilla): " + e); }
+            }
+            Log.LogInfo(Name + " " + Version + " loaded, MoneyScale = " + MoneyScale.Value.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private static double[] ParseLv(string id, string s)
+        {
+            try
+            {
+                string[] parts = s.Split(',');
+                double build = parts[0].Trim().Equals("auto", StringComparison.OrdinalIgnoreCase)
+                    ? double.NaN : double.Parse(parts[0].Trim(), CultureInfo.InvariantCulture);
+                double fee = parts.Length > 1 ? double.Parse(parts[1].Trim(), CultureInfo.InvariantCulture) : 0;
+                return new[] { build, fee };
+            }
+            catch (Exception)
+            {
+                Log.LogError("Bad [LaunchVehicles] value for " + id + ": '" + s + "' (expected: buildCost, fee). Using automatic cost.");
+                return null;
+            }
+        }
+    }
+
+    internal sealed class RefEq : IEqualityComparer<object>
+    {
+        public static readonly RefEq I = new RefEq();
+        public new bool Equals(object a, object b) { return ReferenceEquals(a, b); }
+        public int GetHashCode(object o) { return RuntimeHelpers.GetHashCode(o); }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // Field scaling, idempotent: a field is only (re)scaled when its value is no longer the one we
+    // last wrote, i.e. on first sight or after something (Teddit, a reload) reset it.
+    // ------------------------------------------------------------------------------------------
+    internal static class Econ
+    {
+        internal static double X { get { return Plugin.MoneyScale.Value; } }
+        private const double SentinelMaterials = 1e10; // placeholder "unbuildable" entries use absurd amounts
+
+        private static readonly Dictionary<object, Dictionary<string, double>> lastSet =
+            new Dictionary<object, Dictionary<string, double>>(RefEq.I);
+        private static readonly Dictionary<object, double> curveSig = new Dictionary<object, double>(RefEq.I);
+        private static readonly HashSet<string> warned = new HashSet<string>();
+
+        private static StringBuilder report;
+        private static bool reportStarted;
+        private static int changes;
+
+        // reflection handles
+        private static Type tFacility, tShip, tComponent, tLv, tEconomic, tEconomySystem, tMoney, tRes, tPrice, tPriceOne, tHull, tCommSat;
+        private static FieldInfo fFacPrice, fFacMaint, fFacCommSat, fCommSatCurve;
+        private static FieldInfo fShipPrice, fShipMaint, fShipHull, fHullPrice;
+        private static FieldInfo fCompPrice;
+        private static FieldInfo fLvPrice, fLvMaint;
+        private static FieldInfo fResearchCost, fHumanIncome, fConstCosts, fMaxDebit, fCurrentMoney, fMoneyCompany;
+        private static FieldInfo fResBase, fResType;
+        private static FieldInfo fPriceList, fPriceMoney, fOneAmount;
+        private static PropertyInfo pOneRes, pId;
+        private static bool resolved, resolvedOk;
+
+        private static Type T(string name)
+        {
+            Type t = AccessTools.TypeByName(name);
+            if (t == null) Plugin.Log.LogError("Type not found: " + name);
+            return t;
+        }
+
+        private static FieldInfo F(Type t, string name)
+        {
+            if (t == null) return null;
+            FieldInfo f = AccessTools.Field(t, name);
+            if (f == null) Plugin.Log.LogError("Field not found: " + t.FullName + "." + name);
+            return f;
+        }
+
+        private static bool Resolve()
+        {
+            if (resolved) return resolvedOk;
+            resolved = true;
+            tFacility = T("Data.ScriptableObject.FacilityBaseDescriptor");
+            tShip = T("Data.ScriptableObject.SpacecraftType");
+            tComponent = T("Game.ObjectInfoDataScripts.SpaceComponent");
+            tLv = T("Data.ScriptableObject.LaunchVehicleType");
+            tEconomic = T("Economic");
+            tEconomySystem = T("Manager.EconomySystem");
+            tMoney = T("Game.CompanyScripts.MoneyController");
+            tRes = T("ScriptableObjectScripts.ResourceDefinition");
+            tPrice = T("Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice");
+            tPriceOne = T("Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePriceOne");
+            tHull = T("Game.ObjectInfoDataScripts.Hull");
+            tCommSat = T("Data.ScriptableObject.FacilityBaseDescriptor+CCommSatConfig");
+
+            fFacPrice = F(tFacility, "price"); fFacMaint = F(tFacility, "maintenanceCostPerDay");
+            fFacCommSat = F(tFacility, "commSatConfig"); fCommSatCurve = F(tCommSat, "monthlyIncomePerCapita");
+            fShipPrice = F(tShip, "priceBase"); fShipMaint = F(tShip, "maintenanceCostPerDay"); fShipHull = F(tShip, "hull");
+            fHullPrice = F(tHull, "priceBase");
+            fCompPrice = F(tComponent, "buildCost");
+            fLvPrice = F(tLv, "priceBase"); fLvMaint = F(tLv, "maintenanceCostPerDay");
+            fResearchCost = F(tEconomic, "researchCostPerDay"); fHumanIncome = F(tEconomic, "humanDailyMoneyProduction");
+            fConstCosts = F(tEconomySystem, "constCostsPerMonth");
+            fMaxDebit = F(tMoney, "maxDebit"); fCurrentMoney = F(tMoney, "currentMoney"); fMoneyCompany = F(tMoney, "_company");
+            fResBase = F(tRes, "marketClearingPriceBase"); fResType = F(tRes, "resourceType");
+            fPriceList = F(tPrice, "listResources"); fPriceMoney = F(tPrice, "buildCost"); fOneAmount = F(tPriceOne, "price");
+            pOneRes = tPriceOne != null ? AccessTools.Property(tPriceOne, "ResourceDefinition") : null;
+            Type tId = T("Data.ScriptableObject.MyIDScriptableObject");
+            pId = tId != null ? AccessTools.Property(tId, "ID") : null;
+
+            resolvedOk = fPriceMoney != null && fPriceList != null && fOneAmount != null && pOneRes != null && fResBase != null;
+            if (!resolvedOk) Plugin.Log.LogError("Core price fields missing; build costs will not be changed.");
+            return resolvedOk;
+        }
+
+        internal static string IdOf(object o)
+        {
+            if (o == null) return "null";
+            try { if (pId != null && pId.DeclaringType.IsInstanceOfType(o)) return (string)pId.GetValue(o, null); }
+            catch { }
+            UnityEngine.Object u = o as UnityEngine.Object;
+            return u != null ? u.name : o.GetType().Name;
+        }
+
+        private static bool Same(double a, double b) { return Math.Abs(a - b) <= 1e-6 * Math.Max(1.0, Math.Abs(b)); }
+
+        private static double ToD(object v)
+        {
+            if (v == null) return 0;
+            return Convert.ToDouble(v, CultureInfo.InvariantCulture);
+        }
+
+        // Sets owner.f = target(original) unless the field still holds the value we last wrote.
+        private static void Scale(object owner, FieldInfo f, Func<double, double> target, string label)
+        {
+            if (owner == null || f == null) return;
+            double cur = ToD(f.GetValue(owner));
+            Dictionary<string, double> d;
+            if (!lastSet.TryGetValue(owner, out d))
+            {
+                d = new Dictionary<string, double>();
+                lastSet[owner] = d;
+            }
+            double last;
+            if (d.TryGetValue(f.Name, out last) && Same(cur, last)) return;
+            if (double.IsInfinity(cur) || double.IsNaN(cur)) { d[f.Name] = cur; return; }
+
+            double v = target(cur);
+            object boxed;
+            if (f.FieldType == typeof(float)) boxed = (float)v;
+            else if (f.FieldType == typeof(int)) boxed = (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, Math.Round(v)));
+            else if (f.FieldType == typeof(long)) boxed = (long)Math.Round(v);
+            else boxed = v;
+            f.SetValue(owner, boxed);
+            d[f.Name] = ToD(f.GetValue(owner));
+            if (!Same(cur, d[f.Name]))
+            {
+                changes++;
+                Report(label + "." + f.Name + ": " + Fmt(cur) + " -> " + Fmt(d[f.Name]));
+            }
+        }
+
+        private static void ScaleBy(object owner, FieldInfo f, string label)
+        {
+            double x = X;
+            Scale(owner, f, delegate (double v) { return v * x; }, label);
+        }
+
+        internal static double MaterialsValue(object price)
+        {
+            double sum = 0;
+            IList list = fPriceList.GetValue(price) as IList;
+            if (list == null) return 0;
+            foreach (object one in list)
+            {
+                if (one == null) continue;
+                object res = null;
+                try { res = pOneRes.GetValue(one, null); } catch { }
+                if (res == null) continue;
+                string type = fResType != null ? Convert.ToString(fResType.GetValue(res)) : "";
+                if (type == "Human" || type == "Energy") continue; // not materials
+                double basePrice = ToD(fResBase.GetValue(res));
+                double orig;
+                Dictionary<string, double> d;
+                // if we scaled this resource's price (humans), use its original value
+                if (lastSet.TryGetValue(res, out d) && d.TryGetValue("marketClearingPriceBase", out orig) && X != 0) basePrice = orig / X;
+                sum += ToD(fOneAmount.GetValue(one)) * basePrice;
+            }
+            return sum;
+        }
+
+        // ---- build costs: total = TotalFactor x vanilla cost; money = total - materials at current prices ----
+
+        private static double TotalFactor { get { return 1.0 + Math.Max(0.0, (X - 1.0) * Plugin.BuildCostScale.Value); } }
+        private static readonly Dictionary<object, double> origMoney = new Dictionary<object, double>(RefEq.I);
+        private static readonly Dictionary<object, double> vanillaCache = new Dictionary<object, double>(RefEq.I);
+        private static MethodInfo mHullParts;
+        private static FieldInfo fPartComp, fPartCount;
+
+        private static string ResId(object res)
+        {
+            try
+            {
+                PropertyInfo p = res.GetType().GetProperty("ID");
+                if (p != null) return Convert.ToString(p.GetValue(res, null));
+            }
+            catch { }
+            UnityEngine.Object u = res as UnityEngine.Object;
+            return u != null ? u.name : null;
+        }
+
+        private static double OrigMoney(object price)
+        {
+            double v;
+            if (!origMoney.TryGetValue(price, out v)) { v = ToD(fPriceMoney.GetValue(price)); origMoney[price] = v; }
+            return v;
+        }
+
+        // Value of a recipe at VANILLA prices plus its vanilla money cost; cached at first sight (before any edits).
+        private static double VanillaValueOf(object price)
+        {
+            double v;
+            if (vanillaCache.TryGetValue(price, out v)) return v;
+            v = OrigMoney(price);
+            IList list = fPriceList.GetValue(price) as IList;
+            if (list != null)
+                foreach (object one in list)
+                {
+                    if (one == null) continue;
+                    object res = null;
+                    try { res = pOneRes.GetValue(one, null); } catch { }
+                    double vp;
+                    string rid = res != null ? ResId(res) : null;
+                    if (rid != null && Vanilla.Prices.TryGetValue(rid, out vp) && rid != "id_resource_human" && rid != "id_resource_energy")
+                        v += ToD(fOneAmount.GetValue(one)) * vp;
+                }
+            vanillaCache[price] = v;
+            return v;
+        }
+
+        private static double VanillaValue(string id, object price)
+        {
+            double v;
+            if (id != null && Vanilla.BuildValues.TryGetValue(id, out v)) return v;
+            return price != null ? VanillaValueOf(price) : 0;
+        }
+
+        private static void SetMoney(object price, double money, string label)
+        {
+            if (price == null) return;
+            double cur = ToD(fPriceMoney.GetValue(price));
+            if (Same(cur, money)) return;
+            fPriceMoney.SetValue(price, money);
+            changes++;
+            Report(label + ": money " + Fmt(cur) + " -> " + Fmt(money));
+        }
+
+        // Sets the money part so that materials (at current prices) + money = total.
+        private static void BuildToTotal(object price, double total, string label)
+        {
+            if (price == null) return;
+            OrigMoney(price);
+            double mats = MaterialsValue(price);
+            if (mats > SentinelMaterials || total > SentinelMaterials * TotalFactor)
+            {
+                if (warned.Add(label)) Report(label + ": looks like a placeholder; build cost left alone.");
+                return;
+            }
+            if (mats > total && warned.Add(label + "#over"))
+                Report(label + ": materials alone (" + Fmt(mats) + ") exceed the target total (" + Fmt(total) + "); no money cost added.");
+            SetMoney(price, Math.Max(0.0, total - mats), label);
+        }
+
+        // Completed hull designs: price = parts + hull base. Put the money on the hull base so the whole ship
+        // totals TotalFactor x its vanilla cost.
+        private static void BuildHullShip(string shipId, object hull, string label)
+        {
+            object hullPrice = fHullPrice.GetValue(hull);
+            if (hullPrice == null) return;
+            if (mHullParts == null)
+            {
+                mHullParts = AccessTools.Method(hull.GetType(), "get_AllSpaceComponentCount");
+                Type tCount = AccessTools.TypeByName("Game.ObjectInfoDataScripts.SpaceComponentCount");
+                fPartComp = AccessTools.Field(tCount, "spaceComponent");
+                fPartCount = AccessTools.Field(tCount, "count");
+            }
+            double parts = 0, partsVanilla = 0;
+            IEnumerable list = mHullParts != null ? mHullParts.Invoke(hull, null) as IEnumerable : null;
+            if (list != null)
+                foreach (object pc in list)
+                {
+                    object comp = fPartComp.GetValue(pc);
+                    if (comp == null) continue;
+                    double n = Convert.ToDouble(fPartCount.GetValue(pc));
+                    object cp = fCompPrice.GetValue(comp);
+                    if (cp == null) continue;
+                    parts += n * (MaterialsValue(cp) + ToD(fPriceMoney.GetValue(cp)));
+                    partsVanilla += n * VanillaValueOf(cp);
+                }
+            double vanilla;
+            if (!Vanilla.BuildValues.TryGetValue(shipId, out vanilla)) vanilla = VanillaValueOf(hullPrice) + partsVanilla;
+            double total = TotalFactor * vanilla;
+            double mats = MaterialsValue(hullPrice);
+            if (vanilla > SentinelMaterials || mats > SentinelMaterials)
+            {
+                if (warned.Add(label)) Report(label + ": looks like a placeholder; build cost left alone.");
+                return;
+            }
+            SetMoney(hullPrice, Math.Max(0.0, total - mats - parts), label);
+        }
+
+        private static void ScaleCurve(AnimationCurve c, string label)
+        {
+            if (c == null) return;
+            Keyframe[] keys = c.keys;
+            double sig = 0;
+            foreach (Keyframe k in keys) sig += k.value;
+            double last;
+            if (curveSig.TryGetValue(c, out last) && Same(sig, last)) return;
+            float x = (float)X;
+            for (int i = 0; i < keys.Length; i++)
+            {
+                Keyframe k = keys[i];
+                k.value *= x; k.inTangent *= x; k.outTangent *= x;
+                keys[i] = k;
+            }
+            c.keys = keys;
+            double ns = 0;
+            foreach (Keyframe k in c.keys) ns += k.value;
+            curveSig[c] = ns;
+            if (!Same(sig, ns))
+            {
+                changes++;
+                Report(label + ": income curve x" + Fmt(X) + " (sum of keys " + Fmt(sig) + " -> " + Fmt(ns) + ")");
+            }
+        }
+
+        private static UnityEngine.Object[] All(Type t)
+        {
+            return t == null ? new UnityEngine.Object[0] : Resources.FindObjectsOfTypeAll(t);
+        }
+
+        internal static void ApplyAll()
+        {
+            if (!Resolve()) return;
+            changes = 0;
+            report = new StringBuilder();
+            try
+            {
+                if (Plugin.ScaleHumanPrice.Value)
+                    foreach (UnityEngine.Object r in All(tRes))
+                        if (fResType != null && Convert.ToString(fResType.GetValue(r)) == "Human")
+                            ScaleBy(r, fResBase, "Resource " + IdOf(r));
+
+                foreach (UnityEngine.Object o in All(tFacility))
+                {
+                    string id = "Facility " + IdOf(o);
+                    object fp = fFacPrice.GetValue(o);
+                    BuildToTotal(fp, TotalFactor * VanillaValue(IdOf(o), fp), id + ".buildCost");
+                    ScaleBy(o, fFacMaint, id);
+                    object cs = fFacCommSat != null ? fFacCommSat.GetValue(o) : null;
+                    if (cs != null && fCommSatCurve != null) ScaleCurve(fCommSatCurve.GetValue(cs) as AnimationCurve, id + ".commSat");
+                }
+
+                foreach (UnityEngine.Object o in All(tComponent))
+                {
+                    object cp = fCompPrice.GetValue(o);
+                    if (cp != null) BuildToTotal(cp, TotalFactor * VanillaValueOf(cp), "Component " + IdOf(o) + ".buildCost");
+                }
+
+                foreach (UnityEngine.Object o in All(tShip))
+                {
+                    string id = "Spacecraft " + IdOf(o);
+                    object hull = fShipHull != null ? fShipHull.GetValue(o) : null; // boxed Hull or null
+                    if (hull != null && fHullPrice != null) BuildHullShip(IdOf(o), hull, id + ".hull.buildCost");
+                    else
+                    {
+                        object sp = fShipPrice.GetValue(o);
+                        BuildToTotal(sp, TotalFactor * VanillaValue(IdOf(o), sp), id + ".buildCost");
+                    }
+                    ScaleBy(o, fShipMaint, id);
+                }
+
+                foreach (UnityEngine.Object o in All(tLv))
+                {
+                    string lvId = IdOf(o);
+                    string id = "LaunchVehicle " + lvId;
+                    double[] cfg;
+                    object price = fLvPrice.GetValue(o);
+                    double total = (Plugin.LvCosts.TryGetValue(lvId, out cfg) && !double.IsNaN(cfg[0]))
+                        ? cfg[0] : TotalFactor * VanillaValue(lvId, price);
+                    BuildToTotal(price, total, id + ".buildCost");
+                    ScaleBy(o, fLvMaint, id);
+                }
+
+                foreach (UnityEngine.Object o in All(tEconomic))
+                {
+                    ScaleBy(o, fResearchCost, "Economic");
+                    ScaleBy(o, fHumanIncome, "Economic");
+                }
+                foreach (UnityEngine.Object o in All(tEconomySystem)) ScaleBy(o, fConstCosts, "EconomySystem");
+                foreach (UnityEngine.Object o in All(tMoney)) ScaleBy(o, fMaxDebit, "MoneyController " + CompanyIdOf(o));
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Applying the economy scaling failed part-way: " + e);
+            }
+            if (changes > 0)
+            {
+                Plugin.Log.LogInfo("Economy scaling applied/refreshed: " + changes + " values (details in RealisticEconomy_changes.txt).");
+                WriteReport();
+            }
+        }
+
+        internal static string CompanyIdOf(object moneyController)
+        {
+            try
+            {
+                object c = fMoneyCompany != null ? fMoneyCompany.GetValue(moneyController) : null;
+                if (c == null) return "?";
+                PropertyInfo p = c.GetType().GetProperty("ID");
+                return p != null ? Convert.ToString(p.GetValue(c, null)) : "?";
+            }
+            catch { return "?"; }
+        }
+
+        // One-shot conversion of an old save's money (config flag).
+        internal static bool ScaleLoadedMoney()
+        {
+            if (!Resolve() || fCurrentMoney == null) return false;
+            bool any = false;
+            foreach (UnityEngine.Object o in All(tMoney))
+            {
+                string id = CompanyIdOf(o);
+                if (id == "?") continue;
+                double m = ToD(fCurrentMoney.GetValue(o));
+                if (double.IsInfinity(m) || double.IsNaN(m)) continue; // AI companies have infinite money
+                fCurrentMoney.SetValue(o, m * X);
+                Plugin.Log.LogInfo("Converted loaded save: " + id + " money " + Fmt(m) + " -> " + Fmt(m * X));
+                any = true;
+            }
+            return any;
+        }
+
+        internal static void ForgetDestroyed()
+        {
+            List<object> dead = new List<object>();
+            foreach (object k in lastSet.Keys)
+            {
+                UnityEngine.Object u = k as UnityEngine.Object;
+                if (!ReferenceEquals(u, null) && u == null) dead.Add(k);
+            }
+            foreach (object k in dead) lastSet.Remove(k);
+        }
+
+        private static void Report(string line) { if (report != null) report.AppendLine(line); }
+
+        private static void WriteReport()
+        {
+            try
+            {
+                string path = Path.Combine(Paths.BepInExRootPath, "RealisticEconomy_changes.txt");
+                string header = "# " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  MoneyScale=" + Fmt(X) + "\n";
+                if (!reportStarted) { File.WriteAllText(path, header + report); reportStarted = true; }
+                else File.AppendAllText(path, header + report);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Could not write report: " + e.Message); }
+        }
+
+        internal static string Fmt(double v)
+        {
+            return v.ToString("0.###", CultureInfo.InvariantCulture);
+        }
+
+        // Called by the reward transpilers.
+        public static double ScaleRewardD(double v) { return v * X; }
+        public static float ScaleRewardF(float v) { return (float)(v * X); }
+
+        // Called by the build-cost text transpiler: "$4.1M" like the rest of the UI instead of "$ 4100000".
+        public static string FormatMoney(double v)
+        {
+            return Extensions.MyExtensions.ToPostfixString(v, "{0}{1}", false, false, 0, "{0}");
+        }
+    }
+
+    // Re-apply after Teddit (which applies its YAML from the same Update postfix) on every game load.
+    [HarmonyPatch(typeof(Manager.ObjectInfoManager), "Update")]
+    internal static class ApplyPatch
+    {
+        private static int lastInstance;
+        private static float since, nextApply;
+        private static bool conversionPending;
+
+        [HarmonyPriority(Priority.Last)]
+        private static void Postfix(Manager.ObjectInfoManager __instance)
+        {
+            try
+            {
+                float now = Time.unscaledTime;
+                int id = __instance.GetInstanceID();
+                if (id != lastInstance)
+                {
+                    lastInstance = id;
+                    since = now;
+                    nextApply = now;
+                    Econ.ForgetDestroyed();
+                    conversionPending = Plugin.ScaleMoneyOfNextLoadedSave.Value;
+                }
+                if (now >= nextApply)
+                {
+                    Econ.ApplyAll();
+                    nextApply = now + (now - since < 30f ? 1f : 15f);
+                }
+                if (conversionPending && now - since > 5f && Manager.GameManager.Instance != null &&
+                    Manager.GameManager.Instance.Player != null)
+                {
+                    conversionPending = false;
+                    if (NewGameMoneyPatch.LastNewGameTime > 0f && now - NewGameMoneyPatch.LastNewGameTime < 300f)
+                        Plugin.Log.LogInfo("New game detected; its starting money is already scaled, save conversion left pending.");
+                    else if (Econ.ScaleLoadedMoney())
+                    {
+                        Plugin.ScaleMoneyOfNextLoadedSave.Value = false;
+                        Plugin.Cfg.Save();
+                    }
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Economy update failed: " + e);
+                nextApply = Time.unscaledTime + 30f;
+            }
+        }
+    }
+
+    // New games: multiply the starting money (players and World Government) in the start save before it loads.
+    [HarmonyPatch(typeof(Manager.GameManager), "EndGameToStartLoadFromFileAndModifySaveGameData")]
+    internal static class NewGameMoneyPatch
+    {
+        internal static float LastNewGameTime;
+
+        private static void Prefix(Manager.SaveGameData saveGameData)
+        {
+            LastNewGameTime = Time.unscaledTime;
+            try
+            {
+                if (saveGameData == null || saveGameData.companyDataSave == null) return;
+                foreach (Game.CompanyDataSave c in saveGameData.companyDataSave)
+                {
+                    if (c == null) continue;
+                    string id = c.companyID != null ? c.companyID.id : "?";
+                    // World Government included: it is the market's counterparty and must afford real-price trades.
+                    if (double.IsInfinity(c.money) || double.IsNaN(c.money)) continue;
+                    double before = c.money;
+                    c.money = before * Econ.X;
+                    Plugin.Log.LogInfo("New game: " + id + " starting money " + Econ.Fmt(before) + " -> " + Econ.Fmt(c.money));
+                }
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Could not scale starting money: " + e);
+            }
+        }
+    }
+
+    // Reusable rockets survive the launch for free in vanilla; charge their per-flight fee.
+    [HarmonyPatch]
+    internal static class LaunchFeePatch
+    {
+        private static FieldInfo fType, fCompany, fReuse;
+
+        private static MethodBase TargetMethod()
+        {
+            Type t = AccessTools.TypeByName("CustomUpdate.LaunchVehicle");
+            fType = AccessTools.Field(t, "launchVehicleType");
+            fCompany = AccessTools.Field(t, "company");
+            fReuse = AccessTools.Field(AccessTools.TypeByName("Data.ScriptableObject.LaunchVehicleType"), "reusability");
+            return AccessTools.Method(t, "AfterLaunch");
+        }
+
+        private static void Prefix(object __instance)
+        {
+            try
+            {
+                object lvType = fType.GetValue(__instance);
+                Game.Company company = fCompany.GetValue(__instance) as Game.Company;
+                if (lvType == null || company == null) return;
+                if (Convert.ToSingle(fReuse.GetValue(lvType)) <= 0f) return; // expendable: cost is in its build price
+                string id = Econ.IdOf(lvType);
+                double[] cfg;
+                if (!Plugin.LvCosts.TryGetValue(id, out cfg) || cfg[1] <= 0) return;
+                double fee = cfg[1];
+                Game.CompanyScripts.MoneyController mc = company.MoneyController;
+                if (mc == null) return;
+                if (!mc.RemoveMoney(fee)) mc.AddMoney(-fee, false); // never let a launch skip its fee
+                if (Plugin.LogLaunchFees.Value)
+                    Plugin.Log.LogInfo(company.ID + ": " + id + " per-flight fee $" + Econ.Fmt(fee) + " charged.");
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Per-flight fee failed: " + e);
+            }
+        }
+    }
+
+    // ---- UI number formatting ----
+
+    // The game's formatter only abbreviates (K/M/B) whole-number values above 9,999. Negative ones
+    // (a monthly deficit) are printed in full via a 32-bit int conversion, which overflows below
+    // -2.147B. Vanilla never got there; at x200 it does. Format negatives like positives, with a sign.
+    [HarmonyPatch]
+    internal static class NegativeNumberFormatPatch
+    {
+        private static MethodBase TargetMethod()
+        {
+            return AccessTools.Method(typeof(Extensions.MyExtensions), "ToPostfixString",
+                new[] { typeof(float), typeof(string), typeof(bool), typeof(bool), typeof(int), typeof(string) });
+        }
+
+        // __0 value, __1 format, __2 grey postfix, __3 whole-number mode, __4 min postfix index, __5 colour format
+        private static bool Prefix(float __0, string __1, bool __2, bool __3, int __4, string __5, ref string __result)
+        {
+            if (!__3 || __0 >= -9999f || float.IsInfinity(__0) || float.IsNaN(__0)) return true;
+            string color = string.IsNullOrEmpty(__5) ? "{0}" : __5;
+            color = color.Contains("{0}") ? color.Replace("{0}", "-{0}") : "-" + color;
+            __result = Extensions.MyExtensions.ToPostfixString(-__0, __1, __2, __3, __4, color);
+            return false;
+        }
+    }
+
+    // Build costs (rockets, facilities, ships) are printed as "$ " + double.ToString(): "$ 4100000",
+    // or worse with float noise. Use the game's own short format instead: "$4.1M".
+    [HarmonyPatch(typeof(Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice), "ToStringTranslation")]
+    internal static class BuildCostTextPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            FieldInfo cost = AccessTools.Field(typeof(Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice), "buildCost");
+            MethodInfo toStr = AccessTools.Method(typeof(double), "ToString", Type.EmptyTypes);
+            MethodInfo dollar = AccessTools.PropertyGetter(typeof(Extensions.MyExtensions), "DollarString");
+            MethodInfo fmt = AccessTools.Method(typeof(Econ), "FormatMoney");
+            List<CodeInstruction> list = new List<CodeInstruction>(instructions);
+            bool afterDollar = false;
+            int n = 0;
+            for (int i = 0; i < list.Count; i++)
+            {
+                CodeInstruction c = list[i];
+                if (c.opcode == OpCodes.Call && Equals(c.operand, dollar)) afterDollar = true;
+                else if (afterDollar && c.opcode == OpCodes.Ldstr && (c.operand as string) == " ")
+                {
+                    c.operand = ""; // "$ 4.1M" -> "$4.1M"
+                    afterDollar = false;
+                }
+                if (c.opcode == OpCodes.Ldflda && Equals(c.operand, cost) && i + 1 < list.Count &&
+                    list[i + 1].opcode == OpCodes.Call && Equals(list[i + 1].operand, toStr))
+                {
+                    c.opcode = OpCodes.Ldfld;
+                    list[i + 1].operand = fmt;
+                    n++;
+                }
+            }
+            if (n == 0) Plugin.Log.LogWarning("Build cost formatting: pattern not found (game updated?).");
+            else Plugin.Log.LogInfo("Build cost formatting hooked.");
+            return list;
+        }
+    }
+
+    // Diagnostics: log the monthly balance breakdown the top-bar tooltip shows, at most once a minute
+    // and only when it changed, so odd values can be traced from LogOutput.log.
+    [HarmonyPatch(typeof(Game.UI.UIManager), "UpdateUpkeepAndIncome")]
+    internal static class UpkeepLogPatch
+    {
+        private static float nextLog;
+        private static long lastBalance = long.MinValue;
+        private static readonly string[] Fields = { "balance", "totalCost", "facilityCost", "licenseCost", "SCCost", "LVCost", "researchCost" };
+
+        private static void Postfix(object[] __args)
+        {
+            try
+            {
+                if (__args == null || __args.Length == 0 || __args[0] == null) return;
+                object s = __args[0];
+                Type t = s.GetType();
+                long balance = Convert.ToInt64(AccessTools.Field(t, "balance").GetValue(s));
+                if (balance == lastBalance || Time.unscaledTime < nextLog) return;
+                lastBalance = balance;
+                nextLog = Time.unscaledTime + 60f;
+                StringBuilder sb = new StringBuilder("Monthly (player):");
+                foreach (string f in Fields)
+                {
+                    FieldInfo fi = AccessTools.Field(t, f);
+                    if (fi != null) sb.Append(' ').Append(f).Append('=').Append(Convert.ToInt64(fi.GetValue(s)).ToString("N0", CultureInfo.InvariantCulture));
+                }
+                FieldInfo inc = AccessTools.Field(t, "sumIncomes");
+                object incomes = inc != null ? inc.GetValue(s) : null;
+                if (incomes != null)
+                    foreach (string f in new[] { "other", "commSat", "colonists" })
+                    {
+                        FieldInfo fi = AccessTools.Field(incomes.GetType(), f);
+                        if (fi != null) sb.Append(" income.").Append(f).Append('=').Append(Convert.ToDouble(fi.GetValue(incomes)).ToString("N0", CultureInfo.InvariantCulture));
+                    }
+                Plugin.Log.LogInfo(sb.ToString());
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("Upkeep log failed: " + e.Message);
+                nextLog = Time.unscaledTime + 600f;
+            }
+        }
+    }
+
+    // ---- contract money rewards (Reward.amount is an int, so scale where it is read) ----
+
+    internal static class RewardIL
+    {
+        // After every "ldfld Reward::amount; conv.XX" insert a call to the scaler.
+        internal static IEnumerable<CodeInstruction> Insert(IEnumerable<CodeInstruction> instructions, OpCode conv, string scaler, string where)
+        {
+            FieldInfo amount = AccessTools.Field(AccessTools.TypeByName("Data.ScriptableObject.Reward"), "amount");
+            MethodInfo scale = AccessTools.Method(typeof(Econ), scaler);
+            List<CodeInstruction> list = new List<CodeInstruction>(instructions);
+            int n = 0;
+            for (int i = 0; i < list.Count - 1; i++)
+            {
+                if (list[i].opcode == OpCodes.Ldfld && Equals(list[i].operand, amount) && list[i + 1].opcode == conv)
+                {
+                    list.Insert(i + 2, new CodeInstruction(OpCodes.Call, scale));
+                    n++;
+                    i += 2;
+                }
+            }
+            if (n == 0) Plugin.Log.LogWarning("Reward scaling: pattern not found in " + where + " (game updated?).");
+            else Plugin.Log.LogInfo("Reward scaling hooked in " + where + " (" + n + ").");
+            return list;
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class RewardPayoutPatch
+    {
+        // Two overloads exist; the 6-argument one does the payout (the other delegates to it).
+        private static MethodBase TargetMethod()
+        {
+            foreach (MethodInfo m in AccessTools.GetDeclaredMethods(typeof(Game.ContractsObjectives.Contract)))
+                if (m.Name == "GiveRewards" && m.GetParameters().Length == 6) return m;
+            throw new MissingMethodException("Contract.GiveRewards(6 args) not found");
+        }
+
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            return RewardIL.Insert(instructions, OpCodes.Conv_R8, "ScaleRewardD", "Contract.GiveRewards");
+        }
+    }
+
+    [HarmonyPatch(typeof(ContractWindowInfo), "SetData")]
+    internal static class RewardWindowPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            return RewardIL.Insert(instructions, OpCodes.Conv_R4, "ScaleRewardF", "ContractWindowInfo.SetData");
+        }
+    }
+
+    [HarmonyPatch(typeof(PopUpWindowYesNo), "ForContractSetRewards")]
+    internal static class RewardPopupPatch
+    {
+        private static IEnumerable<CodeInstruction> Transpiler(IEnumerable<CodeInstruction> instructions)
+        {
+            return RewardIL.Insert(instructions, OpCodes.Conv_R4, "ScaleRewardF", "PopUpWindowYesNo.ForContractSetRewards");
+        }
+    }
+}

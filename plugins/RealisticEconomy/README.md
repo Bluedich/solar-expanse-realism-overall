@@ -1,0 +1,236 @@
+# Realistic Economy
+
+A BepInEx 5 plugin for Solar Expanse.
+
+- **Goods** cost what they cost in reality.
+- **Rockets** cost what real rockets cost.
+- **The rest of the economy** is rescaled by the same factor, so the game stays as hard as vanilla.
+
+It works together with the Teddit mod **Realistic Rockets** (`plugins\TedditMods\RealisticRockets`). That
+mod sets real resource prices, realistic propellant per tonne to orbit and realistic build recipes.
+
+---
+
+## Why
+
+In vanilla:
+
+- **A launch is mostly propellant.** A Sparrow launch is about $15k of fuel plus $10k of metal.
+- **Nothing costs money to build.** Rockets, ships and facilities only cost materials.
+- **Goods are 3–150× cheaper than in reality.** Fuel is $70/t, metal $200/t, uranium $1,000/t.
+- **The money scale is a toy one.** You start with $3–6M; a facility costs $10/day in upkeep.
+
+In reality, propellant is a tiny part of what a launch costs:
+
+| | Propellant share of launch cost |
+|---|---|
+| Expendable rockets | 0.2–0.6 % |
+| Falcon 9, reused | ~1–2 % |
+| Starship (target) | 30–50 % |
+
+## The model ("option C": real prices, vanilla difficulty)
+
+1. **Goods at real prices.** Fuel is $400/t, aluminium $2,000/t, electronics $300,000/t, and so on (table
+   below). These are set in Realistic Rockets' `resources.yaml`.
+2. **Rockets at real prices.** A Sparrow (Soyuz/Atlas V class) costs $40M, a Falcon 9 $50M to build plus
+   $15M per reflight.
+3. **x = MoneyScale = 2000.** That is how much more a Sparrow launch now costs per tonne than in vanilla
+   ($2,050 → $4.0M per tonne).
+4. **Everything else that costs or earns money is multiplied by 2000**, so your starting money still buys
+   about as many Sparrow launches as in vanilla (about 250).
+
+At ×2000 many values land on realistic figures:
+
+- facility upkeep: about $7M a year;
+- HQ: about $73M a year;
+- research: about $220M a year;
+- starting money: $8–12B.
+
+Contract rewards end up higher than real ones, because vanilla is generous.
+
+## Resource prices (USD per tonne)
+
+| Resource | Vanilla | Now | Basis |
+|---|---|---|---|
+| Fuel (propellant) | 70 | **400** | Falcon 9 propellant ~$400/t (RP-1 ~$1,500, LOX ~$150, methane ~$400) |
+| Oxygen | 50 | **150** | bulk LOX |
+| Hydrogen | 100 | **3,000** | industrial ~$1,500–2,000, liquefied ~$4,000–6,000 |
+| Nitrogen | 100 | **100** | bulk LN2 |
+| CO2 | 400 | **100** | industrial CO2 |
+| Water | 50 | **2** | Earth water. Its value in space comes from not having to launch it. |
+| Volatiles | 800 | **500** | ammonia / methane class |
+| Noble gas | 2,000 | **1,000,000** | xenon ~$3,000/kg, krypton ~$300/kg |
+| Helium-3 | 10,000 | **20,000,000** | capped, see below |
+| Metal | 200 | **2,000** | aluminium |
+| Steel | 300 | **1,200** | structural ~$700, stainless ~$2,500 |
+| Rare metal | 800 | **30,000** | titanium, nickel, cobalt, rare earths |
+| Alloy | 4,000 | **40,000** | aerospace titanium alloys, superalloys |
+| Silicon | 200 | **2,500** | metallurgical silicon |
+| Glass | 400 | **1,000** | technical glass |
+| Plastic | 1,600 | **2,000** | engineering polymers |
+| Chips | 3,250 | **300,000** | bulk electronics, ~$300/kg |
+| Uranium | 1,000 | **150,000** | uranium oxide; matches the game's consumption rates |
+| Supplies | 750 | **5,000** | packaged food and consumables |
+| Humans | 200 | **400,000** | MoneyScale × vanilla, set by this plugin (cost of recruiting crew or colonists) |
+
+Energy is left alone because its units are unclear.
+
+**Helium-3 is the one deliberate exception.** Real fusion-economy estimates are $1–5B per tonne. But the
+game's He-3 mines produce thousands of times more than a real lunar mine could, and gas giants have huge,
+fast deposits. At a real price, one He-3 mine would earn $500M a day and swamp the whole economy. At
+$20M/t (vanilla price × MoneyScale) it is still by far the most valuable resource, with vanilla's balance.
+
+## Launch vehicles (real dollars)
+
+Build cost is the TOTAL hardware cost: materials at market price plus money. Reusable rockets also pay a
+per-flight fee on every launch, for refurbishment, expended parts and operations.
+
+| Rocket | Build | Fee per flight | Propellant, full launch | $/t to orbit | Vanilla $/t | Change | Propellant share |
+|---|---|---|---|---|---|---|---|
+| Sparrow | $40M | — | $84k (210 t) | 4.0M | 2,050 | x1,955 | 0.2 % |
+| Hawk | $150M | — | $200k (500 t) | 6.0M | 295 | x20,400 | 0.1 % |
+| Falcon | $50M | $15M | $160k (400 t) | 0.76M | 667 | x1,136 | 1 % |
+| Eagle | $90M | $18M | $18M (45,000 t) | 24k | 263 | x91 | 50 % |
+| Pelican | $320M (auto) | $18.4M | $9M (3,000 t H2) | 23k | 250 | x91 | 33 % |
+| Magpie | $660M (auto) | $29.5M | $14.4M | 11k | 120 | x91 | 33 % |
+| Teratorn | $1.8B (auto) | $92M | $45M | 6.9k | 75 | x91 | 33 % |
+| Condor | $2.0B (auto) | $2M | $8M (20,000 t) | 10k | 70 | x143 | 80 % |
+| Al-Ice (small / heavy) | $10M / $25M (auto) | — | — | 250k | 125 | x2,000 | — |
+
+"auto" means MoneyScale × vanilla build cost. Vanilla $/t counts the hardware of expendables and only the
+fuel of reusables.
+
+How these were set:
+
+- **Sparrow and Hawk:** real expendable prices. Soyuz-2 is about $35–80M, Atlas V 551 about $150M.
+- **Falcon:** Falcon 9 costs about $50M to build. A reflight costs about $15M: a new upper stage,
+  refurbishment and recovery. Reused, it is about 5× cheaper per tonne than the Sparrow.
+- **Eagle (Super Heavy):** about $90M to build, with an $18M fee per launch. Propellant is half the
+  marginal cost, like Starship's targets.
+- **Speculative launchers:** their fees keep their vanilla cost per tonne relative to Eagle, which preserves
+  the vanilla progression.
+
+## What is multiplied by 2000
+
+| What | Vanilla | Now |
+|---|---|---|
+| Starting money (new games) | Solex $5M, ESA $4M, NASA $6M, World Government $100M | $10B, $8B, $12B, $200B |
+| Contract money rewards | $15k – $1.5B | $30M – $3T |
+| Facility upkeep (typical) | $10/day | $20,000/day (about $7M a year) |
+| HQ upkeep | $100/day | $200,000/day |
+| Research | $300/day | $600,000/day |
+| Colonist income | $0.50 per person per day | $1,000 |
+| Commsat income | income curve | x2000 |
+| Price of humans | $200 | $400,000 |
+| Fixed monthly costs, overdraft limit | 0 in this game version | scaled if a future version uses them |
+
+**The World Government is included** because it is the market's counterparty and has to afford real-price
+trades.
+
+## Build costs (facilities, ships, ship parts)
+
+**Total cost = 2000 × the vanilla cost** (vanilla materials at vanilla prices). The materials, which now
+follow realistic recipes from Realistic Rockets, are paid at real market prices. Everything else is a
+money cost for labour, equipment and overheads.
+
+| Build | Vanilla materials | Total now | Of which real-price materials |
+|---|---|---|---|
+| Launch pad | $24k | $48M | ~$5.2M (12 t of electronics is $3.6M) |
+| Research lab | $74.5k | $149M | ~$5M |
+| HQ | $200k | $400M | ~$22M |
+| Iris | $6k | $12M | ~$46k |
+| Stratos | $84k | $168M | ~$2.7M |
+| Centaur | (assigned $12k) | $24M | ~$0.1M |
+
+Even at real prices, raw materials are a small share of what hardware costs, as in reality.
+
+**Ships made of parts:** a ship's price is its hull plus its parts. The parts get their own ×2000 rule, so
+custom designs are priced consistently, and the hull carries the rest of the ship's money cost.
+
+**Placeholder entries** with absurd vanilla amounts (1e23 helium-3 and similar) are left alone.
+
+## What changes in play
+
+- **Building in space with local materials is very valuable.** Launching costs $0.76–6M a tonne early on,
+  while the metal itself is worth $2,000.
+- **Selling bulk raw materials (metal, steel, water) earns little** compared with upkeep. Real mines
+  produce thousands of tonnes a day; a game mine produces about one.
+  - Exotic goods still sell well: electronics, noble gas, helium-3.
+  - This is the realistic logic: mining in space is for using things in space.
+- **Refineries:** the fuel refinery's vanilla recipe (90 t of hydrogen + 30 t of oxygen → 120 t of fuel)
+  now turns $275k of inputs into $48k of fuel. Making fuel only pays where it saves a launch.
+
+## Balance decisions and trade-offs
+
+1. **Expendables go up about 2000×. Reusables go up less**, because reusability is where real launch
+   costs fall:
+   - Falcon: x1,136.
+   - Eagle and the nuclear launchers: x91.
+   - Condor: x143.
+
+   Once you have Eagle, launches are about 15–20× cheaper relative to the rest of the economy than in
+   vanilla. That is the "Starship effect". If the late game feels too easy, raise the fees.
+2. **The Hawk goes up x20,400.** Its vanilla 200-tonne payload was the unrealistic part. It is now a real
+   heavy expendable at about 1.5× the Sparrow's cost per tonne (Atlas V 551 vs Soyuz).
+3. **Build costs include money even when you mined the materials yourself.** That money stands for labour
+   and equipment. Set `BuildCostScale` to `0` to go back to vanilla totals.
+4. **Humans are priced like a service.** Colonist income is scaled, so their price is too.
+5. **The AI is unaffected.** Every AI company gets infinite money from the game.
+
+## Saves
+
+- **New games** are scaled automatically. Start a new game after changing MoneyScale.
+- **Old saves:** `ScaleMoneyOfNextLoadedSave` (on by default) multiplies the money in the first save you
+  load by MoneyScale, once, then switches itself off. It assumes a vanilla save. A save that was already
+  scaled under the earlier ×200 model would get ×2000 more, so for those, start a new game instead.
+
+## Config
+
+`BepInEx\config\local.solarexpanse.realisticeconomy.cfg`. Restart the game after editing. BepInEx keeps your
+existing values when defaults change, so the file was updated by hand for the ×2000 model.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `Enabled` | true | Turns the plugin on or off. |
+| `MoneyScale` | 2000 | x. |
+| `BuildCostScale` | 1 | Build total = (1 + (x − 1) × this) × vanilla cost. 0 = vanilla totals. |
+| `ScaleHumanPrice` | true | Scale the price of humans. |
+| `ScaleMoneyOfNextLoadedSave` | true | One-shot conversion of an old save, described above. |
+| `LogLaunchFees` | true | Log each per-flight fee. |
+| `[LaunchVehicles] <id>` | see table | `totalBuildCost, perFlightFee`. `auto` = MoneyScale × vanilla build cost. |
+
+## UI fixes included
+
+- **Contract rewards** are stored as 32-bit integers, which would overflow above $2.1B. They are scaled
+  at payout and in both contract windows instead.
+- **Build costs** use the game's short format ("$40M") instead of a raw number.
+- **Negative amounts** (a monthly deficit) are abbreviated like positive ones. The game printed them in
+  full through a 32-bit integer, which overflowed below −$2.1B.
+- **Diagnostics:** the monthly balance breakdown is written to `LogOutput.log` (at most once a minute),
+  and every value changed is listed in `BepInEx\RealisticEconomy_changes.txt`.
+
+## Known limitations
+
+- **The mission planner doesn't show the per-flight fee.** It is charged at launch and logged.
+- **A fee might be charged twice** if a save is loaded while a rocket is mid-launch (not verified).
+
+## How it works (technical)
+
+**Value scaling.** Values are set in memory every few seconds, never in the game files.
+
+- **Absolute targets.** Build costs are always computed as target minus current materials, so re-applying
+  is harmless.
+- **Timing.** Scaling runs in an `ObjectInfoManager.Update` postfix at the lowest priority, so it runs
+  after Teddit, which re-applies its YAML on every load.
+- **Vanilla values.** Vanilla build values and vanilla prices are compiled in (`src\VanillaValues.cs`,
+  generated from Teddit's vanilla dumps), so the targets don't depend on what Teddit has already changed.
+
+**Hooks.** Each patch is installed on its own, so one failing leaves the others working.
+
+- `GameManager.EndGameToStartLoadFromFileAndModifySaveGameData` prefix: starting money.
+- `CustomUpdate.LaunchVehicle.AfterLaunch` prefix: per-flight fee.
+- Transpilers on `Contract.GiveRewards`, `ContractWindowInfo.SetData`,
+  `PopUpWindowYesNo.ForContractSetRewards` (rewards) and `ResourcePrice.ToStringTranslation` (cost text).
+- Prefix on `MyExtensions.ToPostfixString(float, ...)`: negative numbers.
+
+**Build.** `src\build.ps1` uses the .NET Framework C# compiler (C# 5) that ships with Windows.
