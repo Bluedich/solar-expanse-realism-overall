@@ -1,0 +1,302 @@
+import io, re, sys, os
+
+DUMP = sys.argv[1]
+OUT_TEDDIT = sys.argv[2]
+OUT_CS = sys.argv[3]
+
+VANILLA_PRICES = {
+    'alloy': 4000, 'antimatter': 1000000, 'chips': 3250, 'co2': 400, 'consumergoods': 5000, 'energy': 11.5,
+    'fuel': 70, 'glass': 400, 'hel3': 10000, 'human': 200, 'hydrogen': 100, 'metal': 200, 'nitrogen': 100,
+    'noblegas': 2000, 'oxygen': 50, 'plastic': 1600, 'raremetal': 800, 'silicon': 200, 'steel': 300,
+    'supply': 750, 'uran': 1000, 'volatile': 800, 'water': 50,
+}
+
+# Real-world prices, USD per tonne (2020-ish). Comment = basis.
+REAL_PRICES = [
+    ('fuel', 400, 'rocket propellant mix incl. oxidizer (Falcon 9 ~$400/t; RP-1 ~$1,500, LOX ~$150, methane ~$400)'),
+    ('oxygen', 150, 'liquid oxygen, bulk'),
+    ('hydrogen', 3000, 'industrial hydrogen ~$1,500-2,000/t, liquefied ~$4,000-6,000/t'),
+    ('nitrogen', 100, 'liquid nitrogen, bulk'),
+    ('co2', 100, 'industrial CO2'),
+    ('water', 2, 'industrial/municipal water on Earth (its value in space comes from not having to launch it)'),
+    ('volatile', 500, 'ammonia / methane class volatiles'),
+    ('noblegas', 1000000, 'xenon (~$3,000/kg) / krypton (~$300/kg) electric-propulsion blend'),
+    ('hel3', 20000000, 'CAPPED: real fusion-economy estimates are $1-5B/t, but game He-3 mines produce thousands of times more than real ones, so a real price would swamp the economy. $20M/t = vanilla price x MoneyScale, still by far the most valuable resource'),
+    ('metal', 2000, 'aluminium ~$2,000-2,500/t (structural steel is ~$700)'),
+    ('steel', 1200, 'structural ~$700, stainless ~$2,500'),
+    ('raremetal', 30000, 'titanium ~$10k, nickel ~$15k, cobalt ~$35k, rare earths $5k-500k'),
+    ('alloy', 40000, 'aerospace titanium alloys / Inconel-class superalloys $20-60k'),
+    ('silicon', 2500, 'metallurgical silicon ~$2,000, polysilicon ~$10,000'),
+    ('glass', 1000, 'float / technical glass'),
+    ('plastic', 2000, 'engineering polymers (commodity ~$1,200; carbon-fibre composites ~$25,000)'),
+    ('chips', 300000, 'bulk electronics: populated boards, avionics, power electronics (~$300/kg)'),
+    ('uran', 150000, 'uranium oxide ~$65/lb plus conversion; enriched reactor fuel is far more'),
+    ('supply', 5000, 'packaged food and consumables'),
+    ('consumergoods', 10000, 'manufactured consumer goods (hidden resource)'),
+]
+
+T = {
+    'mine':        {'steel': .65, 'metal': .20, 'alloy': .06, 'plastic': .08, 'chips': .01},
+    'gasplant':    {'steel': .55, 'metal': .20, 'alloy': .10, 'plastic': .08, 'glass': .05, 'chips': .02},
+    'industry':    {'steel': .55, 'metal': .15, 'plastic': .15, 'glass': .05, 'alloy': .05, 'chips': .05},
+    'refinery':    {'steel': .56, 'metal': .15, 'alloy': .10, 'plastic': .10, 'glass': .03, 'raremetal': .04, 'chips': .02},
+    'smelter':     {'steel': .55, 'metal': .20, 'alloy': .15, 'raremetal': .03, 'glass': .05, 'chips': .02},
+    'fab':         {'steel': .40, 'metal': .20, 'glass': .15, 'plastic': .10, 'chips': .08, 'alloy': .05, 'silicon': .02},
+    'farm':        {'glass': .35, 'plastic': .25, 'steel': .22, 'metal': .15, 'chips': .03},
+    'outpost':     {'metal': .50, 'steel': .20, 'plastic': .20, 'glass': .05, 'chips': .05},
+    'hab_under':   {'steel': .55, 'metal': .20, 'plastic': .20, 'chips': .05},
+    'hab_dome':    {'glass': .35, 'steel': .40, 'plastic': .15, 'metal': .07, 'chips': .03},
+    'hab_city':    {'steel': .45, 'glass': .25, 'plastic': .15, 'metal': .10, 'chips': .05},
+    'space_hab':   {'metal': .52, 'steel': .15, 'glass': .15, 'plastic': .13, 'chips': .05},
+    'module_hab':  {'metal': .55, 'plastic': .20, 'steel': .12, 'glass': .05, 'chips': .05, 'alloy': .03},
+    'solar':       {'glass': .40, 'metal': .30, 'silicon': .15, 'steel': .10, 'plastic': .03, 'chips': .02},
+    'space_solar': {'metal': .40, 'silicon': .25, 'glass': .15, 'plastic': .10, 'chips': .10},
+    'wind':        {'steel': .80, 'plastic': .12, 'metal': .04, 'raremetal': .02, 'chips': .02},
+    'nuclear':     {'steel': .75, 'alloy': .10, 'metal': .08, 'uran': .03, 'chips': .02, 'raremetal': .02},
+    'space_nuke':  {'alloy': .35, 'metal': .25, 'steel': .10, 'uran': .10, 'chips': .10, 'raremetal': .10},
+    'fusion':      {'steel': .45, 'alloy': .20, 'raremetal': .15, 'metal': .12, 'chips': .05, 'plastic': .03},
+    'thermal':     {'steel': .78, 'alloy': .08, 'metal': .08, 'chips': .03, 'plastic': .03},
+    'fuelcell':    {'steel': .50, 'metal': .20, 'plastic': .15, 'raremetal': .05, 'alloy': .05, 'chips': .05},
+    'battery':     {'metal': .35, 'raremetal': .30, 'steel': .15, 'plastic': .12, 'chips': .08},
+    'beam':        {'metal': .35, 'steel': .20, 'glass': .15, 'chips': .15, 'raremetal': .10, 'silicon': .05},
+    'pad':         {'steel': .80, 'metal': .08, 'alloy': .07, 'chips': .03, 'plastic': .02},
+    'emlaunch':    {'steel': .50, 'metal': .20, 'raremetal': .15, 'chips': .10, 'alloy': .05},
+    'spin':        {'steel': .70, 'plastic': .10, 'alloy': .10, 'metal': .05, 'chips': .05},
+    'elevator':    {'plastic': .65, 'steel': .15, 'alloy': .10, 'metal': .05, 'raremetal': .03, 'chips': .02},
+    'hq':          {'steel': .55, 'glass': .15, 'metal': .15, 'plastic': .08, 'chips': .07},
+    'lab':         {'steel': .45, 'metal': .15, 'glass': .15, 'chips': .12, 'plastic': .08, 'raremetal': .03, 'alloy': .02},
+    'observatory': {'steel': .40, 'glass': .35, 'metal': .10, 'chips': .10, 'alloy': .05},
+    'telescope':   {'glass': .30, 'metal': .30, 'chips': .15, 'alloy': .10, 'plastic': .10, 'raremetal': .05},
+    'commsat':     {'metal': .40, 'chips': .20, 'silicon': .15, 'plastic': .10, 'glass': .05, 'raremetal': .05, 'alloy': .05},
+    'assembly':    {'steel': .70, 'metal': .15, 'chips': .05, 'alloy': .05, 'glass': .05},
+    'orbital_yard': {'metal': .45, 'steel': .30, 'plastic': .10, 'alloy': .08, 'chips': .07},
+    'scoop':       {'metal': .50, 'alloy': .20, 'steel': .15, 'plastic': .10, 'chips': .05},
+    'mining_module': {'steel': .45, 'metal': .30, 'alloy': .10, 'plastic': .10, 'chips': .05},
+    'robots':      {'metal': .45, 'steel': .25, 'alloy': .10, 'chips': .10, 'plastic': .10},
+    'tank_module': {'metal': .70, 'alloy': .10, 'plastic': .10, 'steel': .05, 'chips': .05},
+    'probe':       {'metal': .45, 'chips': .20, 'alloy': .10, 'silicon': .10, 'plastic': .10, 'raremetal': .05},
+    'magnet':      {'metal': .45, 'raremetal': .25, 'steel': .25, 'chips': .05},
+    'film':        {'plastic': .60, 'metal': .30, 'steel': .05, 'chips': .05},
+    'drive':       {'alloy': .35, 'raremetal': .25, 'steel': .25, 'metal': .10, 'chips': .05},
+    'structure':   {'steel': .55, 'metal': .25, 'plastic': .10, 'alloy': .05, 'raremetal': .05},
+}
+
+DESC = {
+    'mine': 'excavators, crushers, conveyors: mostly steel',
+    'gasplant': 'gas/regolith processing plant: steel, heat-resistant alloy, seals',
+    'industry': 'industrial plant',
+    'refinery': 'chemical plant / electrolyser: steel, corrosion-resistant alloy, catalyst & electrode metals',
+    'smelter': 'furnace: steel, refractory alloy',
+    'fab': 'electronics fab: cleanroom glass, tools, electronics',
+    'farm': 'greenhouse: glass and polymer film, LED lighting',
+    'outpost': 'prefab habitat: aluminium shell, insulation, life-support electronics',
+    'hab_under': 'buried habitat: steel structure, polymer liner',
+    'hab_dome': 'pressurised dome: glass and steel',
+    'hab_city': 'city: steel, glass, polymers',
+    'space_hab': 'space habitat: aluminium pressure hull, windows, polymers',
+    'module_hab': 'crew/habitat module: aluminium pressure hull, polymer insulation, avionics',
+    'solar': 'PV farm: cover glass, aluminium frames, silicon cells, inverters',
+    'space_solar': 'space solar array: silicon cells, aluminium structure, electronics',
+    'wind': 'wind turbine: steel tower, composite blades, rare-earth magnets',
+    'nuclear': 'fission plant: steel, zircaloy, first fuel load',
+    'space_nuke': 'space reactor: refractory alloy, fuel, shielding, power conversion',
+    'fusion': 'fusion plant: steel, alloy, superconducting magnets',
+    'thermal': 'thermal power plant: steel boilers and turbines',
+    'fuelcell': 'fuel-cell plant: platinum-group catalysts, membranes',
+    'battery': 'battery storage: lithium/nickel/cobalt, aluminium/copper',
+    'beam': 'power beaming: phased-array electronics, optics, GaAs/GaN',
+    'pad': 'launch pad: steel structure, refractory flame deflector',
+    'emlaunch': 'electromagnetic launcher: conductors, magnets, power electronics',
+    'spin': 'kinetic launcher: steel vacuum chamber, composite arm',
+    'elevator': 'space elevator: carbon-composite tether, climbers, anchor',
+    'hq': 'headquarters: offices, data centre',
+    'lab': 'laboratory: instruments, cleanrooms',
+    'observatory': 'observatory: mirror glass, mount, instruments',
+    'telescope': 'space telescope: mirrors, optical bench, detectors',
+    'commsat': 'communication satellite: bus, solar arrays, transponders',
+    'assembly': 'vehicle assembly building: steel hall, cranes',
+    'orbital_yard': 'orbital yard: aluminium trusses, robot arms',
+    'scoop': 'atmospheric scoop: heat-resistant alloy, compressors',
+    'mining_module': 'mining module: drills, processing',
+    'robots': 'construction robots',
+    'tank_module': 'tank module: aluminium tanks, insulation',
+    'probe': 'probe/rover: structure, avionics, solar cells',
+    'magnet': 'superconducting magnet: conductors, superconductors, steel',
+    'film': 'thin-film mirror/shade: aluminised polymer film, trusses',
+    'drive': 'large fusion drive: refractory alloy, superconducting magnets',
+    'structure': 'megastructure: steel and aluminium',
+}
+
+# id -> template  (None = leave vanilla / skip)
+def classify(fid):
+    gas = ['co2', 'nitrogen', 'oxygen', 'hydrogen', 'noblegas', 'hel3', 'he3', 'fuel']
+    if re.search(r'(?i)test|_hide$|^NuclearReactor$|^NucleartermalReactor$|^SolarPanel$|^module_contractitem$', fid):
+        return None
+    m = re.match(r'build_(\w+?)_deposition$', fid)
+    if m: return 'gasplant' if m.group(1) in gas else 'mine'
+    m = re.match(r'build_(\w+?)mine(_big)?$', fid)
+    if m:
+        k = m.group(1)
+        if k in gas: return 'gasplant'
+        if k in ('steel', 'glass', 'plastic', 'electronics', 'alloy'): return 'industry'
+        return 'mine'
+    table = {
+        'build_space_atmoscoop': 'scoop',
+        'build_fuel': 'refinery', 'build_fuel_big': 'refinery', 'build_electrolysis': 'refinery', 'build_electrolysis_big': 'refinery',
+        'build_co2_splitting': 'refinery', 'build_polymerproduction': 'refinery', 'build_polymerproduction_big': 'refinery',
+        'build_space_fuel': 'refinery', 'module_station_fuel_prod': 'refinery',
+        'build_alloysmelting': 'smelter', 'build_alloysmelting_big': 'smelter', 'build_exoticalloy': 'smelter',
+        'build_exoticalloy_big': 'smelter', 'build_glass': 'smelter', 'build_glass_big': 'smelter',
+        'build_electronicsfactory': 'fab', 'build_electronicsfactory_big': 'fab', 'module_station_electronic_prod': 'fab',
+        'build_consumergoods_big': 'industry',
+        'build_farm': 'farm', 'build_earthfarm': 'farm', 'module_station_farm': 'farm',
+        'build_outpost': 'outpost', 'build_habitat': 'outpost', 'build_habitatunder': 'hab_under', 'build_habitatdome': 'hab_dome',
+        'build_habitatcity': 'hab_city', 'build_space_0gcolony': 'space_hab', 'build_space_0gdome': 'space_hab', 'build_space_0gcity': 'space_hab',
+        'module_habitat': 'module_hab', 'module_station_habitat': 'module_hab', 'module_crew_compartment': 'module_hab',
+        'module_crew_medium': 'module_hab', 'module_crew_large': 'module_hab',
+        'station_rotary_construction': 'space_hab', 'station_rotary_segment': 'space_hab', 'station_modular_construction': 'space_hab',
+        'build_power_solar': 'solar', 'build_power_solar_big': 'solar', 'module_station_power_solar': 'space_solar',
+        'build_power_wind': 'wind', 'build_power_wind_big': 'wind',
+        'build_power_nuke': 'nuclear', 'build_power_nuke_big': 'nuclear', 'build_earthnuke': 'nuclear', 'build_earthhe3': 'nuclear',
+        'module_station_power_nuke': 'space_nuke', 'module_power': 'space_nuke',
+        'build_power_fusion': 'fusion', 'module_station_power_fusion': 'fusion',
+        'build_power_geothermal': 'thermal', 'build_power_geothermal_big': 'thermal', 'build_power_chemical': 'thermal',
+        'build_power_fuel_big': 'thermal', 'build_power_carbon': 'thermal', 'build_power_hydrogen': 'fuelcell',
+        'build_power_battery': 'battery', 'module_station_power_batery': 'battery',
+        'build_power_transfer': 'beam', 'build_power_transfer_orbit': 'beam', 'build_power_receiver': 'beam',
+        'build_power_receiver_orbit': 'beam', 'module_station_power_transfer': 'beam', 'module_station_power_receiver': 'beam',
+        'build_launch_pad': 'pad', 'build_launch_massdriver': 'emlaunch', 'build_launch_magrails': 'emlaunch',
+        'build_launch_magnetic_catapult': 'emlaunch', 'build_launch_spin': 'spin', 'build_launch_elevator': 'elevator',
+        'build_hq': 'hq', 'build_lab': 'lab', 'module_station_lab': 'lab',
+        'build_observatory': 'observatory', 'build_observatoryShipMetis': 'observatory',
+        'build_space_telescope': 'telescope', 'module_hubel_telescope': 'telescope', 'build_commsat_orbit': 'commsat',
+        'build_veh_assembly': 'assembly', 'build_veh_assemblyInterstellarShip': 'assembly',
+        'build_space_construction': 'orbital_yard', 'build_space_drydock': 'orbital_yard', 'module_station_construction': 'orbital_yard',
+        'module_station_drydock': 'orbital_yard', 'module_space_construction_cargo': 'orbital_yard',
+        'build_space_interstellarconstruction': 'orbital_yard', 'build_space_interstellarconstruction2': 'orbital_yard',
+        'module_construction': 'robots',
+        'module_basemining': 'mining_module', 'module_icemining': 'mining_module', 'module_metalmining': 'mining_module',
+        'module_raremining': 'mining_module', 'module_fuel': 'tank_module',
+        'module_ground_probe': 'probe', 'module_space_probe': 'probe',
+        'build_terraform_magnet': 'magnet', 'build_terraform_space_magnet': 'magnet',
+        'build_terraform_space_mirror': 'film', 'build_terraform_space_shade': 'film',
+        'build_interstellar_drive': 'drive', 'build_interstellar_drive2': 'drive',
+        'build_interstellar_habitat': 'space_hab', 'build_interstellar_habitat2': 'space_hab', 'build_interstellar_HouseTheCrew2': 'space_hab',
+        'build_interstellar_structure': 'structure', 'build_interstellar_structure2': 'structure',
+        'build_asteroid_engine_module': 'drive', 'build_asteroid_engine_facility': 'drive',
+    }
+    return table.get(fid, 'UNMAPPED')
+
+NON_MATERIAL = {'supply', 'hel3', 'water', 'volatile'}   # provisions / fuel, not construction materials
+
+def rnd(v):
+    if v >= 100: return int(round(v))
+    if v >= 10: return round(v)
+    if v >= 1: return round(v, 1)
+    return round(v, 2)
+
+txt = io.open(os.path.join(DUMP, 'facilities.yaml'), encoding='utf-8').read()
+rows = []
+unmapped = []
+for b in re.split(r'\n(?=# )', txt):
+    m = re.match(r'# (.+?)\s+\((\w+)\)\n(\S+):', b)
+    if not m: continue
+    name, kind, fid = m.group(1), m.group(2), m.group(3)
+    br = re.search(r'\n  buildResources:\n((?:    \S+: \S+\n)+)', b + '\n')
+    res = dict((k.replace('id_resource_', ''), float(v)) for k, v in re.findall(r'    (\S+): (\S+)', br.group(1))) if br else {}
+    mass = re.search(r'\n  mass: (\S+)', b)
+    mass = float(mass.group(1)) if mass and mass.group(1) not in ('null', '') else None
+    vval = sum(VANILLA_PRICES[k] * v for k, v in res.items())
+    tpl = classify(fid)
+    rows.append((fid, name, kind, res, mass, vval, tpl))
+    if tpl == 'UNMAPPED': unmapped.append(fid)
+
+# ---------- facilities.yaml ----------
+out = io.StringIO()
+out.write('''# Realistic Rockets - facility & module recipes
+#
+# Generated: each facility keeps roughly its vanilla construction mass (provisions such as supplies and
+# fuel such as helium-3 are no longer counted as building materials), but the mix of materials follows a
+# realistic template for its type. Exceptions:
+#   - space modules (anything with a cargo "mass"): recipe = 2x the module's mass (1.5x for station
+#     modules), the typical buy-to-fly ratio of aerospace hardware. Vanilla often asked 10-50x.
+#   - launch pad: 400 t instead of 120 t.
+# Money: the Realistic Economy plugin adds a money cost so the total build cost stays MoneyScale x the
+# vanilla cost; cheaper materials therefore mean more of the price is labour and equipment.
+# Test/placeholder entries are left alone.
+''')
+by_tpl = {}
+for r in rows:
+    if r[6] in (None, 'UNMAPPED'): continue
+    by_tpl.setdefault(r[6], []).append(r)
+patched = 0
+for tpl in sorted(by_tpl):
+    out.write('\n# ---- %s: %s\n' % (tpl, DESC[tpl]))
+    for fid, name, kind, res, mass, vval, _ in by_tpl[tpl]:
+        construct = sum(v for k, v in res.items() if k not in NON_MATERIAL)
+        if fid == 'build_launch_pad': total = 400.0
+        elif mass:
+            total = mass * (1.5 if fid.startswith('module_station_') else 2.0)
+        else: total = construct
+        if total <= 0: continue
+        recipe = {}
+        for k, f in T[tpl].items():
+            a = rnd(total * f)
+            if a > 0: recipe[k] = a
+        old = ' '.join('%s %g' % (k, v) for k, v in res.items()) or 'nothing'
+        out.write('%s:%s# %s. was: %s\n' % (fid, ' ' * max(1, 34 - len(fid)), name.title(), old))
+        out.write('  buildResources:\n')
+        for k, a in sorted(recipe.items(), key=lambda kv: -kv[1]):
+            out.write('    id_resource_%s: %s\n' % (k, a))
+        patched += 1
+io.open(os.path.join(OUT_TEDDIT, 'facilities.yaml'), 'w', encoding='utf-8', newline='\n').write(out.getvalue())
+
+# ---------- resources.yaml ----------
+r = io.StringIO()
+r.write('''# Realistic Rockets - resource prices
+#
+# Market base prices set to real-world values (USD per tonne, ~2020). Vanilla prices were 3-150x
+# below reality (fuel $70, metal $200, uranium $1,000...). Humans are priced by the Realistic Economy
+# plugin (MoneyScale x vanilla), energy is left alone (its units are unclear).
+''')
+for k, p, why in REAL_PRICES:
+    r.write('\nid_resource_%s:%s# vanilla %g. %s\n  marketClearingPriceBase: %s\n' % (k, ' ' * max(1, 16 - len(k)), VANILLA_PRICES[k], why, p))
+io.open(os.path.join(OUT_TEDDIT, 'resources.yaml'), 'w', encoding='utf-8', newline='\n').write(r.getvalue())
+
+# ---------- vanilla build values for the economy plugin ----------
+vals = {}
+for fid, name, kind, res, mass, vval, tpl in rows:
+    if vval < 1e10: vals[fid] = vval
+def recipes(path):
+    t = io.open(os.path.join(DUMP, path), encoding='utf-8').read()
+    d = {}
+    for b in re.split(r'\n(?=\S)', t):
+        m = re.match(r'(\S+):\n', b)
+        if not m: continue
+        br = re.search(r'\n  buildResources:\n((?:    \S+: \S+\n)+)', b + '\n')
+        res = dict((k.replace('id_resource_', ''), float(v)) for k, v in re.findall(r'    (\S+): (\S+)', br.group(1))) if br else {}
+        d[m.group(1)] = sum(VANILLA_PRICES.get(k, 0) * v for k, v in res.items())
+    return d
+for k, v in recipes('spacecraft.yaml').items():
+    if v < 1e10: vals[k] = v
+vals['id_Spacecraft_InterstellarShip'] = vals.get('id_Spacecraft_InterstellarShip', 0) + 1500
+vals['spacecraft_chem_mid'] = 12000.0   # Centaur: never buildable in vanilla; assigned between Iris (6k) and Stratos (84k)
+for k, v in recipes('launch_vehicles.yaml').items():
+    if v < 1e10: vals[k] = v
+
+cs = io.StringIO()
+cs.write('// Generated from the vanilla Teddit dumps. Do not edit by hand.\n')
+cs.write('using System.Collections.Generic;\n\nnamespace RealisticEconomy\n{\n    internal static class Vanilla\n    {\n')
+cs.write('        // Vanilla market base prices (USD/t).\n        internal static readonly Dictionary<string, double> Prices = new Dictionary<string, double>\n        {\n')
+for k, v in sorted(VANILLA_PRICES.items()):
+    cs.write('            { "id_resource_%s", %r },\n' % (k, float(v)))
+cs.write('        };\n\n')
+cs.write('        // Vanilla build value (materials at vanilla prices + vanilla money cost) per facility, spacecraft, rocket.\n')
+cs.write('        internal static readonly Dictionary<string, double> BuildValues = new Dictionary<string, double>\n        {\n')
+for k, v in sorted(vals.items()):
+    cs.write('            { "%s", %r },\n' % (k, float(v)))
+cs.write('        };\n    }\n}\n')
+io.open(OUT_CS, 'w', encoding='utf-8', newline='\n').write(cs.getvalue())
+
+print('facilities patched:', patched, ' skipped:', sum(1 for r in rows if r[6] is None), ' unmapped:', unmapped)
+print('vanilla values:', len(vals))

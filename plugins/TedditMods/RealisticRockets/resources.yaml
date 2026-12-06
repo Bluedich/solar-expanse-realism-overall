@@ -1,0 +1,65 @@
+# Realistic Rockets - resource prices
+#
+# Market base prices set to real-world values (USD per tonne, ~2020). Vanilla prices were 3-150x
+# below reality (fuel $70, metal $200, uranium $1,000...). Humans are priced by the Realistic Economy
+# plugin (MoneyScale x vanilla), energy is left alone (its units are unclear).
+
+id_resource_fuel:            # vanilla 70. rocket propellant mix incl. oxidizer (Falcon 9 ~$400/t; RP-1 ~$1,500, LOX ~$150, methane ~$400)
+  marketClearingPriceBase: 400
+
+id_resource_oxygen:          # vanilla 50. liquid oxygen, bulk
+  marketClearingPriceBase: 150
+
+id_resource_hydrogen:        # vanilla 100. industrial hydrogen ~$1,500-2,000/t, liquefied ~$4,000-6,000/t
+  marketClearingPriceBase: 3000
+
+id_resource_nitrogen:        # vanilla 100. liquid nitrogen, bulk
+  marketClearingPriceBase: 100
+
+id_resource_co2:             # vanilla 400. industrial CO2
+  marketClearingPriceBase: 100
+
+id_resource_water:           # vanilla 50. industrial/municipal water on Earth (its value in space comes from not having to launch it)
+  marketClearingPriceBase: 2
+
+id_resource_volatile:        # vanilla 800. ammonia / methane class volatiles
+  marketClearingPriceBase: 500
+
+id_resource_noblegas:        # vanilla 2000. xenon (~$3,000/kg) / krypton (~$300/kg) electric-propulsion blend
+  marketClearingPriceBase: 1000000
+
+id_resource_hel3:            # vanilla 10000. CAPPED: real fusion-economy estimates are $1-5B/t, but game He-3 mines produce thousands of times more than real ones, so a real price would swamp the economy. $20M/t = vanilla price x MoneyScale, still by far the most valuable resource
+  marketClearingPriceBase: 20000000
+
+id_resource_metal:           # vanilla 200. aluminium ~$2,000-2,500/t (structural steel is ~$700)
+  marketClearingPriceBase: 2000
+
+id_resource_steel:           # vanilla 300. structural ~$700, stainless ~$2,500
+  marketClearingPriceBase: 1200
+
+id_resource_raremetal:       # vanilla 800. titanium ~$10k, nickel ~$15k, cobalt ~$35k, rare earths $5k-500k
+  marketClearingPriceBase: 30000
+
+id_resource_alloy:           # vanilla 4000. aerospace titanium alloys / Inconel-class superalloys $20-60k
+  marketClearingPriceBase: 40000
+
+id_resource_silicon:         # vanilla 200. metallurgical silicon ~$2,000, polysilicon ~$10,000
+  marketClearingPriceBase: 2500
+
+id_resource_glass:           # vanilla 400. float / technical glass
+  marketClearingPriceBase: 1000
+
+id_resource_plastic:         # vanilla 1600. engineering polymers (commodity ~$1,200; carbon-fibre composites ~$25,000)
+  marketClearingPriceBase: 2000
+
+id_resource_chips:           # vanilla 3250. bulk electronics: populated boards, avionics, power electronics (~$300/kg)
+  marketClearingPriceBase: 300000
+
+id_resource_uran:            # vanilla 1000. uranium oxide ~$65/lb plus conversion; enriched reactor fuel is far more
+  marketClearingPriceBase: 150000
+
+id_resource_supply:          # vanilla 750. packaged food and consumables
+  marketClearingPriceBase: 5000
+
+id_resource_consumergoods:   # vanilla 5000. manufactured consumer goods (hidden resource)
+  marketClearingPriceBase: 10000

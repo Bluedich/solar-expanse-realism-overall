@@ -1,0 +1,244 @@
+# Realistic Rockets (Teddit data mod)
+
+Real-world **resource prices**, **propellant per tonne to orbit**, **spacecraft masses, tanks and cargo**,
+and more realistic **build recipes** for rockets, facilities and modules. It is loaded automatically by
+Teddit from `plugins\TedditMods\RealisticRockets`.
+
+Companion plugins:
+
+- **Realistic Economy** (`plugins\RealisticEconomy`): the money side. Rocket hardware costs and the
+  per-flight fee for reusable rockets.
+- **Realistic Spacecraft** (`plugins\RealisticSpacecraft`): engine exhaust velocity and thrust, research
+  bonus caps, and unlocks. Teddit can't edit those.
+
+---
+
+## Launch vehicles
+
+### How the game charges a launch
+
+```
+launch fuel = costLaunch x (mass lifted / maxPayload) x (surface g / Earth g)^2 x atmosphere factor x bonuses
+```
+
+- On Earth, fuel per tonne to orbit is therefore `costLaunch / maxPayload`.
+- Mass lifted = spacecraft dry mass + cargo + the fuel you load into the spacecraft. The fuel slider
+  still works.
+- The rocket's own exhaust velocity is only shown in the UI; there is no rocket equation for launches.
+- The AI always uses a single rocket, which must lift ship + cargo + fuel.
+
+Real chemical rockets burn about 20–45 t of propellant per tonne delivered to low orbit (Falcon 9 about
+21–28, Starship about 31–46). Vanilla ranged from 15 down to 1.
+
+### Changes
+
+| Rocket (id) | Vanilla | Now | Propellant per tonne | Why |
+|---|---|---|---|---|
+| Sparrow (`id_Rocket_RocketType1`) | costLaunch 150 | **210** | 15 → **21** | 10 t: exactly fits a fully fuelled Iris (9.9 t). |
+| Falcon (`id_Rocket_RocketType3`) | maxPayload 42 | **20** | 9.5 → **20** | Falcon 9: ~490 t of propellant for ~17–23 t to orbit. |
+| Hawk (`id_Rocket_RocketType7`) | maxPayload 200 | **25** | 2.5 → **20** | Normal heavy expendable. 25 t exactly fits a fully fuelled **Centaur** (24.8 t). |
+| Eagle (`id_Rocket_RocketType4`) | maxPayload 800, costLaunch 3,000 | **1,500 / 45,000** | 3.75 → **30** | Super Heavy lifting a full Stratos (1,470 t). |
+| Hidden Eagle twin (`id_Rocket_ForCycleMision`) | same as Eagle | **1,500 / 45,000** | 30 | Prices cycler missions, so it must match Eagle. |
+| Condor (`lv_chemadvanced`) | maxPayload 8,000, costLaunch 8,000 | **1,000 / 20,000** | 1 → **20** | 1 t per tonne is impossible for any chemical rocket. |
+
+**Eagle and Stratos.** Eagle is the Super Heavy booster and Stratos is the Starship upper stage. The game
+puts Stratos in orbit with full tanks, so Eagle's 30 t per tonne also covers Stratos' own climb and the
+tanker flights a real Starship needs to refuel in orbit.
+
+**Condor** is the next-generation fully reusable super-heavy. 20 t per tonne is about the best a chemical
+rocket can do, and it beats Eagle's 30 because it doesn't include a tanker campaign.
+
+**Unchanged:**
+
+- Pelican, Magpie and Teratorn (nuclear) burn 0.75–2.5 t of hydrogen per tonne. That is aggressive, but
+  within advanced nuclear-thermal concepts.
+- Al-Ice rockets burn no fuel; they launch from icy bodies.
+
+### Each rocket's matching ship
+
+| Rocket | Payload | Ship | Full ship (dry + propellant + cargo) |
+|---|---|---|---|
+| Sparrow | 10 t | Iris | 0.9 + 7 + 2 = 9.9 t |
+| Hawk | 25 t | Centaur | 2.3 + 18 + 4.5 = 24.8 t |
+| Falcon | 20 t | Selene, or Iris with more cargo | 6 + 4 + 5 = 15 t |
+| Eagle | 1,500 t | Stratos | 120 + 1,200 + 150 = 1,470 t |
+
+---
+
+## Spacecraft
+
+Mass, propellant, cargo and life support live in each hull's base values, so this mod sets them in
+`spacecraft.yaml`. Exhaust velocity and thrust live on the engine parts and are set by the Realistic
+Spacecraft plugin; they are listed here for completeness.
+
+**The rule:**
+
+- Near-term ships copy a real vehicle.
+- Speculative ships keep their vanilla capacities but get realistic dry mass (tanks, reactors, radiators
+  and habitats are heavy).
+- Exhaust velocity and thrust stay within published concepts.
+
+Delta-v is shown with full cargo and with no cargo, before research bonuses.
+
+| Ship | Real analogue | Dry | Propellant | Cargo | Exhaust (km/s) | Thrust | Delta-v (km/s) | Vanilla delta-v |
+|---|---|---|---|---|---|---|---|---|
+| **Iris** | Fregat upper stage | 1 → **0.9** | 20 → **7** | 2 | 3.7 → **3.27** | 19.6 kN | 4.0 / 7.1 | 7.5 / 11.3 (didn't fit a Sparrow fully fuelled) |
+| **Centaur** (new) | Centaur III upper stage | 25 → **2.3** | 165 → **18** | 10 → **4.5** | 8.25 → **4.41** | 300 → **101.8 kN** | 5.7 / 9.6 | — (unbuildable) |
+| **Stratos** | Starship | 40 → **120** | 1,000 → **1,200** | 100 → **150** | 3.7 → **3.65** | 4.8 → **14.7 MN** | 6.2 / 8.8 | 7.8 / 12.1 |
+| **Selene** | Solar-electric (Hall) tug | 2 → **6** | 10 → **4** | 5 | 20 | 40 N | 6.2 / 10.2 | 17.7 / 35.8 |
+| **Metis** | Dawn ion probe | 1 → **1.2** | 50 → **0.5** | 0 | 20 → **30** | 40 N | 10.4 | 78.6 |
+| **Hermes** (AI only) | Nuclear-electric crewed ship | 55 → **150** | 300 → **100** | 300 → **100** | 20 → **30** | 160 N | 10.1 / 15.3 | — |
+| **Hecate** | Nuclear-electric (MPD) hauler | 30 → **150** | 180 | 500 | 60 → **50** | 240 N | 12.2 / 39.4 | 17.5 / 117 |
+| **Prometheus** | Solid-core NTR (NERVA/Phoebus) | 50 → **220** | 1,000 | 800 | 10 → **9** | 1 MN | 6.2 / 15.4 | 7.8 / 30.4 |
+| **Hephaistos** | Gas-core NTR | 100 → **300** | 1,000 | 1,500 | 30 → **20** | 850 kN | 8.8 / 29.3 | 14.6 / 71.9 |
+| **Ariane** | Nuclear salt-water / fission fragment | 200 → **500** | 1,500 | 2,500 | 100 | 1 MN | 40.5 / 139 | 44.2 / 214 |
+| **Cronos** | Orion nuclear pulse | 700 → **1,500** | 1,400 | 1,000 | 40 | 42 MN | 17.8 / 26.4 | 24.0 / 43.9 |
+| **Nike** | Early fusion | 400 → **600** | 5,000 | 5,000 | 1,000 → **500** | 6 MN | 319 / 1,117 | 655 / 2,603 |
+| **Sirius** | Mature fusion | 500 → **800** | 3,000 | 10,000 | 2,400 → **1,500** | 9.8 MN | 368 / 2,337 | — |
+| **Zeus** | Daedalus-class fusion | 1,000 → **1,500** | 5,000 | 20,000 | 11,000 | 40 MN | 2,300 / 16,100 | — |
+
+Units: tonnes (dry, propellant, cargo); "/" separates full cargo from no cargo.
+
+### Notes
+
+- **Iris (Sparrow's ship).** Fregat-M is 0.93 t dry with 7.1 t of propellant, 333 s Isp and 19.6 kN, the
+  same thrust vanilla already used. With 2 t of cargo it fills a Sparrow exactly.
+- **Centaur (Hawk's ship).** It was unbuildable in vanilla: hidden, no build cost, and 8.25 km/s, which is
+  nuclear territory. It is now a Centaur III-class hydrolox upper stage:
+  - RL10C-1 engine, 4.41 km/s, 101.8 kN.
+  - Fully fuelled with 4.5 t of cargo it weighs 24.8 t, so it fits a Hawk (25 t).
+  - 5.7 km/s with that cargo is enough for a lunar transfer plus capture, or a Mars transfer.
+  - Unlocked by **Early Launch Systems**, the research that unlocks the Hawk.
+  - Costs 40 t of steel and 3 t of rare metal plus money (Realistic Economy rule), and takes 60 days to
+    build.
+  - Expendable, like Iris.
+- **Stratos.** 120 t dry, 1,200 t of propellant, 150 t of cargo and 6 Raptors (14.7 MN). Accelerates at
+  1 g fully loaded.
+- **Electric ships** keep vanilla-level thrust. The game checks that burns fit inside the mission time, so
+  real-world milli-newton thrust would make them unusable. Selene's 40 N needs about 600 kW of advanced
+  solar arrays, which is why its dry mass went from 2 to 6 t.
+- **Nuclear ships** keep their tank sizes but carry realistic hardware. Liquid hydrogen tanks alone weigh
+  about 15 % of their contents, and reactors, shields, radiators and habitats add the rest.
+- **Fusion ships** keep vanilla thrust: constant-acceleration travel is how the game uses them. Exhaust
+  velocity was cut where it was beyond published concepts. Zeus keeps 11,000 km/s, the Project Daedalus
+  figure, because it is also the interstellar ship's engine.
+- **Unchanged:** solar sails, Atlas, and the two unbuildable interstellar hulls.
+
+---
+
+## Resource prices
+
+`resources.yaml` sets every market base price to its real-world value in USD per tonne. The full table is in
+the Realistic Economy README. Examples:
+
+| Resource | Vanilla | Now |
+|---|---|---|
+| Fuel | $70 | $400 |
+| Aluminium (metal) | $200 | $2,000 |
+| Electronics (chips) | $3,250 | $300,000 |
+| Uranium | $1,000 | $150,000 |
+| Noble gas | $2,000 | $1,000,000 |
+
+**Helium-3 is capped at $20M/t**, because the game's He-3 mining rates are thousands of times real ones.
+
+## Build recipes
+
+The money part of every build is added by the Realistic Economy plugin: total = 2000 × vanilla cost. This
+mod only changes what each thing is made of.
+
+### Rockets (`launch_vehicles.yaml`)
+
+Each rocket's recipe is roughly its dry mass plus about 20 % manufacturing scrap, split by what it is really
+made of.
+
+| Rocket | Vanilla recipe | Now |
+|---|---|---|
+| Sparrow | metal 50 | metal 40, steel 5, alloy 4, rare metal 1, chips 0.5 |
+| Falcon | metal 80, rare metal 15 | metal 70 (Al-Li tanks), alloy 10 (Merlins), plastic 6 (composites), steel 5, rare metal 2, chips 1 |
+| Hawk | metal 120 | metal 90, steel 25, plastic 15 (booster casings), alloy 10, rare metal 2, chips 1 |
+| Eagle | metal 250, rare metal 25 | steel 380 (stainless), alloy 45 (33 Raptors), rare metal 5, chips 3, plastic 2 |
+| Condor | metal 500, plastic 500, rare metal 100 | steel 500, plastic 250, alloy 100, rare metal 40, chips 10 |
+| Pelican | metal 400, rare metal 50, uranium 40 | metal 250, steel 150, alloy 60, rare metal 20, uranium 15, chips 5 |
+| Magpie | steel 500, rare metal 100, uranium 100 | steel 450, metal 250, alloy 150, rare metal 60, uranium 40, chips 10 |
+| Teratorn | steel 1,000, alloy 100, uranium 200 | steel 1,000, metal 400, alloy 300, rare metal 120, uranium 100, chips 20 |
+
+The Al-Ice rockets keep their vanilla recipe (aluminium and water).
+
+### Ships
+
+- **Centaur** is set here (`spacecraft.yaml`): steel 3.5, alloy 0.6, plastic 0.3, chips 0.2.
+- **Ships built from a hull** get their recipe from the Realistic Spacecraft plugin, because Teddit cannot
+  edit hull prices. Rule: about 2× dry mass. Iris, for example, goes from 20 t of steel to 1.65 t of
+  aluminium, alloy and electronics.
+
+### Facilities and modules (`facilities.yaml`, generated)
+
+**Mass.** Each facility keeps roughly its vanilla construction mass, with three exceptions:
+
+- **Supplies and helium-3 are no longer counted as building materials.** They are provisions and fuel.
+- **Space modules** (anything with a cargo mass) need 2× their mass in materials, or 1.5× for station
+  modules. That is the usual buy-to-fly ratio of aerospace hardware; vanilla often asked 10–50×.
+- **The launch pad** takes 400 t instead of 120 t.
+
+**Composition** follows a template for the facility type (mass fractions):
+
+| Type | Template |
+|---|---|
+| Mines | steel 65 %, metal 20 %, plastic 8 %, alloy 6 %, chips 1 % |
+| Gas / regolith processing | steel 55 %, metal 20 %, alloy 10 %, plastic 8 %, glass 5 %, chips 2 % |
+| Refineries, electrolysers | steel 56 %, metal 15 %, alloy 10 %, plastic 10 %, rare metal 4 % (catalysts), glass 3 %, chips 2 % |
+| Smelters, glass works | steel 55 %, metal 20 %, alloy 15 % (refractory), glass 5 %, rare metal 3 %, chips 2 % |
+| Electronics fabs | steel 40 %, metal 20 %, glass 15 %, plastic 10 %, chips 8 %, alloy 5 %, silicon 2 % |
+| Farms / greenhouses | glass 35 %, plastic 25 %, steel 22 %, metal 15 %, chips 3 % |
+| Outposts, habitats | metal 50 %, steel 20 %, plastic 20 %, glass 5 %, chips 5 % |
+| Domes / cities / underground | glass-heavy, steel-heavy and steel/polymer respectively |
+| Space habitats, station hulls | metal 52 %, steel 15 %, glass 15 %, plastic 13 %, chips 5 % |
+| Solar farms | glass 40 %, metal 30 %, silicon 15 %, steel 10 %, plastic 3 %, chips 2 % |
+| Wind | steel 80 %, plastic 12 % (blades), metal 4 %, rare metal 2 % (magnets), chips 2 % |
+| Fission plants | steel 75 %, alloy 10 %, metal 8 %, uranium 3 % (first core), chips 2 %, rare metal 2 % |
+| Space reactors | alloy 35 %, metal 25 %, steel 10 %, uranium 10 %, chips 10 %, rare metal 10 % |
+| Fusion plants | steel 45 %, alloy 20 %, rare metal 15 % (superconductors), metal 12 %, chips 5 %, plastic 3 % |
+| Batteries | metal 35 %, rare metal 30 % (Li/Ni/Co), steel 15 %, plastic 12 %, chips 8 % |
+| Power beaming | metal 35 %, steel 20 %, glass 15 %, chips 15 %, rare metal 10 %, silicon 5 % |
+| Launch pad | steel 80 %, metal 8 %, alloy 7 % (flame deflector), chips 3 %, plastic 2 % |
+| EM launchers | steel 50 %, metal 20 %, rare metal 15 % (magnets), chips 10 %, alloy 5 % |
+| Space elevator | plastic 65 % (composite tether), steel 15 %, alloy 10 %, metal 5 %, rare metal 3 %, chips 2 % |
+| HQ / labs / observatories / telescopes | steel, glass and electronics in different proportions |
+| Probes and rovers | metal 45 %, chips 20 %, alloy 10 %, silicon 10 %, plastic 10 %, rare metal 5 % |
+| Terraforming magnets | metal 45 %, rare metal 25 %, steel 25 %, chips 5 % |
+| Mirrors / shades | plastic 60 % (aluminised film), metal 30 %, steel 5 %, chips 5 % |
+| Interstellar drives | alloy 35 %, rare metal 25 %, steel 25 %, metal 10 %, chips 5 % |
+
+Each facility's line in `facilities.yaml` shows its vanilla recipe as a comment. The interstellar crew
+provisioning segment and test/placeholder entries are left alone.
+
+## Research
+
+`research.yaml` does two things:
+
+- **Centaur.** It appends the Centaur to **Early Launch Systems** (`research_lv_main1`), next to the Hawk.
+  Companies that already have it (for example in the start save) get the Centaur from the Realistic
+  Spacecraft plugin, because the game only applies unlocks at the moment research completes.
+- **Tech-gated facilities.** It says which research unlocks the facilities and modules that vanilla lets
+  everyone build without research: mining kit → ISRU, ground extractors → Regolith Sifting, orbital
+  shipyard → Modular Microgravity Infrastructure, and so on. It also moves Modular Microgravity
+  Infrastructure to the root of the Life Support tree and puts Spin-Grav Habitation after it. The Starting
+  Tech Rules plugin (`plugins\SolexOnlyReusables`) sets the locks and has the full table in its README.
+
+## Decisions
+
+- **Kestrel and Albatross were removed** from this mod. Both are unused content: nothing unlocks them, and
+  Albatross still has a placeholder icon.
+- **Refinery recipe kept vanilla** (90 hydrogen + 30 oxygen → 120 fuel). An earlier version changed it to a
+  realistic hydrolox mixture ratio; that change was reverted.
+
+## Files
+
+- `teddit.json`: mod manifest.
+- `resources.yaml`: real-world resource prices.
+- `facilities.yaml`: facility and module recipes (generated).
+- `launch_vehicles.yaml`: rocket propellant and recipes.
+- `spacecraft.yaml`: ship masses, tanks and cargo; the Centaur's full definition.
+- `research.yaml`: Centaur unlock; which research unlocks each tech-gated facility; Life Support tree changes.
+- `facility_placements.yaml`: every company starts with one launch pad on Earth (new games). Launch Pad
+  research is removed from everyone's starting tech by the Starting Tech Rules plugin.

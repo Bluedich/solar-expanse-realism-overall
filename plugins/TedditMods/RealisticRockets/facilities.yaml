@@ -1,0 +1,1220 @@
+# Realistic Rockets - facility & module recipes
+#
+# Generated: each facility keeps roughly its vanilla construction mass (provisions such as supplies and
+# fuel such as helium-3 are no longer counted as building materials), but the mix of materials follows a
+# realistic template for its type. Exceptions:
+#   - space modules (anything with a cargo "mass"): recipe = 2x the module's mass (1.5x for station
+#     modules), the typical buy-to-fly ratio of aerospace hardware. Vanilla often asked 10-50x.
+#   - launch pad: 400 t instead of 120 t.
+# Money: the Realistic Economy plugin adds a money cost so the total build cost stays MoneyScale x the
+# vanilla cost; cheaper materials therefore mean more of the price is labour and equipment.
+# Test/placeholder entries are left alone.
+
+# ---- assembly: vehicle assembly building: steel hall, cranes
+build_veh_assembly:                # Vehicle Assembly. was: steel 200 raremetal 50
+  buildResources:
+    id_resource_steel: 175
+    id_resource_metal: 38
+    id_resource_chips: 12
+    id_resource_alloy: 12
+    id_resource_glass: 12
+build_veh_assemblyInterstellarShip: # Build_Veh_Assemblyinterstellarship. was: steel 200 raremetal 50
+  buildResources:
+    id_resource_steel: 175
+    id_resource_metal: 38
+    id_resource_chips: 12
+    id_resource_alloy: 12
+    id_resource_glass: 12
+
+# ---- battery: battery storage: lithium/nickel/cobalt, aluminium/copper
+module_station_power_batery:       # Battery Module. was: steel 60 raremetal 60 chips 10
+  buildResources:
+    id_resource_metal: 63
+    id_resource_raremetal: 54
+    id_resource_steel: 27
+    id_resource_plastic: 22
+    id_resource_chips: 14
+build_power_battery:               # Batteries. was: raremetal 40 steel 30 chips 10
+  buildResources:
+    id_resource_metal: 28
+    id_resource_raremetal: 24
+    id_resource_steel: 12
+    id_resource_plastic: 9.6
+    id_resource_chips: 6.4
+
+# ---- beam: power beaming: phased-array electronics, optics, GaAs/GaN
+module_station_power_receiver:     # Power Receiver Module. was: steel 50 glass 50 raremetal 10
+  buildResources:
+    id_resource_metal: 52
+    id_resource_steel: 30
+    id_resource_glass: 22
+    id_resource_chips: 22
+    id_resource_raremetal: 15
+    id_resource_silicon: 7.5
+module_station_power_transfer:     # Power Emitter Module. was: steel 50 glass 60
+  buildResources:
+    id_resource_metal: 52
+    id_resource_steel: 30
+    id_resource_glass: 22
+    id_resource_chips: 22
+    id_resource_raremetal: 15
+    id_resource_silicon: 7.5
+build_power_receiver:              # Remote Power Receiver. was: glass 130 steel 50 raremetal 20
+  buildResources:
+    id_resource_metal: 70
+    id_resource_steel: 40
+    id_resource_glass: 30
+    id_resource_chips: 30
+    id_resource_raremetal: 20
+    id_resource_silicon: 10
+build_power_receiver_orbit:        # Orbital Power Receiver. was: glass 130 steel 50 raremetal 20
+  buildResources:
+    id_resource_metal: 70
+    id_resource_steel: 40
+    id_resource_glass: 30
+    id_resource_chips: 30
+    id_resource_raremetal: 20
+    id_resource_silicon: 10
+build_power_transfer:              # Remote Power Emitter. was: glass 100 chips 20 alloy 80 steel 150
+  buildResources:
+    id_resource_metal: 122
+    id_resource_steel: 70
+    id_resource_glass: 52
+    id_resource_chips: 52
+    id_resource_raremetal: 35
+    id_resource_silicon: 18
+build_power_transfer_orbit:        # Orbital Power Station. was: glass 120 steel 30
+  buildResources:
+    id_resource_metal: 52
+    id_resource_steel: 30
+    id_resource_glass: 22
+    id_resource_chips: 22
+    id_resource_raremetal: 15
+    id_resource_silicon: 7.5
+
+# ---- commsat: communication satellite: bus, solar arrays, transponders
+build_commsat_orbit:               # Communication Satellite. was: glass 5 steel 25 plastic 30 chips 15
+  buildResources:
+    id_resource_metal: 30
+    id_resource_chips: 15
+    id_resource_silicon: 11
+    id_resource_plastic: 7.5
+    id_resource_glass: 3.8
+    id_resource_raremetal: 3.8
+    id_resource_alloy: 3.8
+
+# ---- drive: large fusion drive: refractory alloy, superconducting magnets
+build_asteroid_engine_module:      # Asteroid Engine. was: steel 5000 plastic 1000 hel3 1100 alloy 1500
+  buildResources:
+    id_resource_alloy: 350
+    id_resource_raremetal: 250
+    id_resource_steel: 250
+    id_resource_metal: 100
+    id_resource_chips: 50
+build_interstellar_drive:          # Drive Assembly (1/3). was: alloy 15000 chips 5000 raremetal 25000 hel3 8000 steel 20000
+  buildResources:
+    id_resource_alloy: 22750
+    id_resource_raremetal: 16250
+    id_resource_steel: 16250
+    id_resource_metal: 6500
+    id_resource_chips: 3250
+build_interstellar_drive2:         # Build_Interstellar_Drive2. was: alloy 400000 chips 20000 raremetal 800000 hel3 300000
+  buildResources:
+    id_resource_alloy: 427000
+    id_resource_raremetal: 305000
+    id_resource_steel: 305000
+    id_resource_metal: 122000
+    id_resource_chips: 61000
+build_asteroid_engine_facility:    # Build_Asteroid_Engine_Facility. was: steel 300 raremetal 500 hel3 500 alloy 200
+  buildResources:
+    id_resource_alloy: 350
+    id_resource_raremetal: 250
+    id_resource_steel: 250
+    id_resource_metal: 100
+    id_resource_chips: 50
+
+# ---- elevator: space elevator: carbon-composite tether, climbers, anchor
+build_launch_elevator:             # Space Elevator. was: plastic 100000 alloy 10000 steel 40000
+  buildResources:
+    id_resource_plastic: 97500
+    id_resource_steel: 22500
+    id_resource_alloy: 15000
+    id_resource_metal: 7500
+    id_resource_raremetal: 4500
+    id_resource_chips: 3000
+
+# ---- emlaunch: electromagnetic launcher: conductors, magnets, power electronics
+build_launch_magnetic_catapult:    # Electromagnetic Catapult. was: steel 500 chips 100 raremetal 300
+  buildResources:
+    id_resource_steel: 450
+    id_resource_metal: 180
+    id_resource_raremetal: 135
+    id_resource_chips: 90
+    id_resource_alloy: 45
+build_launch_magrails:             # Magnetic Launch Rails. was: steel 300 chips 200 raremetal 100
+  buildResources:
+    id_resource_steel: 300
+    id_resource_metal: 120
+    id_resource_raremetal: 90
+    id_resource_chips: 60
+    id_resource_alloy: 30
+build_launch_massdriver:           # Stationary Mass Driver. was: steel 300 chips 40 raremetal 50
+  buildResources:
+    id_resource_steel: 195
+    id_resource_metal: 78
+    id_resource_raremetal: 58
+    id_resource_chips: 39
+    id_resource_alloy: 20
+
+# ---- fab: electronics fab: cleanroom glass, tools, electronics
+module_station_electronic_prod:    # Electronics Module. was: steel 100 chips 10
+  buildResources:
+    id_resource_steel: 60
+    id_resource_metal: 30
+    id_resource_glass: 22
+    id_resource_plastic: 15
+    id_resource_chips: 12
+    id_resource_alloy: 7.5
+    id_resource_silicon: 3.0
+build_electronicsfactory:          # Electronics Factory. was: steel 200 chips 10
+  buildResources:
+    id_resource_steel: 84
+    id_resource_metal: 42
+    id_resource_glass: 32
+    id_resource_plastic: 21
+    id_resource_chips: 17
+    id_resource_alloy: 10
+    id_resource_silicon: 4.2
+build_electronicsfactory_big:      # Electronics Factory. was: steel 200000 chips 10000
+  buildResources:
+    id_resource_steel: 84000
+    id_resource_metal: 42000
+    id_resource_glass: 31500
+    id_resource_plastic: 21000
+    id_resource_chips: 16800
+    id_resource_alloy: 10500
+    id_resource_silicon: 4200
+
+# ---- farm: greenhouse: glass and polymer film, LED lighting
+module_station_farm:               # Agriculture Module. was: steel 50
+  buildResources:
+    id_resource_glass: 21
+    id_resource_plastic: 15
+    id_resource_steel: 13
+    id_resource_metal: 9.0
+    id_resource_chips: 1.8
+build_earthfarm:                   # Agricultural Complex. was: steel 200 chips 50 glass 100 plastic 200
+  buildResources:
+    id_resource_glass: 192
+    id_resource_plastic: 138
+    id_resource_steel: 121
+    id_resource_metal: 82
+    id_resource_chips: 16
+build_farm:                        # Hydroponic Farm. was: metal 50
+  buildResources:
+    id_resource_glass: 18
+    id_resource_plastic: 12
+    id_resource_steel: 11
+    id_resource_metal: 7.5
+    id_resource_chips: 1.5
+
+# ---- film: thin-film mirror/shade: aluminised polymer film, trusses
+build_terraform_space_mirror:      # Orbital Mirror. was: plastic 2000 glass 27000 steel 1000
+  buildResources:
+    id_resource_plastic: 18000
+    id_resource_metal: 9000
+    id_resource_steel: 1500
+    id_resource_chips: 1500
+build_terraform_space_shade:       # Orbital Shade. was: steel 13000 plastic 6000 alloy 1000
+  buildResources:
+    id_resource_plastic: 12000
+    id_resource_metal: 6000
+    id_resource_steel: 1000
+    id_resource_chips: 1000
+
+# ---- fuelcell: fuel-cell plant: platinum-group catalysts, membranes
+build_power_hydrogen:              # Hydrogen Power Plant. was: steel 500 chips 70
+  buildResources:
+    id_resource_steel: 285
+    id_resource_metal: 114
+    id_resource_plastic: 86
+    id_resource_raremetal: 28
+    id_resource_alloy: 28
+    id_resource_chips: 28
+
+# ---- fusion: fusion plant: steel, alloy, superconducting magnets
+module_station_power_fusion:       # Fusion Reactor Module. was: steel 90 alloy 20 chips 20
+  buildResources:
+    id_resource_steel: 81
+    id_resource_alloy: 36
+    id_resource_raremetal: 27
+    id_resource_metal: 22
+    id_resource_chips: 9.0
+    id_resource_plastic: 5.4
+build_power_fusion:                # Fusion Reactor. was: steel 300 alloy 550 chips 300
+  buildResources:
+    id_resource_steel: 518
+    id_resource_alloy: 230
+    id_resource_raremetal: 172
+    id_resource_metal: 138
+    id_resource_chips: 58
+    id_resource_plastic: 34
+
+# ---- gasplant: gas/regolith processing plant: steel, heat-resistant alloy, seals
+build_co2_deposition:              # Co2 Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_hel3_deposition:             # Hel 3 Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_hydrogen_deposition:         # Hydrogen Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_nitrogen_deposition:         # Nitrogen Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_noblegas_deposition:         # Noble Gas Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_oxygen_deposition:           # Oxygen Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_co2mine:                     # Carbon Dioxide Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_fuelmine:                    # Fuel Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_fuelmine_big:                # Fuel Mine. was: metal 1250
+  buildResources:
+    id_resource_steel: 688
+    id_resource_metal: 250
+    id_resource_alloy: 125
+    id_resource_plastic: 100
+    id_resource_glass: 62
+    id_resource_chips: 25
+build_he3mine:                     # Helium-3 Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_he3mine_big:                 # Build_He3Mine_Big. was: metal 1250
+  buildResources:
+    id_resource_steel: 688
+    id_resource_metal: 250
+    id_resource_alloy: 125
+    id_resource_plastic: 100
+    id_resource_glass: 62
+    id_resource_chips: 25
+build_hydrogenmine:                # Hydrogen Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_nitrogenmine:                # Nitrogen Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_noblegasmine:                # Noble Gas Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_noblegasmine_big:            # Noble Gas Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+build_oxygenmine:                  # Oxygen Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 25
+    id_resource_alloy: 12
+    id_resource_plastic: 10
+    id_resource_glass: 6.2
+    id_resource_chips: 2.5
+
+# ---- hab_city: city: steel, glass, polymers
+build_habitatcity:                 # City. was: steel 500 glass 500 supply 100
+  buildResources:
+    id_resource_steel: 450
+    id_resource_glass: 250
+    id_resource_plastic: 150
+    id_resource_metal: 100
+    id_resource_chips: 50
+
+# ---- hab_dome: pressurised dome: glass and steel
+build_habitatdome:                 # Dome Habitat. was: steel 200 glass 100 supply 40
+  buildResources:
+    id_resource_steel: 120
+    id_resource_glass: 105
+    id_resource_plastic: 45
+    id_resource_metal: 21
+    id_resource_chips: 9.0
+
+# ---- hab_under: buried habitat: steel structure, polymer liner
+build_habitatunder:                # Underground Habitat. was: metal 20 supply 20
+  buildResources:
+    id_resource_steel: 11
+    id_resource_metal: 4.0
+    id_resource_plastic: 4.0
+    id_resource_chips: 1.0
+
+# ---- hq: headquarters: offices, data centre
+build_hq:                          # Headquarters. was: metal 1000
+  buildResources:
+    id_resource_steel: 550
+    id_resource_glass: 150
+    id_resource_metal: 150
+    id_resource_plastic: 80
+    id_resource_chips: 70
+
+# ---- industry: industrial plant
+build_alloymine:                   # Exotic Alloy Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 19
+    id_resource_plastic: 19
+    id_resource_glass: 6.2
+    id_resource_alloy: 6.2
+    id_resource_chips: 6.2
+build_electronicsmine:             # Electronics Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 19
+    id_resource_plastic: 19
+    id_resource_glass: 6.2
+    id_resource_alloy: 6.2
+    id_resource_chips: 6.2
+build_glassmine:                   # Glass Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 19
+    id_resource_plastic: 19
+    id_resource_glass: 6.2
+    id_resource_alloy: 6.2
+    id_resource_chips: 6.2
+build_plasticmine:                 # Polymers Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 19
+    id_resource_plastic: 19
+    id_resource_glass: 6.2
+    id_resource_alloy: 6.2
+    id_resource_chips: 6.2
+build_steelmine:                   # Steel Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 69
+    id_resource_metal: 19
+    id_resource_plastic: 19
+    id_resource_glass: 6.2
+    id_resource_alloy: 6.2
+    id_resource_chips: 6.2
+build_consumergoods_big:           # Consumer Goods Factory. was: steel 200000 chips 10000 plastic 40000
+  buildResources:
+    id_resource_steel: 137500
+    id_resource_metal: 37500
+    id_resource_plastic: 37500
+    id_resource_glass: 12500
+    id_resource_alloy: 12500
+    id_resource_chips: 12500
+
+# ---- lab: laboratory: instruments, cleanrooms
+build_lab:                         # Research Laboratory. was: steel 100 raremetal 10 chips 10 glass 10
+  buildResources:
+    id_resource_steel: 58
+    id_resource_metal: 20
+    id_resource_glass: 20
+    id_resource_chips: 16
+    id_resource_plastic: 10
+    id_resource_raremetal: 3.9
+    id_resource_alloy: 2.6
+module_station_lab:                # Laboratory Module. was: steel 100 raremetal 10 chips 10 glass 10
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 27
+    id_resource_glass: 27
+    id_resource_chips: 22
+    id_resource_plastic: 14
+    id_resource_raremetal: 5.4
+    id_resource_alloy: 3.6
+
+# ---- magnet: superconducting magnet: conductors, superconductors, steel
+build_terraform_magnet:            # Planetary Magnetosphere Generator. was: metal 36000
+  buildResources:
+    id_resource_metal: 16200
+    id_resource_raremetal: 9000
+    id_resource_steel: 9000
+    id_resource_chips: 1800
+build_terraform_space_magnet:      # Orbital Magnetosphere Generator. was: steel 30000
+  buildResources:
+    id_resource_metal: 13500
+    id_resource_raremetal: 7500
+    id_resource_steel: 7500
+    id_resource_chips: 1500
+
+# ---- mine: excavators, crushers, conveyors: mostly steel
+build_carbon_deposition:           # Carbon Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_metal_deposition:            # Metal Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_raremetal_deposition:        # Rare Metal Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_silicon_deposition:          # Silicon Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_uran_deposition:             # Uran Release Station. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_carbonmine:                  # Carbon Mine. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_carbonmine_big:              # Carbon Mine. was: metal 1250
+  buildResources:
+    id_resource_steel: 812
+    id_resource_metal: 250
+    id_resource_plastic: 100
+    id_resource_alloy: 75
+    id_resource_chips: 12
+build_earthmine:                   # Mining Facility. was: metal 100 chips 10
+  buildResources:
+    id_resource_steel: 72
+    id_resource_metal: 22
+    id_resource_plastic: 8.8
+    id_resource_alloy: 6.6
+    id_resource_chips: 1.1
+build_icemine:                     # Water Ice Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_icemine_big:                 # Water Ice Extractor. was: metal 1250
+  buildResources:
+    id_resource_steel: 812
+    id_resource_metal: 250
+    id_resource_plastic: 100
+    id_resource_alloy: 75
+    id_resource_chips: 12
+build_metalmine:                   # Metal Mining Base. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_metalmine_big:               # Metal Mining Base. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_raremine:                    # Rare Metal Extractor. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_raremine_big:                # Rare Metal Extractors. was: metal 1250
+  buildResources:
+    id_resource_steel: 812
+    id_resource_metal: 250
+    id_resource_plastic: 100
+    id_resource_alloy: 75
+    id_resource_chips: 12
+build_siliconmine:                 # Silicon Mine. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_siliconmine_big:             # Silicon Mine. was: metal 1250
+  buildResources:
+    id_resource_steel: 812
+    id_resource_metal: 250
+    id_resource_plastic: 100
+    id_resource_alloy: 75
+    id_resource_chips: 12
+build_uranmine:                    # Fissiles Mine. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+build_uranmine_big:                # Fissiles Mine. was: metal 125
+  buildResources:
+    id_resource_steel: 81
+    id_resource_metal: 25
+    id_resource_plastic: 10
+    id_resource_alloy: 7.5
+    id_resource_chips: 1.2
+
+# ---- mining_module: mining module: drills, processing
+module_basemining:                 # Mining Module. was: steel 75 chips 10
+  buildResources:
+    id_resource_steel: 14
+    id_resource_metal: 9.0
+    id_resource_alloy: 3.0
+    id_resource_plastic: 3.0
+    id_resource_chips: 1.5
+module_icemining:                  # Volatile Refining Module. was: steel 50 chips 5
+  buildResources:
+    id_resource_steel: 4.5
+    id_resource_metal: 3.0
+    id_resource_alloy: 1.0
+    id_resource_plastic: 1.0
+    id_resource_chips: 0.5
+module_metalmining:                # Metal Mining Module. was: steel 50 chips 5
+  buildResources:
+    id_resource_steel: 4.5
+    id_resource_metal: 3.0
+    id_resource_alloy: 1.0
+    id_resource_plastic: 1.0
+    id_resource_chips: 0.5
+module_raremining:                 # Rare Metal Extraction Module. was: steel 50 chips 5
+  buildResources:
+    id_resource_steel: 4.5
+    id_resource_metal: 3.0
+    id_resource_alloy: 1.0
+    id_resource_plastic: 1.0
+    id_resource_chips: 0.5
+
+# ---- module_hab: crew/habitat module: aluminium pressure hull, polymer insulation, avionics
+module_crew_compartment:           # Crew Compartment Type-S. was: steel 5 metal 10
+  buildResources:
+    id_resource_metal: 5.5
+    id_resource_plastic: 2.0
+    id_resource_steel: 1.2
+    id_resource_glass: 0.5
+    id_resource_chips: 0.5
+    id_resource_alloy: 0.3
+module_crew_large:                 # Crew Compartment Type-L. was: steel 60 plastic 15
+  buildResources:
+    id_resource_metal: 66
+    id_resource_plastic: 24
+    id_resource_steel: 14
+    id_resource_glass: 6.0
+    id_resource_chips: 6.0
+    id_resource_alloy: 3.6
+module_crew_medium:                # Crew Compartment Type-M. was: steel 15 plastic 5
+  buildResources:
+    id_resource_metal: 16
+    id_resource_plastic: 6.0
+    id_resource_steel: 3.6
+    id_resource_glass: 1.5
+    id_resource_chips: 1.5
+    id_resource_alloy: 0.9
+module_habitat:                    # Mobile Habitat. was: steel 120 chips 40 supply 40
+  buildResources:
+    id_resource_metal: 88
+    id_resource_plastic: 32
+    id_resource_steel: 19
+    id_resource_glass: 8.0
+    id_resource_chips: 8.0
+    id_resource_alloy: 4.8
+module_station_habitat:            # Habitat Module. was: steel 80 supply 20
+  buildResources:
+    id_resource_metal: 66
+    id_resource_plastic: 24
+    id_resource_steel: 14
+    id_resource_glass: 6.0
+    id_resource_chips: 6.0
+    id_resource_alloy: 3.6
+
+# ---- nuclear: fission plant: steel, zircaloy, first fuel load
+build_power_nuke:                  # Nuclear Reactor. was: steel 1300 alloy 200 chips 100
+  buildResources:
+    id_resource_steel: 1200
+    id_resource_alloy: 160
+    id_resource_metal: 128
+    id_resource_uran: 48
+    id_resource_chips: 32
+    id_resource_raremetal: 32
+build_power_nuke_big:              # Nuclear Reactor. was: steel 100000 raremetal 50000 chips 50000
+  buildResources:
+    id_resource_steel: 150000
+    id_resource_alloy: 20000
+    id_resource_metal: 16000
+    id_resource_uran: 6000
+    id_resource_chips: 4000
+    id_resource_raremetal: 4000
+build_earthhe3:                    # Helium-3 Factory. was: metal 200 chips 20 uran 20
+  buildResources:
+    id_resource_steel: 180
+    id_resource_alloy: 24
+    id_resource_metal: 19
+    id_resource_uran: 7.2
+    id_resource_chips: 4.8
+    id_resource_raremetal: 4.8
+build_earthnuke:                   # Fissile Extraction Facility. was: metal 200 chips 20
+  buildResources:
+    id_resource_steel: 165
+    id_resource_alloy: 22
+    id_resource_metal: 18
+    id_resource_uran: 6.6
+    id_resource_chips: 4.4
+    id_resource_raremetal: 4.4
+
+# ---- observatory: observatory: mirror glass, mount, instruments
+build_observatory:                 # Observatory. was: steel 40 glass 50 chips 10
+  buildResources:
+    id_resource_steel: 40
+    id_resource_glass: 35
+    id_resource_metal: 10
+    id_resource_chips: 10
+    id_resource_alloy: 5.0
+build_observatoryShipMetis:        # Build_Observatoryshipmetis. was: steel 40 glass 50 chips 10
+  buildResources:
+    id_resource_steel: 40
+    id_resource_glass: 35
+    id_resource_metal: 10
+    id_resource_chips: 10
+    id_resource_alloy: 5.0
+
+# ---- orbital_yard: orbital yard: aluminium trusses, robot arms
+build_space_construction:          # Orbital Construction. was: steel 100 chips 10
+  buildResources:
+    id_resource_metal: 50
+    id_resource_steel: 33
+    id_resource_plastic: 11
+    id_resource_alloy: 8.8
+    id_resource_chips: 7.7
+build_space_drydock:               # Orbital Shipyard. was: steel 150 plastic 50 chips 25
+  buildResources:
+    id_resource_metal: 101
+    id_resource_steel: 68
+    id_resource_plastic: 22
+    id_resource_alloy: 18
+    id_resource_chips: 16
+build_space_interstellarconstruction: # Interstellar Vehicle Assembly. was: steel 200
+  buildResources:
+    id_resource_metal: 90
+    id_resource_steel: 60
+    id_resource_plastic: 20
+    id_resource_alloy: 16
+    id_resource_chips: 14
+build_space_interstellarconstruction2: # Build_Space_Interstellarconstruction2. was: steel 200
+  buildResources:
+    id_resource_metal: 90
+    id_resource_steel: 60
+    id_resource_plastic: 20
+    id_resource_alloy: 16
+    id_resource_chips: 14
+module_space_construction_cargo:   # Orbital Construction. was: steel 100 chips 10
+  buildResources:
+    id_resource_metal: 45
+    id_resource_steel: 30
+    id_resource_plastic: 10
+    id_resource_alloy: 8.0
+    id_resource_chips: 7.0
+module_station_construction:       # Construction Module. was: steel 50 chips 10
+  buildResources:
+    id_resource_metal: 34
+    id_resource_steel: 22
+    id_resource_plastic: 7.5
+    id_resource_alloy: 6.0
+    id_resource_chips: 5.3
+module_station_drydock:            # Spacecraft Construction Module. was: steel 80 plastic 20 chips 10
+  buildResources:
+    id_resource_metal: 68
+    id_resource_steel: 45
+    id_resource_plastic: 15
+    id_resource_alloy: 12
+    id_resource_chips: 11
+
+# ---- outpost: prefab habitat: aluminium shell, insulation, life-support electronics
+build_habitat:                     # Habitat. was: metal 100 supply 20
+  buildResources:
+    id_resource_metal: 50
+    id_resource_steel: 20
+    id_resource_plastic: 20
+    id_resource_glass: 5.0
+    id_resource_chips: 5.0
+build_outpost:                     # Outpost. was: metal 40 supply 10
+  buildResources:
+    id_resource_metal: 20
+    id_resource_steel: 8.0
+    id_resource_plastic: 8.0
+    id_resource_glass: 2.0
+    id_resource_chips: 2.0
+
+# ---- pad: launch pad: steel structure, refractory flame deflector
+build_launch_pad:                  # Launch Pad. was: metal 120
+  buildResources:
+    id_resource_steel: 320
+    id_resource_metal: 32
+    id_resource_alloy: 28
+    id_resource_chips: 12
+    id_resource_plastic: 8.0
+
+# ---- probe: probe/rover: structure, avionics, solar cells
+module_ground_probe:               # Ground Probe. was: steel 50
+  buildResources:
+    id_resource_metal: 0.9
+    id_resource_chips: 0.4
+    id_resource_alloy: 0.2
+    id_resource_silicon: 0.2
+    id_resource_plastic: 0.2
+    id_resource_raremetal: 0.1
+module_space_probe:                # Probe. was: steel 5 chips 1
+  buildResources:
+    id_resource_metal: 0.9
+    id_resource_chips: 0.4
+    id_resource_alloy: 0.2
+    id_resource_silicon: 0.2
+    id_resource_plastic: 0.2
+    id_resource_raremetal: 0.1
+
+# ---- refinery: chemical plant / electrolyser: steel, corrosion-resistant alloy, catalyst & electrode metals
+build_space_fuel:                  # Orbital Fuel Refinery. was: metal 10 raremetal 30
+  buildResources:
+    id_resource_steel: 22
+    id_resource_metal: 6.0
+    id_resource_alloy: 4.0
+    id_resource_plastic: 4.0
+    id_resource_raremetal: 1.6
+    id_resource_glass: 1.2
+    id_resource_chips: 0.8
+module_station_fuel_prod:          # Fuel Production Module. was: steel 50 raremetal 10
+  buildResources:
+    id_resource_steel: 42
+    id_resource_metal: 11
+    id_resource_alloy: 7.5
+    id_resource_plastic: 7.5
+    id_resource_raremetal: 3.0
+    id_resource_glass: 2.2
+    id_resource_chips: 1.5
+build_co2_splitting:               # Co2 Electrolysis. was: metal 50
+  buildResources:
+    id_resource_steel: 28
+    id_resource_metal: 7.5
+    id_resource_alloy: 5.0
+    id_resource_plastic: 5.0
+    id_resource_raremetal: 2.0
+    id_resource_glass: 1.5
+    id_resource_chips: 1.0
+build_electrolysis:                # Electrolysis Plant. was: metal 50
+  buildResources:
+    id_resource_steel: 28
+    id_resource_metal: 7.5
+    id_resource_alloy: 5.0
+    id_resource_plastic: 5.0
+    id_resource_raremetal: 2.0
+    id_resource_glass: 1.5
+    id_resource_chips: 1.0
+build_electrolysis_big:            # Electrolysis Plant. was: metal 50000
+  buildResources:
+    id_resource_steel: 28000
+    id_resource_metal: 7500
+    id_resource_alloy: 5000
+    id_resource_plastic: 5000
+    id_resource_raremetal: 2000
+    id_resource_glass: 1500
+    id_resource_chips: 1000
+build_fuel:                        # Fuel Refinery. was: metal 50 raremetal 10
+  buildResources:
+    id_resource_steel: 34
+    id_resource_metal: 9.0
+    id_resource_alloy: 6.0
+    id_resource_plastic: 6.0
+    id_resource_raremetal: 2.4
+    id_resource_glass: 1.8
+    id_resource_chips: 1.2
+build_fuel_big:                    # Fuel Refinery. was: metal 50000 raremetal 10000
+  buildResources:
+    id_resource_steel: 33600
+    id_resource_metal: 9000
+    id_resource_alloy: 6000
+    id_resource_plastic: 6000
+    id_resource_raremetal: 2400
+    id_resource_glass: 1800
+    id_resource_chips: 1200
+build_polymerproduction:           # Polymers Production. was: steel 200
+  buildResources:
+    id_resource_steel: 112
+    id_resource_metal: 30
+    id_resource_alloy: 20
+    id_resource_plastic: 20
+    id_resource_raremetal: 8.0
+    id_resource_glass: 6.0
+    id_resource_chips: 4.0
+build_polymerproduction_big:       # Polymers Factory. was: steel 200
+  buildResources:
+    id_resource_steel: 112
+    id_resource_metal: 30
+    id_resource_alloy: 20
+    id_resource_plastic: 20
+    id_resource_raremetal: 8.0
+    id_resource_glass: 6.0
+    id_resource_chips: 4.0
+
+# ---- robots: construction robots
+module_construction:               # Construction Equipment. was: steel 50 chips 5
+  buildResources:
+    id_resource_metal: 4.5
+    id_resource_steel: 2.5
+    id_resource_alloy: 1.0
+    id_resource_chips: 1.0
+    id_resource_plastic: 1.0
+
+# ---- scoop: atmospheric scoop: heat-resistant alloy, compressors
+build_space_atmoscoop:             # Orbital Gas Extractor. was: steel 150 plastic 20 chips 10
+  buildResources:
+    id_resource_metal: 90
+    id_resource_alloy: 36
+    id_resource_steel: 27
+    id_resource_plastic: 18
+    id_resource_chips: 9.0
+
+# ---- smelter: furnace: steel, refractory alloy
+build_alloysmelting:               # Alloy Smelting. was: metal 300
+  buildResources:
+    id_resource_steel: 165
+    id_resource_metal: 60
+    id_resource_alloy: 45
+    id_resource_glass: 15
+    id_resource_raremetal: 9.0
+    id_resource_chips: 6.0
+build_alloysmelting_big:           # Alloy Smelting. was: metal 300000
+  buildResources:
+    id_resource_steel: 165000
+    id_resource_metal: 60000
+    id_resource_alloy: 45000
+    id_resource_glass: 15000
+    id_resource_raremetal: 9000
+    id_resource_chips: 6000
+build_exoticalloy:                 # Exotic Alloy Production. was: steel 300 chips 20 raremetal 50
+  buildResources:
+    id_resource_steel: 204
+    id_resource_metal: 74
+    id_resource_alloy: 56
+    id_resource_glass: 18
+    id_resource_raremetal: 11
+    id_resource_chips: 7.4
+build_exoticalloy_big:             # Exotic Alloy Production. was: steel 300000 chips 20000 raremetal 50000
+  buildResources:
+    id_resource_steel: 203500
+    id_resource_metal: 74000
+    id_resource_alloy: 55500
+    id_resource_glass: 18500
+    id_resource_raremetal: 11100
+    id_resource_chips: 7400
+build_glass:                       # Glass Kiln. was: steel 300
+  buildResources:
+    id_resource_steel: 165
+    id_resource_metal: 60
+    id_resource_alloy: 45
+    id_resource_glass: 15
+    id_resource_raremetal: 9.0
+    id_resource_chips: 6.0
+build_glass_big:                   # Glass Kiln. was: steel 300000
+  buildResources:
+    id_resource_steel: 165000
+    id_resource_metal: 60000
+    id_resource_alloy: 45000
+    id_resource_glass: 15000
+    id_resource_raremetal: 9000
+    id_resource_chips: 6000
+
+# ---- solar: PV farm: cover glass, aluminium frames, silicon cells, inverters
+build_power_solar:                 # Solar Array. was: glass 50 steel 10
+  buildResources:
+    id_resource_glass: 24
+    id_resource_metal: 18
+    id_resource_silicon: 9.0
+    id_resource_steel: 6.0
+    id_resource_plastic: 1.8
+    id_resource_chips: 1.2
+build_power_solar_big:             # Solar Array. was: metal 50000 silicon 20000
+  buildResources:
+    id_resource_glass: 28000
+    id_resource_metal: 21000
+    id_resource_silicon: 10500
+    id_resource_steel: 7000
+    id_resource_plastic: 2100
+    id_resource_chips: 1400
+
+# ---- space_hab: space habitat: aluminium pressure hull, windows, polymers
+build_space_0gcity:                # Spin-Grav City. was: metal 1000 raremetal 200 supply 100 glass 400
+  buildResources:
+    id_resource_metal: 832
+    id_resource_steel: 240
+    id_resource_glass: 240
+    id_resource_plastic: 208
+    id_resource_chips: 80
+build_space_0gcolony:              # Spin-Grav Habitat. was: metal 200 raremetal 50 supply 20
+  buildResources:
+    id_resource_metal: 130
+    id_resource_steel: 38
+    id_resource_glass: 38
+    id_resource_plastic: 32
+    id_resource_chips: 12
+build_space_0gdome:                # Spin-Grav Complex. was: metal 400 raremetal 100 glass 200 supply 40
+  buildResources:
+    id_resource_metal: 364
+    id_resource_steel: 105
+    id_resource_glass: 105
+    id_resource_plastic: 91
+    id_resource_chips: 35
+build_interstellar_habitat:        # Habitat Segment (1/8). was: glass 8000 silicon 10000 steel 15000 plastic 4000
+  buildResources:
+    id_resource_metal: 19240
+    id_resource_steel: 5550
+    id_resource_glass: 5550
+    id_resource_plastic: 4810
+    id_resource_chips: 1850
+build_interstellar_habitat2:       # Build_Interstellar_Habitat2. was: glass 600000 silicon 400000 steel 1e+06 volatile 5000
+  buildResources:
+    id_resource_metal: 1040000
+    id_resource_steel: 300000
+    id_resource_glass: 300000
+    id_resource_plastic: 260000
+    id_resource_chips: 100000
+build_interstellar_HouseTheCrew2:  # Build_Interstellar_Housethecrew2. was: glass 600000 silicon 400000 steel 1e+06 volatile 5000
+  buildResources:
+    id_resource_metal: 1040000
+    id_resource_steel: 300000
+    id_resource_glass: 300000
+    id_resource_plastic: 260000
+    id_resource_chips: 100000
+station_modular_construction:      # Modular Microgravity Station. was: steel 100 glass 50 chips 10
+  buildResources:
+    id_resource_metal: 83
+    id_resource_steel: 24
+    id_resource_glass: 24
+    id_resource_plastic: 21
+    id_resource_chips: 8.0
+station_rotary_construction:       # Modular Rotating Station. was: steel 300 glass 50 chips 20 plastic 120
+  buildResources:
+    id_resource_metal: 255
+    id_resource_steel: 74
+    id_resource_glass: 74
+    id_resource_plastic: 64
+    id_resource_chips: 24
+station_rotary_segment:            # Modular Rotating Station Segment. was: steel 300 glass 50 chips 20 plastic 120
+  buildResources:
+    id_resource_metal: 255
+    id_resource_steel: 74
+    id_resource_glass: 74
+    id_resource_plastic: 64
+    id_resource_chips: 24
+
+# ---- space_nuke: space reactor: refractory alloy, fuel, shielding, power conversion
+module_power:                      # Radioisotope Generator. was: alloy 70 chips 35 uran 10
+  buildResources:
+    id_resource_alloy: 3.5
+    id_resource_metal: 2.5
+    id_resource_steel: 1.0
+    id_resource_uran: 1.0
+    id_resource_chips: 1.0
+    id_resource_raremetal: 1.0
+module_station_power_nuke:         # Nuclear Reactor Module. was: steel 90 alloy 10 chips 10
+  buildResources:
+    id_resource_alloy: 52
+    id_resource_metal: 38
+    id_resource_steel: 15
+    id_resource_uran: 15
+    id_resource_chips: 15
+    id_resource_raremetal: 15
+
+# ---- space_solar: space solar array: silicon cells, aluminium structure, electronics
+module_station_power_solar:        # Solar Power Module. was: steel 20 glass 50
+  buildResources:
+    id_resource_metal: 36
+    id_resource_silicon: 22
+    id_resource_glass: 14
+    id_resource_plastic: 9.0
+    id_resource_chips: 9.0
+
+# ---- spin: kinetic launcher: steel vacuum chamber, composite arm
+build_launch_spin:                 # Rotary Launcher. was: steel 300 chips 20
+  buildResources:
+    id_resource_steel: 224
+    id_resource_plastic: 32
+    id_resource_alloy: 32
+    id_resource_metal: 16
+    id_resource_chips: 16
+
+# ---- structure: megastructure: steel and aluminium
+build_interstellar_structure:      # Main Structure. was: steel 120000 raremetal 50000 plastic 35000
+  buildResources:
+    id_resource_steel: 112750
+    id_resource_metal: 51250
+    id_resource_plastic: 20500
+    id_resource_alloy: 10250
+    id_resource_raremetal: 10250
+build_interstellar_structure2:     # Build_Interstellar_Structure2. was: steel 2e+07 raremetal 800000 plastic 50000
+  buildResources:
+    id_resource_steel: 11467500
+    id_resource_metal: 5212500
+    id_resource_plastic: 2085000
+    id_resource_alloy: 1042500
+    id_resource_raremetal: 1042500
+
+# ---- tank_module: tank module: aluminium tanks, insulation
+module_fuel:                       # Mobile Refinery. was: steel 120 chips 20
+  buildResources:
+    id_resource_metal: 35
+    id_resource_alloy: 5.0
+    id_resource_plastic: 5.0
+    id_resource_steel: 2.5
+    id_resource_chips: 2.5
+
+# ---- telescope: space telescope: mirrors, optical bench, detectors
+build_space_telescope:             # Telescope. was: steel 10 glass 30 chips 5
+  buildResources:
+    id_resource_glass: 14
+    id_resource_metal: 14
+    id_resource_chips: 6.8
+    id_resource_alloy: 4.5
+    id_resource_plastic: 4.5
+    id_resource_raremetal: 2.2
+module_hubel_telescope:            # Space Telescope. was: steel 10 glass 30 chips 5
+  buildResources:
+    id_resource_glass: 1.2
+    id_resource_metal: 1.2
+    id_resource_chips: 0.6
+    id_resource_alloy: 0.4
+    id_resource_plastic: 0.4
+    id_resource_raremetal: 0.2
+
+# ---- thermal: thermal power plant: steel boilers and turbines
+build_power_carbon:                # Carbon Power Plant. was: steel 730
+  buildResources:
+    id_resource_steel: 569
+    id_resource_alloy: 58
+    id_resource_metal: 58
+    id_resource_chips: 22
+    id_resource_plastic: 22
+build_power_chemical:              # Chemical Reactor. was: steel 400 alloy 300 chips 50
+  buildResources:
+    id_resource_steel: 585
+    id_resource_alloy: 60
+    id_resource_metal: 60
+    id_resource_chips: 22
+    id_resource_plastic: 22
+build_power_fuel_big:              # Power Plant. was: steel 200000
+  buildResources:
+    id_resource_steel: 156000
+    id_resource_alloy: 16000
+    id_resource_metal: 16000
+    id_resource_chips: 6000
+    id_resource_plastic: 6000
+build_power_geothermal:            # Geothermal Power. was: steel 400 alloy 250 chips 100
+  buildResources:
+    id_resource_steel: 585
+    id_resource_alloy: 60
+    id_resource_metal: 60
+    id_resource_chips: 22
+    id_resource_plastic: 22
+build_power_geothermal_big:        # Geothermal Power. was: steel 200000
+  buildResources:
+    id_resource_steel: 156000
+    id_resource_alloy: 16000
+    id_resource_metal: 16000
+    id_resource_chips: 6000
+    id_resource_plastic: 6000
+
+# ---- wind: wind turbine: steel tower, composite blades, rare-earth magnets
+build_power_wind:                  # Wind Power. was: steel 80
+  buildResources:
+    id_resource_steel: 64
+    id_resource_plastic: 9.6
+    id_resource_metal: 3.2
+    id_resource_raremetal: 1.6
+    id_resource_chips: 1.6
+build_power_wind_big:              # Wind Power. was: steel 60000
+  buildResources:
+    id_resource_steel: 48000
+    id_resource_plastic: 7200
+    id_resource_metal: 2400
+    id_resource_raremetal: 1200
+    id_resource_chips: 1200
