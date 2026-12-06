@@ -55,6 +55,9 @@ namespace SolexOnlyReusables
         internal static ConfigEntry<bool> LockEnabled;
         internal static ConfigEntry<string> LockFacilities;
         internal static ConfigEntry<string> TreeRequirements;
+        internal static ConfigEntry<string> TreeDisplayParents;
+        internal static ConfigEntry<string> StartLaunchVehicles;
+        internal static ConfigEntry<string> StartStationNames;
         internal static ConfigEntry<string> TreeSwapRoot;
 
         private void Awake()
@@ -79,10 +82,13 @@ namespace SolexOnlyReusables
                 "Research removed from EVERY company's starting tech (Solex included), together with the facilities, " +
                 "bonuses etc. it unlocked. Comma-separated research IDs, or a research sub-branch name for the whole branch. " +
                 "Defaults: Solar Cell Arrays, In-Situ Resource Utilization, Planetary Habitats, Space Farming, every Materials tech, Launch Pad.");
-            PerCompanyRemove = Config.Bind("PerCompany", "RemoveResearch", "Solex:research_lv_upgr3",
+            PerCompanyRemove = Config.Bind("PerCompany", "RemoveResearch",
+                "Solex:research_lv_upgr3,NASA:research_lv_upgr1,ESA:research_lv_upgr1,ESA:research_lifesup_1",
                 "Starting research removed from one company, with its unlocks (and dependents if RemoveDependents). " +
                 "Format Company:researchId, comma-separated. Company can also be * (every company) or !Name (every company " +
-                "except Name); the World Government is never included. Default: Solex loses Improved Reusable Rockets.");
+                "except Name); the World Government is never included. Default: Solex loses Improved Reusable Rockets; NASA and ESA lose Improved Stack Assembly " +
+                "(-20 % rocket build cost: their rockets were the expensive ones); ESA loses Crewed Flight (it has never flown " +
+                "its own crew vehicle).");
             PerCompanyAdd = Config.Bind("PerCompany", "AddResearch",
                 "Solex:research_commsats,!Solex:research_station_modular",
                 "Research given to one company at the start, with its unlocks. Skipped (with a warning) if the company lacks a " +
@@ -100,7 +106,10 @@ namespace SolexOnlyReusables
                 "Every facility that some research unlocks is locked as well, whether or not it is listed. " +
                 "A company can build one once a research it has finished unlocks it.");
             TreeRequirements = Config.Bind("TechTree", "Requirements",
-                "research_station_modular=research_category_lifesup;research_lifesup_9=research_station_modular;research_lifesup_8=research_station_modular",
+                "research_station_modular=research_category_lifesup;research_lifesup_9=research_station_modular;research_lifesup_8=research_station_modular;" +
+                "research_lv_alice=research_lv_main1;research_lv_main3=research_lv_main1;" +
+                "research_lv2_chemadvanced=research_chem_main6+research_lv_upgr3;" +
+                "research_lv_moduleconstruction=research_lv_main3+research_lifesup_12",
                 "Research prerequisites set by the plugin, so they are already in place when a new game's starting tech is " +
                 "edited (Teddit applies research.yaml later). Format research=req1+req2, separated by ';'. Keep in step " +
                 "with research.yaml, which sets the same prerequisites for the tree display.");
@@ -108,9 +117,23 @@ namespace SolexOnlyReusables
                 "old>new: the new research takes the old one's place as a branch root of the research tree (showInTree, stage, " +
                 "position) and the old one becomes a normal node. Default: Modular Microgravity Infrastructure replaces " +
                 "Planetary Habitats as the root of the Colonization branch. Empty = off.");
+            TreeDisplayParents = Config.Bind("TechTree", "DisplayParents", TreeDisplay.DefaultList,
+                "Where a research is drawn in the research tree, without changing what it requires. Format child>parent, " +
+                "separated by ';': the child is drawn as a branch of the parent instead of under one of its real " +
+                "prerequisites (the tech panel still lists those). Optional @n sets the child's order among the parent's " +
+                "branches (the game's subStage; lower is higher up, most research has -1). Both must be in the same " +
+                "sub-branch. Default: only orders the Launch Vehicles branch (every parent listed is a real prerequisite). Empty = off.");
+
+            StartLaunchVehicles = Config.Bind("StartAssets", "LaunchVehicles", "NASA:id_Rocket_RocketType3",
+                "Launch vehicles a company owns on Earth at the start of a new game, whether or not it can build them. " +
+                "Format Company:launchVehicleId or Company:launchVehicleId*count, comma-separated. Default: NASA has one " +
+                "Falcon (the Falcon 9 flights it buys from SpaceX). Empty = off.");
+            StartStationNames = Config.Bind("StartAssets", "StationNames", "NASA=ISS (Unity);Roscosmos=ISS (Zvezda);CNSA=Tiangong",
+                "Names of the stations the companies start a new game with (placed by Realistic Rockets' " +
+                "facility_placements.yaml). Format Company=name, separated by ';'. The game shows names in capitals. Empty = off.");
 
             Harmony h = new Harmony(Guid);
-            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass) })
+            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay) })
             {
                 try { h.PatchAll(t); }
                 catch (Exception e) { Log.LogError("Patch " + t.Name + " failed: " + e); }
@@ -166,6 +189,7 @@ namespace SolexOnlyReusables
                 }
                 if (year > 0) Plugin.Log.LogInfo("New game starting in " + year + ".");
             }
+            StartAssets.Begin();
 
             HashSet<string> researchIds = ToSet(Plugin.ResearchIds.Value);
             HashSet<string> vehicleIds = ToSet(Plugin.VehicleIds.Value);
@@ -287,6 +311,8 @@ namespace SolexOnlyReusables
             }
             return count;
         }
+
+        internal static bool IsAllowedId(string companyId, List<string> allowed) { return companyId != null && IsAllowed(companyId, allowed); }
 
         private static bool IsAllowed(string companyId, List<string> allowed)
         {
@@ -641,6 +667,7 @@ namespace SolexOnlyReusables
         {
             try { AllCompaniesRule.StripLive(__instance, "after load"); AllCompaniesRule.GrantLive(__instance); }
             catch (Exception e) { Plugin.Log.LogError("Post-load unlock removal failed: " + e); }
+            StartAssets.OnCompanyLoaded();
             try { FacilityLocks.OnCompanyLoaded(__instance); }
             catch (Exception e) { Plugin.Log.LogError("Post-load facility unlock check failed: " + e); }
         }
@@ -671,6 +698,142 @@ namespace SolexOnlyReusables
                 Plugin.Log.LogError("Late unlock removal failed: " + e);
                 AllCompaniesRule.Pending.Clear();
             }
+        }
+    }
+
+    // Things a company owns at the start of a NEW game that neither the start save nor Teddit can provide: launch
+    // vehicles on Earth and the names of the starting stations. Runs once the companies have loaded; the stations are
+    // placed by Teddit a little later (facility_placements.yaml), so naming keeps trying for a few minutes.
+    internal static class StartAssets
+    {
+        private static bool pending, rocketsDone;
+        private static float loadedAt, next;
+        private static PropertyInfo pLoading;
+        private static readonly HashSet<string> named = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        internal static void Begin() { pending = true; rocketsDone = false; loadedAt = 0f; named.Clear(); }
+        internal static void OnCompanyLoaded() { if (pending) loadedAt = UnityEngine.Time.unscaledTime; }
+
+        internal static void Tick(float now)
+        {
+            if (!pending || loadedAt <= 0f || now < next || now - loadedAt < 5f) return;
+            next = now + 2f;
+            try
+            {
+                if (pLoading == null)   // by reflection: touching LoadSaveManager directly needs more Sirenix references
+                    pLoading = AccessTools.Property(AccessTools.TypeByName("Manager.LoadSaveManager"), "OnExtractAllFromSaveData");
+                if (pLoading != null && (bool)pLoading.GetValue(null, null)) return;
+                List<Game.Info.ObjectInfo> bodies = new List<Game.Info.ObjectInfo>();
+                foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(Game.Info.ObjectInfo)))
+                {
+                    Game.Info.ObjectInfo oi = o as Game.Info.ObjectInfo;
+                    if (oi != null && oi.gameObject.scene.IsValid()) bodies.Add(oi);
+                }
+                List<Game.Company> companies = new List<Game.Company>();
+                foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(Game.Company)))
+                {
+                    Game.Company c = o as Game.Company;
+                    if (c != null && c.gameObject.scene.IsValid() && !string.IsNullOrEmpty(c.ID)) companies.Add(c);
+                }
+                if (bodies.Count == 0 || companies.Count == 0) return;
+
+                if (!rocketsDone) { rocketsDone = true; AddRockets(bodies, companies); }
+                bool allNamed = NameStations(bodies);
+                if (allNamed) pending = false;
+                else if (now - loadedAt > 180f)
+                {
+                    pending = false;
+                    Plugin.Log.LogWarning("Start assets: some stations in [StartAssets] StationNames were not found to name.");
+                }
+            }
+            catch (Exception e)
+            {
+                pending = false;
+                Plugin.Log.LogError("Start assets failed: " + e);
+            }
+        }
+
+        private static Game.Company Find(List<Game.Company> companies, string name)
+        {
+            List<string> one = new List<string>(); one.Add(name);
+            foreach (Game.Company c in companies) if (StartingTechStripper.IsAllowedId(c.ID, one)) return c;
+            return null;
+        }
+
+        // Company:launchVehicleId[*count], comma-separated. Always on Earth.
+        private static void AddRockets(List<Game.Info.ObjectInfo> bodies, List<Game.Company> companies)
+        {
+            string cfg = (Plugin.StartLaunchVehicles.Value ?? "").Trim();
+            if (cfg.Length == 0) return;
+            Game.Info.ObjectInfo earth = null;
+            foreach (Game.Info.ObjectInfo oi in bodies)
+                if (string.Equals(oi.TrueObjectName, "EARTH", StringComparison.OrdinalIgnoreCase)) { earth = oi; break; }
+            if (earth == null) { Plugin.Log.LogWarning("Start assets: Earth not found; no launch vehicles added."); return; }
+            foreach (string part in cfg.Split(','))
+            {
+                string[] kv = part.Trim().Split(':');
+                if (kv.Length != 2) continue;
+                string[] idCount = kv[1].Split('*');
+                string lvId = idCount[0].Trim();
+                int count = 1;
+                if (idCount.Length > 1) int.TryParse(idCount[1].Trim(), out count);
+                Game.Company c = Find(companies, kv[0].Trim());
+                Data.ScriptableObject.LaunchVehicleType type = null;
+                foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(Data.ScriptableObject.LaunchVehicleType)))
+                {
+                    Data.ScriptableObject.LaunchVehicleType t = o as Data.ScriptableObject.LaunchVehicleType;
+                    if (t != null && t.ID == lvId) { type = t; break; }
+                }
+                if (c == null || type == null)
+                {
+                    Plugin.Log.LogWarning("Start assets: " + part.Trim() + " skipped (" + (c == null ? "company not in this game" : "launch vehicle not found") + ").");
+                    continue;
+                }
+                for (int i = 0; i < count; i++) earth.AddRocket(type, earth, c, null, null);
+                Game.ObjectInfoDataScripts.ObjectInfoData data = earth.GetObjectInfoData(c);
+                if (data != null) data.MarkIsDirty(false);
+                Plugin.Log.LogInfo("Start assets: " + c.ID + " starts with " + count + " x " + lvId + " on Earth.");
+            }
+        }
+
+        // Company=name, separated by ';'. Names the company's station (the body a station core created). True when done.
+        private static bool NameStations(List<Game.Info.ObjectInfo> bodies)
+        {
+            string cfg = (Plugin.StartStationNames.Value ?? "").Trim();
+            if (cfg.Length == 0) return true;
+            FieldInfo fList = AccessTools.Field(typeof(Game.Info.ObjectInfo), "objectsInfoData");
+            FieldInfo fCompany = AccessTools.Field(typeof(Game.ObjectInfoDataScripts.ObjectInfoData), "company");
+            if (fList == null || fCompany == null) { Plugin.Log.LogWarning("Start assets: station owner fields not found; stations not named."); return true; }
+            bool all = true;
+            foreach (string part in cfg.Split(';'))
+            {
+                string[] kv = part.Split('=');
+                if (kv.Length != 2 || kv[0].Trim().Length == 0 || kv[1].Trim().Length == 0) continue;
+                string who = kv[0].Trim();
+                if (named.Contains(who)) continue;
+                List<string> one = new List<string>(); one.Add(who);
+                bool done = false;
+                foreach (Game.Info.ObjectInfo oi in bodies)
+                {
+                    if (!oi.SpaceStationConstructionFacility || !string.IsNullOrEmpty(oi.CustomName)) continue;
+                    IEnumerable list = fList.GetValue(oi) as IEnumerable;
+                    if (list == null) continue;
+                    foreach (object d in list)
+                    {
+                        Game.ObjectInfoDataScripts.ObjectInfoData data = d as Game.ObjectInfoDataScripts.ObjectInfoData;
+                        if (data == null || data.ListFacility == null || data.ListFacility.Count == 0) continue;
+                        Game.Company owner = fCompany.GetValue(data) as Game.Company;
+                        if (owner == null || !StartingTechStripper.IsAllowedId(owner.ID, one)) continue;
+                        oi.CustomName = kv[1].Trim();
+                        Plugin.Log.LogInfo("Start assets: " + owner.ID + "'s station is named " + kv[1].Trim() + ".");
+                        done = true;
+                        break;
+                    }
+                    if (done) break;
+                }
+                if (done) named.Add(who); else all = false;
+            }
+            return all;
         }
     }
 
@@ -762,6 +925,103 @@ namespace SolexOnlyReusables
             if (cur.Length != want.Count) return false;
             foreach (ResearchDefinition r in cur) if (!want.Contains(r)) return false;
             return true;
+        }
+    }
+
+    // The research window draws every research under one of its prerequisites: ResearchTreeTypeStageUIElement.SetData
+    // gives each node, as branches, the research of the same sub-branch that lists it in requirementsResearch.
+    // [TechTree] DisplayParents draws a research somewhere else without changing what it needs. While the window builds
+    // its nodes, each listed research has its display parent as its only prerequisite; the real prerequisites are put
+    // back when the outermost SetData returns (it is recursive), also if it throws.
+    [HarmonyPatch]
+    internal static class TreeDisplay
+    {
+        internal const string DefaultList =
+            "research_lv_upgr1>research_lv_main1@1;research_lv_main3>research_lv_main1@2;" +
+            "research_lv_moduleconstruction>research_lv_main3@1";
+
+        private static int depth;
+        private static bool resolved;
+        private static FieldInfo fReq, fSub;
+        private static readonly List<KeyValuePair<ResearchDefinition, ResearchDefinition>> pairs =
+            new List<KeyValuePair<ResearchDefinition, ResearchDefinition>>();
+        private static readonly List<KeyValuePair<ResearchDefinition, ResearchDefinition[]>> saved =
+            new List<KeyValuePair<ResearchDefinition, ResearchDefinition[]>>();
+
+        private static MethodBase TargetMethod()
+        {
+            Type t = AccessTools.TypeByName("ResearchTreeTypeStageUIElement");
+            return t != null ? AccessTools.Method(t, "SetData") : null;
+        }
+
+        private static void Prefix()
+        {
+            if (depth++ != 0) return;
+            try
+            {
+                Resolve();
+                foreach (KeyValuePair<ResearchDefinition, ResearchDefinition> p in pairs)
+                {
+                    if (p.Key == null || p.Value == null) continue;
+                    saved.Add(new KeyValuePair<ResearchDefinition, ResearchDefinition[]>(p.Key, fReq.GetValue(p.Key) as ResearchDefinition[]));
+                    fReq.SetValue(p.Key, new[] { p.Value });
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogError("Tech tree display parents failed: " + e); }
+        }
+
+        private static void Finalizer()
+        {
+            if (depth > 0) depth--;
+            if (depth != 0) return;
+            foreach (KeyValuePair<ResearchDefinition, ResearchDefinition[]> s in saved)
+                if (s.Key != null) fReq.SetValue(s.Key, s.Value);
+            saved.Clear();
+        }
+
+        // Reads the config once. Research definitions are assets, so the references stay valid across loads.
+        private static void Resolve()
+        {
+            if (resolved) return;
+            Type t = typeof(ResearchDefinition);
+            fReq = AccessTools.Field(t, "requirementsResearch");
+            fSub = AccessTools.Field(t, "subStage");
+            if (fReq == null) { resolved = true; Plugin.Log.LogWarning("Tech tree display: requirementsResearch not found; DisplayParents is off."); return; }
+            Dictionary<string, ResearchDefinition> all = new Dictionary<string, ResearchDefinition>(StringComparer.Ordinal);
+            foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(t))
+            {
+                ResearchDefinition r = o as ResearchDefinition;
+                if (r != null && r.ID != null && !all.ContainsKey(r.ID)) all[r.ID] = r;
+            }
+            if (all.Count == 0) return;   // not loaded yet; try again on the next build
+            resolved = true;
+            List<string> done = new List<string>();
+            foreach (string entry in (Plugin.TreeDisplayParents.Value ?? "").Split(';'))
+            {
+                string e = entry.Trim();
+                if (e.Length == 0) continue;
+                string order = null;
+                int at = e.IndexOf('@');
+                if (at >= 0) { order = e.Substring(at + 1).Trim(); e = e.Substring(0, at); }
+                string[] kv = e.Split('>');
+                ResearchDefinition child, parent;
+                if (kv.Length != 2 || !all.TryGetValue(kv[0].Trim(), out child) || !all.TryGetValue(kv[1].Trim(), out parent))
+                {
+                    Plugin.Log.LogWarning("Tech tree display: cannot read DisplayParents entry '" + entry.Trim() + "' (unknown research?).");
+                    continue;
+                }
+                if (child == parent || child.ShowInTree || child.ResearchSubType != parent.ResearchSubType)
+                {
+                    Plugin.Log.LogWarning("Tech tree display: " + child.ID + " cannot be drawn under " + parent.ID +
+                        " (it is a branch root, or the two are in different sub-branches).");
+                    continue;
+                }
+                int n;
+                if (order != null && fSub != null && int.TryParse(order, out n)) fSub.SetValue(child, n);
+                pairs.Add(new KeyValuePair<ResearchDefinition, ResearchDefinition>(child, parent));
+                done.Add(child.ID + " under " + parent.ID);
+            }
+            if (done.Count > 0) Plugin.Log.LogInfo("Tech tree display: drawing " + string.Join("; ", done.ToArray()) + ".");
         }
     }
 
@@ -1116,6 +1376,7 @@ namespace SolexOnlyReusables
                 nextTreeUi = now + 2f;
                 TreeUi.TryFix();
             }
+            StartAssets.Tick(now);
             if (!Plugin.LockEnabled.Value) return;
             try
             {

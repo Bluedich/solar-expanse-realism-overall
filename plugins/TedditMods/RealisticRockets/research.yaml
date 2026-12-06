@@ -13,6 +13,39 @@ research_lv_main1:         # EARLY LAUNCH SYSTEMS: also the Centaur, the Hawk's 
     - action: UnlockSpacecraftType
       id: spacecraft_chem_mid
 
+# Launch Vehicles branch prerequisites. The Starting Tech Rules plugin sets the same ones itself
+# ([TechTree] Requirements), because Teddit applies this file after a new game's starting tech is edited.
+#
+# Aluminium-ice rockets are simple solid rockets (aluminium powder + water ice) made on the spot. They owe nothing
+# to reusable boosters, so they need Early Launch Systems instead of Reusable Launch Vehicles.
+research_lv_alice:         # ALUMINIUM-ICE ROCKETS
+  requirementsResearch:
+    - research_lv_main1
+
+# Reusable boosters do not come out of cheaper assembly lines (Improved Stack Assembly, -20 % build cost): Falcon 9
+# reuse was a propulsive-landing programme. Both now branch off Early Launch Systems.
+research_lv_main3:         # REUSABLE LAUNCH VEHICLES (was: Improved Stack Assembly)
+  requirementsResearch:
+    - research_lv_main1
+
+# Improved Stack Assembly no longer gates anything; it is only -20 % build cost for every rocket. At its vanilla
+# 4,080,000 work-hours (about 8 years at game-start research speed, nearly the cost of Reusable Launch Vehicles)
+# nobody would research it, so it costs what the other early side techs cost (about 2.5 years).
+research_lv_upgr1:         # IMPROVED STACK ASSEMBLY
+  workHourToComplete: 1200000   # 4080000 -> 1200000
+
+# Condor is a fully and rapidly reusable super-heavy, so it needs the mature reuse tech, not just the first one.
+research_lv2_chemadvanced: # CONDOR (was: Polynitrogen Fuel + Reusable Launch Vehicles)
+  requirementsResearch:
+    - research_chem_main6
+    - research_lv_upgr3
+
+# Its bonus only applies to Falcon and Eagle, the reusable rockets; it has nothing to do with aluminium-ice.
+research_lv_moduleconstruction:   # MODULAR ROCKET CONSTRUCTION (was: Aluminium-Ice Rockets + research_lifesup_12)
+  requirementsResearch:
+    - research_lv_main3
+    - research_lifesup_12
+
 # ---------------------------------------------------------------- tech-gated facilities and modules
 # In 2020 nobody had off-world mining, construction or habitats, orbital shipyards or refineries, or
 # industrial-scale RTGs and batteries, so these need research. Free from the start: research lab,

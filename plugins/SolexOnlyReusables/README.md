@@ -28,13 +28,30 @@ Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply
 
 3. **Per-company changes.** These are applied after the two rules above:
    - **Space-station experience for the agencies.** NASA, ESA, CNSA and Roscosmos start with **Modular
-     Microgravity Infrastructure** (ISS and Tiangong heritage) and a **finished station core in Earth orbit**
-     (placed by the Realistic Rockets mod, `facility_placements.yaml`). Orbital construction only comes with
-     Spin-Grav Habitation, so without it they could not build that first station. Solex has to research the
+     Microgravity Infrastructure** (ISS and Tiangong heritage). NASA, Roscosmos and CNSA also start with a
+     **finished station core in Earth orbit** (placed by the Realistic Rockets mod,
+     `facility_placements.yaml`), which the plugin names **ISS (Unity)**, **ISS (Zvezda)** and **Tiangong**
+     (`[StartAssets] StationNames`; the game shows names in capitals). ESA has no station of its own: its ISS
+     part, Columbus, is a module on the US segment. It keeps the tech, so it can add modules once it has a
+     station, but it cannot build a core until Spin-Grav Habitation: orbital construction only comes with
+     that tech, which is also why the other three are given their first station. Solex has to research the
      tech. A station core comes with its own small habitat and solar array, so it has some crew room and power
      from day one.
    - **Solex loses Improved Reusable Rockets** (`research_lv_upgr3`): −25 % build cost and +25 % build speed
      for Falcon and Eagle. Nothing it starts with depends on it.
+   - **NASA and ESA lose Improved Stack Assembly** (`research_lv_upgr1`): −20 % build cost for every rocket.
+     The game takes the discount off the prices Realistic Economy sets, so with it a Sparrow costs $32M and a
+     Hawk $120M, and without it $40M and $150M. Roscosmos, CNSA and Solex built the cheap rockets of 2020
+     (Soyuz ~$35–50M, Proton ~$65M, Long March, Falcon 9); Atlas V ($110–150M), Delta IV Heavy (~$350M) and
+     Ariane 5 (~$170M) were the expensive ones. It no longer gates Reusable Launch Vehicles (see
+     "Launch Vehicles branch" below), so this costs them money, not years of research.
+   - **ESA loses Crewed Flight** (`research_lifesup_1`, unlocks the Crew Compartment Type-S). Europe has never
+     flown its own crew vehicle. It starts with **one Crew Compartment Type-S on Earth** instead (placed by
+     `facility_placements.yaml`): the Orion it builds with NASA, for which ESA supplies the service module.
+     It cannot build more until it researches the tech (1,200,000 work-hours).
+   - **NASA starts with one Falcon on Earth** (`[StartAssets] LaunchVehicles`): the Falcon 9 flights it buys
+     from SpaceX. NASA still cannot build Falcons. The game gives Falcon a reusability of 0.5, so this one
+     rocket lasts a few flights, each at the Realistic Economy per-flight fee.
    - **Solex gains Communication Satellites** (`research_commsats`), which unlocks the commsat facility. It
      already has the prerequisite, Space Telescopes.
 
@@ -84,7 +101,7 @@ Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply
    single-resource metal, ice and rare-metal mining modules, 11 resource release stations, an Earth
    helium-3 factory and an Earth fissile extraction facility. They are left that way.
 
-   **Consequence:** the agencies start with one station in Earth orbit and can add modules to it (solar,
+   **Consequence:** NASA, Roscosmos and CNSA start with one station in Earth orbit and can add modules to it (solar,
    battery, lab, construction) by launching them from Earth. Building anything new in orbit, including more
    station cores, needs Spin-Grav Habitation; building on the Moon or another body needs Planetary Habitats.
 
@@ -107,6 +124,7 @@ thanks to research-speed techs and observatory boosts.
 | Spin-Grav Habitation (needs the station tech) | 3,000,000 | ~72 | ~41 |
 | Regolith Sifting (needs ISRU) | 2,160,000 | ~52 | ~30 |
 | Modular Microgravity Infrastructure (Solex only) | 2,160,000 | ~52 | ~30 |
+| Improved Stack Assembly (NASA and ESA; 4,080,000 in vanilla) | 1,200,000 | ~29 | ~16.5 |
 | Hydrolox (everyone but Solex) | 1,200,000 | ~29 | ~16.5 |
 | Nuclear Power (everyone but NASA) | 648,000 | ~15.5 | ~9 |
 | Terraforming | 648,000 | ~15.5 | ~9 |
@@ -137,6 +155,30 @@ been edited. So the plugin sets the same prerequisites itself first (`[TechTree]
 moves the branch root: in the game's tree, a research is a branch root when its `showInTree` flag is set,
 so the plugin swaps that flag, the stage and the position between Planetary Habitats and Modular
 Microgravity Infrastructure.
+
+**Launch Vehicles branch.** Four prerequisites change (`[TechTree] Requirements`, and the same in
+research.yaml), so that the tree reads the way the technology works:
+
+| Tech | Vanilla prerequisite | Now | Why |
+|---|---|---|---|
+| Aluminium-Ice Rockets | Reusable Launch Vehicles | Early Launch Systems | Simple solid rockets (aluminium powder and water ice) made on the spot; they owe nothing to reusable boosters. |
+| Reusable Launch Vehicles | Improved Stack Assembly | Early Launch Systems | Reuse came from propulsive landing, not from cheaper assembly lines. Stack Assembly (−20 % build cost for every rocket) is now an optional side tech, so research.yaml cuts its cost from 4,080,000 to 1,200,000 work-hours; at the vanilla cost nobody would pick it. |
+| Condor | Polynitrogen Fuel + Reusable Launch Vehicles | Polynitrogen Fuel + Improved Reusable Rockets | A fully, rapidly reusable super-heavy needs the mature reuse tech. |
+| Modular Rocket Construction | Aluminium-Ice Rockets + On-Site 3D Printing | Reusable Launch Vehicles + On-Site 3D Printing | Its bonus only applies to Falcon and Eagle. |
+
+```
+Launch Vehicles ── Early Launch Systems ─┬─ Nuclear Launch Vehicles ── Magpie ── Teratorn
+                                         ├─ Aluminium-Ice Rockets
+                                         ├─ Improved Stack Assembly
+                                         └─ Reusable Launch Vehicles ─┬─ Improved Reusable Rockets ─┬─ Advanced Payload Fairings (also needs Magpie)
+                                                                      │                             └─ Condor (also needs Polynitrogen Fuel)
+                                                                      └─ Modular Rocket Construction (also needs On-Site 3D Printing)
+```
+
+Every line in the drawing is now a real prerequisite. `[TechTree] DisplayParents` only sets the order of the
+branches here. It can also draw a research under a tech that is not its prerequisite: the game draws every
+research under one of its prerequisites, so the plugin gives it its display parent as its only prerequisite
+while the research window builds its nodes, and puts the real ones back as soon as that returns.
 
 The research window itself is laid out in the game's scene: each branch row stores its root and is not
 rebuilt from the data, and Teddit only rebuilds rows whose stored root it recognises. So once the window
@@ -172,10 +214,13 @@ contains it, which happens when a research that unlocks it completes. Which rese
 | `MaxStartYear` | 2030 | Later start dates keep vanilla tech (rules 1–3). 0 = apply to every start. |
 | `[AllCompanies] RemoveResearch` | research_power_solar1, research_mine_1, research_lifesup_9, research_agriculture_1, SubBranch_Material, research_launch_pad | Removed from everyone. Research IDs, or a sub-branch name for the whole branch. |
 | `[AllCompanies] RemoveDependents` | true | Also remove starting techs that require a removed one. If false, those companies are skipped. |
-| `[PerCompany] RemoveResearch` | Solex:research_lv_upgr3 | `Company:researchId`, comma-separated. `*` = every company, `!Name` = every company except Name (never the World Government). |
+| `[PerCompany] RemoveResearch` | Solex:research_lv_upgr3, NASA:research_lv_upgr1, ESA:research_lv_upgr1, ESA:research_lifesup_1 | `Company:researchId`, comma-separated. `*` = every company, `!Name` = every company except Name (never the World Government). |
 | `[PerCompany] AddResearch` | Solex:research_commsats, !Solex:research_station_modular | Same format; prerequisites required. |
-| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Spin-Grav Habitation → station tech | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
+| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Spin-Grav Habitation → station tech; Aluminium-Ice Rockets and Reusable Launch Vehicles → Early Launch Systems; Condor → Polynitrogen Fuel + Improved Reusable Rockets; Modular Rocket Construction → Reusable Launch Vehicles + On-Site 3D Printing | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
 | `[TechTree] SwapRoot` | research_lifesup_9>research_station_modular | `old>new` branch root swap. Empty = off. |
+| `[StartAssets] LaunchVehicles` | NASA:id_Rocket_RocketType3 | Launch vehicles owned on Earth at the start of a new game. `Company:launchVehicleId` or `Company:launchVehicleId*count`, comma-separated. |
+| `[StartAssets] StationNames` | NASA=ISS (Unity);Roscosmos=ISS (Zvezda);CNSA=Tiangong | Names of the starting stations. `Company=name`, separated by `;`. |
+| `[TechTree] DisplayParents` | the branch order of the Launch Vehicles layout above | `child>parent`, separated by `;`: where a research is drawn, without changing what it needs. Optional `@n` sets its order among the parent's branches. Same sub-branch only. Empty = off. |
 | `[FacilityLocks] Enabled` | true | Turns rule 5 on or off (every game). |
 | `[FacilityLocks] Facilities` | the list in rule 5 | Facilities to lock besides those some research unlocks. |
 

@@ -15,6 +15,7 @@ $csc     = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     "/reference:$managed\netstandard.dll" `
     "/reference:$managed\UnityEngine.dll" `
     "/reference:$managed\UnityEngine.CoreModule.dll" `
+    "/reference:$managed\UnityEngine.UI.dll" `
     "/reference:$managed\Assembly-CSharp.dll" `
     "/reference:$managed\Sirenix.Serialization.dll" `
     "/reference:$core\BepInEx.dll" `

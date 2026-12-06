@@ -223,11 +223,16 @@ provisioning segment and test/placeholder entries are left alone.
 
 ## Research
 
-`research.yaml` does two things:
+`research.yaml` does three things:
 
 - **Centaur.** It appends the Centaur to **Early Launch Systems** (`research_lv_main1`), next to the Hawk.
   Companies that already have it (for example in the start save) get the Centaur from the Realistic
   Spacecraft plugin, because the game only applies unlocks at the moment research completes.
+- **Launch Vehicles prerequisites.** Aluminium-Ice Rockets and Reusable Launch Vehicles both need only
+  **Early Launch Systems**; Condor needs Improved Reusable Rockets (and Polynitrogen Fuel); Modular Rocket
+  Construction needs Reusable Launch Vehicles (and On-Site 3D Printing). Improved Stack Assembly, which now
+  gates nothing, costs 1,200,000 work-hours instead of 4,080,000. The reasons and the resulting
+  tree are in the Starting Tech Rules plugin's README, which applies the same prerequisites early.
 - **Tech-gated facilities.** It says which research unlocks the facilities and modules that vanilla lets
   everyone build without research: mining module → ISRU, ground mines and extractors → Regolith Sifting,
   construction equipment → Planetary Habitats, and so on. It also makes Modular Microgravity
@@ -249,7 +254,9 @@ provisioning segment and test/placeholder entries are left alone.
 - `facilities.yaml`: facility and module recipes (generated).
 - `launch_vehicles.yaml`: rocket propellant and recipes.
 - `spacecraft.yaml`: ship masses, tanks and cargo; the Centaur's full definition.
-- `research.yaml`: Centaur unlock; which research unlocks each tech-gated facility; Life Support tree changes.
+- `research.yaml`: Centaur unlock; Aluminium-Ice Rockets prerequisite; which research unlocks each tech-gated facility; Life Support tree changes.
 - `facility_placements.yaml` (new games): every company starts with one launch pad on Earth (Launch Pad
-  research is removed from everyone's starting tech by the Starting Tech Rules plugin), and every company
-  except Solex starts with a finished modular station core in Earth orbit.
+  research is removed from everyone's starting tech by the Starting Tech Rules plugin), and NASA,
+  Roscosmos and CNSA start with a finished modular station core in Earth orbit (named ISS (Unity),
+  ISS (Zvezda) and Tiangong by that plugin). ESA has no station; it starts with one Crew Compartment Type-S
+  on Earth (its share of Orion) because it no longer starts with Crewed Flight.
