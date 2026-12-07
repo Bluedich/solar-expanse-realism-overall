@@ -98,7 +98,7 @@ look for in the logs:
 
 ## Git
 
-- No remote. Branch off `main` for new work, and commit only when asked.
+- Remote `origin` is the GitHub backup (`Bluedich/solar-expanse-realism-overall`). Branch off `main` for new work, and commit and push only when asked.
 - Several Claude sessions may work in this tree at once. Check `git status` and `git log` before committing,
   and stage only your own files.
 - A new top-level file or a new mod folder needs a `!` rule in `.gitignore`.
