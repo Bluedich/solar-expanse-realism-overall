@@ -12,3 +12,29 @@ EARTH:
     mode: set
     resources:
       id_resource_human: 8000000000
+
+  # Starting staff. Every company starts on Earth with a Vehicle Assembly, an Observatory, a Launch Pad
+  # (facility_placements.yaml) and a few mines and solar arrays. With the realistic worker counts
+  # (facilities.yaml, needWorkersToWork) those need about 1,135-1,145 people against 30-45 in vanilla, of
+  # which 1,000 are the assembly and 100 the pad. 1,200 added on top of the vanilla starting staff covers
+  # the difference with a small margin.
+  - company: Solex
+    mode: add
+    resources:
+      id_resource_human: 1200
+  - company: NASA
+    mode: add
+    resources:
+      id_resource_human: 1200
+  - company: ESA
+    mode: add
+    resources:
+      id_resource_human: 1200
+  - company: CNSA
+    mode: add
+    resources:
+      id_resource_human: 1200
+  - company: Roscosmos
+    mode: add
+    resources:
+      id_resource_human: 1200

@@ -21,22 +21,25 @@ Companion plugins:
 launch fuel = costLaunch x (mass lifted / maxPayload) x (surface g / Earth g)^2 x atmosphere factor x bonuses
 ```
 
-- On Earth, fuel per tonne to orbit is therefore `costLaunch / maxPayload`.
-- Mass lifted = spacecraft dry mass + cargo + the fuel you load into the spacecraft. The fuel slider
-  still works.
+- `costLaunch` is the rocket's whole propellant load, all stages and boosters. On Earth, fuel per tonne
+  to orbit is therefore `costLaunch / maxPayload`.
+- Mass lifted = spacecraft dry mass + cargo + the fuel you load into the spacecraft.
+- **A real rocket is fuelled in full whatever it carries.** The game alone would let a half-empty Falcon
+  burn half. The Realistic Spacecraft plugin's `LvFullTanks` launch rule makes the player's rockets burn
+  the whole load on every launch (see its README).
 - The rocket's own exhaust velocity is only shown in the UI; there is no rocket equation for launches.
 - The AI always uses a single rocket, which must lift ship + cargo + fuel.
 
-Real chemical rockets burn about 20–45 t of propellant per tonne delivered to low orbit (Falcon 9 about
-21–28, Starship about 31–46). Vanilla ranged from 15 down to 1.
+Real chemical rockets burn about 20–45 t of propellant per tonne delivered to low orbit (Delta IV Heavy
+22, Falcon 9 23–30, Soyuz 33, Starship about 31–46). Vanilla ranged from 15 down to 1.
 
 ### Changes
 
 | Rocket (id) | Vanilla | Now | Propellant per tonne | Why |
 |---|---|---|---|---|
-| Sparrow (`id_Rocket_RocketType1`) | costLaunch 150 | **210** | 15 → **21** | 10 t: exactly fits a fully fuelled Iris (9.9 t). |
-| Falcon (`id_Rocket_RocketType3`) | maxPayload 42 | **20** | 9.5 → **20** | Falcon 9: ~490 t of propellant for ~17–23 t to orbit. |
-| Hawk (`id_Rocket_RocketType7`) | maxPayload 200 | **25** | 2.5 → **20** | Normal heavy expendable. 25 t exactly fits a fully fuelled **Centaur** (24.8 t). |
+| Sparrow (`id_Rocket_RocketType1`) | costLaunch 150 | **280** | 15 → **28** | Soyuz-2 burns about 272 t for 8.2 t, Atlas V 401 about 305 t for 9.8 t. 10 t exactly fits a fully fuelled Iris (9.9 t). |
+| Falcon (`id_Rocket_RocketType3`) | maxPayload 42, costLaunch 400 | **20 / 520** | 9.5 → **26** | Falcon 9 Block 5 loads about 520 t (411 t in the first stage, 108 t in the second) for 17.5 t to orbit reused, 22.8 t expended. |
+| Hawk (`id_Rocket_RocketType7`) | maxPayload 200, costLaunch 500 | **25 / 625** | 2.5 → **25** | Delta IV Heavy burns about 633 t for 28.8 t, Atlas V 551 about 518 t for 18.8 t. 25 t exactly fits a fully fuelled **Centaur** (24.8 t). |
 | Eagle (`id_Rocket_RocketType4`) | maxPayload 800, costLaunch 3,000 | **1,500 / 45,000** | 3.75 → **30** | Super Heavy lifting a full Stratos (1,470 t). |
 | Hidden Eagle twin (`id_Rocket_ForCycleMision`) | same as Eagle | **1,500 / 45,000** | 30 | Prices cycler missions, so it must match Eagle. |
 | Condor (`lv_chemadvanced`) | maxPayload 8,000, costLaunch 8,000 | **1,500 / 30,000** | 1 → **20** | 1 t per tonne is impossible for any chemical rocket. 1,500 t fits a full Stratos (1,470 t). |
@@ -47,9 +50,9 @@ tanker flights a real Starship needs to refuel in orbit.
 
 **Condor** is the next-generation fully reusable super-heavy, unlocked by Polynitrogen Fuel.
 
-- **20 t of propellant per tonne.** That matches the best expendable rockets (Saturn V, Falcon 9). Full
-  reuse normally costs more (Starship needs about 31–46), so this relies on the advanced propellant. It
-  beats Eagle's 30 because it doesn't include a tanker campaign.
+- **20 t of propellant per tonne.** That matches the best expendable rockets (Saturn V about 20, Delta IV
+  Heavy 22). Full reuse normally costs more (Starship needs about 31–46), so this relies on the advanced
+  propellant. It beats Eagle's 30 because it doesn't include a tanker campaign.
 - **1,500 t of payload,** the same as Eagle, so a fully loaded Stratos fits on one Condor and the AI can
   fly it. Its advantage over Eagle is cost per tonne, not size. 30,000 t of propellant is about 6×
   Starship, the scale of the 1960s Sea Dragon concept.
@@ -148,7 +151,7 @@ the Realistic Economy README. Examples:
 
 | Resource | Vanilla | Now |
 |---|---|---|
-| Fuel | $70 | $400 |
+| Fuel (fuel + oxidizer, blended) | $70 | $400 |
 | Aluminium (metal) | $200 | $2,000 |
 | Electronics (chips) | $3,250 | $300,000 |
 | Uranium | $1,000 | $150,000 |
@@ -244,6 +247,94 @@ orbit. In vanilla the satellites had to be built in the orbit itself.
 
 The module is hand-written, not generated: `tools/gen_recipes.py` keeps it in its `EXTRA` block.
 
+## Workers
+
+`facilities.yaml` sets `needWorkersToWork` for 51 facilities and modules (the `WORKERS` table in
+`tools/gen_recipes.py`). Workers are the humans a company has on the same body; a facility's output scales
+with the share of its staff it gets, and research can cut the requirement by up to 35 %.
+
+### How the figures were set
+
+1. **Real staff of a full-size plant** of that kind, counting the operator's own people and embedded
+   contractors and subcontractors, but not the industries that make its inputs.
+2. **Scaled to the game's output**, which is far below a real plant's (a game smelter makes 0.1 t of steel
+   a day). Staff does not shrink in proportion:
+   - Process plants (smelting, glass, electrolysis, refining, gas extraction) need a fixed crew per
+     process step whatever the tonnage: about 3 operators a shift for a fluids plant and 6 with solids
+     handling, times 4.5 for round-the-clock cover, times 1.5 for maintenance and supervision.
+   - Mines and batch plants: staff scales with output to the power 0.5, with a floor of about 10.
+   - Electronics and food: sized by the value of output, because real plants of that size exist.
+   - Power plants, launch sites and observatories are sized per MW or per site, so they do not shrink.
+3. **Cut to the on-site minimum with today's technology**: operators, supervisors, engineers, planners and
+   administration work remotely from Earth, as in remote-run mines, air separation plants and offshore
+   platforms. What stays is mostly hands-on maintenance, about 30-40 % of the staff, with a floor of 4.
+
+The figures are estimates, good to about a factor of two. They assume live remote control, which works in
+Earth orbit and on the Moon (2.6 s round trip) but not at Mars and beyond; the game has one number per
+facility.
+
+### Figures
+
+| Facility | Vanilla | Now | Basis |
+|---|---|---|---|
+| Vehicle Assembly | 10 | **1,000** | A low-rate launcher line is 2,000-3,000 people (ULA, Rocket Lab) for the 4-7 vehicles a year the game's build times give; shop-floor and test staff stay on site |
+| Electronics Factory | 40 | **80** | $33M a year of output is a 200-person contract electronics plant |
+| Exotic Alloy Production | 20 | **20** | Batch vacuum melting |
+| Alloy Smelting | 10 | **15** | Solids process plant |
+| Glass Kiln | 10 | **12** | Solids process plant |
+| Polymers Production | 20 | **8** | Fluids plant plus pelletising |
+| Fuel Refinery | 5 | **8** | Electrolysis, liquefaction, storage |
+| Electrolysis Plant, CO2 Electrolysis | 10 | **6** | Fluids process plant |
+| Hydroponic Farm | 5 | **8** | About 2 ha of intensive greenhouse |
+| Agricultural Complex | 100 | **20** | Farm plus packaging plant at 9 t a day |
+| Fissiles Mine | 10 | **20** | About 55 t a year against a 600-person, 7,000 t mine |
+| Rare Metal Extractor | 5 | **12** | Mine plus separation plant |
+| Mining Facility (Earth) | 0 | **12** | Small underground mine crew |
+| Metal Mining Base | 5 | **6** | Maintenance crew of an automated mine |
+| Carbon, Silicon, Water Ice, Fuel extractors | 5 | **4** | Floor |
+| CO2, nitrogen, oxygen, hydrogen, noble gas extractors | 5 | **4** | Air separation plants run nearly unattended |
+| Fusion Reactor | 200 | **400** | ITER-class operating organisation; speculative |
+| Carbon Power Plant | 200 | **60** | Coal plant at 0.2-0.3 staff per MW, remote control room |
+| Geothermal Power | 100 | **20** | Binary plants run remotely |
+| Hydrogen Power Plant, Chemical Reactor | 150 / 100 | **12** | Combined-cycle gas plant |
+| Remote Power Emitter / Receiver | 0 | **10 / 5** | Speculative |
+| Solar Array, Wind Power | 2 | **1** | Unattended; occasional maintenance |
+| Space Elevator | 50 | **800** | A Channel Tunnel-sized operator; speculative |
+| Launch Pad | 0 | **100** | Pad, propellant and integration crews; launch control is remote |
+| Catapult, Magnetic Rails, Rotary Launcher, Mass Driver | 20 / 0 | **60** | Speculative |
+| Observatory | 5 | **20** | Remote observing; technicians on site |
+| Spacecraft Construction Module | 10 | **2,500** | Counts as four Vehicle Assemblies in the game (ability parameter 4), sharing overheads |
+| Electronics Module | 10 | **80** | Same output as the factory |
+| Fusion / Nuclear Reactor Module | 15 | **40 / 20** | A fortieth and a tenth of the surface plants' output |
+| Agriculture Module, Fuel Production Module | 5 | **8** | Same output as the farm and refinery |
+| Construction Module | 5 | **2** | Robot-arm work is flown from the ground |
+| Solar Power Module | 2 | **1** | |
+| Power Receiver / Emitter Module | 5 | **0** | |
+
+Unchanged:
+
+- **Nuclear Reactor (200):** the on-site minimum of a 500 MW plant is what vanilla already asks.
+- **Research Laboratory and Laboratory Module (18), Helium-3 Extractor (20):** the user's decisions. A
+  realistic figure for the He-3 extractor at the game's output would be thousands, for the same reason its
+  price is capped.
+- **Free-standing orbital facilities** (Orbital Shipyard, Orbital Fuel Refinery, Orbital Construction,
+  orbital power stations) stay at 0 for now. On the same basis the shipyard would be 1,000.
+- Uncrewed items, habitats, mobile modules, hidden "_big" variants, release stations and test entries.
+
+### Starting staff on Earth
+
+Every company starts with a Vehicle Assembly, an Observatory and a Launch Pad on Earth, which now need
+about 1,140 people against 30-45 in vanilla. `starting_resources.yaml` adds **1,200 humans on Earth to each
+of the five companies** in new games. Old saves get nothing: there the player has to recruit the staff
+(about 1,100 people).
+
+Two things to know about how the game treats them:
+
+- Habitat capacity does not limit who can work. It caps colonist income (income counts the smaller of
+  population and capacity), so the extra staff earns nothing with the two starting habitats.
+- The player's population shrinks when it is above habitat capacity, at up to 1 % a year. For 1,300 staff
+  housed in 200 places that is up to about 10 people a year to replace.
+
 ## Research
 
 `research.yaml` does four things:
@@ -253,13 +344,18 @@ The module is hand-written, not generated: `tools/gen_recipes.py` keeps it in it
   Spacecraft plugin, because the game only applies unlocks at the moment research completes.
 - **Launch Vehicles prerequisites.** Aluminium-Ice Rockets and Reusable Launch Vehicles both need only
   **Early Launch Systems**; Condor needs Improved Reusable Rockets (and Polynitrogen Fuel); Modular Rocket
-  Construction needs Reusable Launch Vehicles (and On-Site 3D Printing). Improved Stack Assembly, which now
-  gates nothing, costs 1,200,000 work-hours instead of 4,080,000. The reasons and the resulting
+  Construction needs Superheavy Launch (and On-Site 3D Printing), as does Improved Reusable Rockets. Improved Stack Assembly, which now
+  gates nothing, costs 1,200,000 work-hours instead of 4,080,000. Reusable Launch Vehicles unlocks only
+  **Falcon**; **Eagle** moves to **Superheavy Launch** (`research_lv_main2`, hidden and unused in vanilla),
+  which follows it: a Super Heavy is a second programme, years after the first booster landing. The reasons and the resulting
   tree are in the Starting Tech Rules plugin's README, which applies the same prerequisites early.
 - **Communication Satellites** (`research_commsats`) also unlocks the Communication Satellite Batch module.
 - **Tech-gated facilities.** It says which research unlocks the facilities and modules that vanilla lets
-  everyone build without research: mining module → ISRU, ground mines and extractors → Regolith Sifting,
-  construction equipment → Planetary Habitats, and so on. It also makes Modular Microgravity
+  everyone build without research: mining module → ISRU, construction equipment → Planetary Habitats,
+  station Habitat Module → Modular Microgravity Infrastructure, station Construction Module → In-Orbit
+  Production, and so on. The ground mines and extractors
+  and the vehicle assembly stay free, as in vanilla: their realistic staff and build costs already make
+  them hard to exploit early. It also makes Modular Microgravity
   Infrastructure the start of the Colonization branch, with Planetary Habitats and Spin-Grav Habitation
   behind it. The Starting Tech Rules plugin (`plugins\SolexOnlyReusables`) sets the locks, applies the same
   prerequisites early, moves the branch root in the tree display, and has the full table in its README.
@@ -275,13 +371,15 @@ The module is hand-written, not generated: `tools/gen_recipes.py` keeps it in it
 
 - `teddit.json`: mod manifest.
 - `resources.yaml`: real-world resource prices.
-- `facilities.yaml`: facility and module recipes (generated), and the Communication Satellite Batch module.
+- `facilities.yaml`: facility and module recipes and worker counts (generated), and the Communication Satellite Batch module.
 - `launch_vehicles.yaml`: rocket propellant and recipes.
 - `spacecraft.yaml`: ship masses, tanks and cargo; the Centaur's full definition.
 - `research.yaml`: Centaur unlock; Aluminium-Ice Rockets prerequisite; which research unlocks each tech-gated facility; Life Support tree changes.
 - `starting_resources.yaml` (new games): the World Government's population on Earth is 8 billion instead of
   8 million. One human resource is one person, and this is the market communication satellites around Earth
   serve. Only the player's population uses life support or grows, so the larger stock has no upkeep.
+  It also gives each of the five companies 1,200 more humans on Earth, the staff their starting facilities
+  now need (see Workers).
 - `facility_placements.yaml` (new games): Solex starts with 2 communication satellite units in Earth orbit,
   the two Starlink launches flown before 1 January 2020 (60 satellites each, May and November 2019). Also: every company starts with one launch pad on Earth (Launch Pad
   research is removed from everyone's starting tech by the Starting Tech Rules plugin), and NASA,

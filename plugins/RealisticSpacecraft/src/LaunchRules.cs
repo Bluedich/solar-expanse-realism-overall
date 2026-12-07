@@ -4,6 +4,8 @@
 // the mods do not depend on it. Every rule is a toggle in the [LaunchRules] config section. AI companies
 // are never affected: the AI plans with the vanilla rules.
 //
+// LvFullTanks (a rocket burns its whole propellant load whatever it carries) is our own addition.
+//
 // Two rules are off by default:
 //   - LvDryMass (rocket dry mass counted against payload, as a percentage of costLaunch). Realistic
 //     Rockets' maxPayload is real payload to orbit, already net of the rocket's own mass, and with
@@ -45,7 +47,14 @@ namespace RealisticSpacecraft
     {
         internal static bool LvPayloadCheck, SelfLaunchFuelCheck, SelfLaunchCost, SelfLaunchDv, LvOrbitTransfer,
             SupplyMassInFuel, FuelSliderDefault, DetailedTooltips, ScDryMassTooltip, LvGravityCost,
-            AtmospherePenalty, OrbitFuelCredit, NoLvFromOrbit, SolarSailNoFuel, LvDryMass, FuelCalcDiagnostics;
+            AtmospherePenalty, OrbitFuelCredit, NoLvFromOrbit, SolarSailNoFuel, LvDryMass, FuelCalcDiagnostics,
+            LvFullTanks;
+
+        // Launch vehicle id -> smallest share of a full propellant load a launch burns (0..1); MinLoadDefault
+        // for the rest.
+        internal static readonly Dictionary<string, double> MinLoad =
+            new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        internal static double MinLoadDefault = 1.0;
 
         // Launch vehicle id -> dry mass as a percentage of costLaunch; DryMassDefault for the rest.
         internal static readonly Dictionary<string, double> DryMassRatio =
@@ -90,6 +99,16 @@ namespace RealisticSpacecraft
             LvGravityCost = cfg.Bind(S, "LvGravityCost", true,
                 "Surface gravity scales a rocket's launch fuel once. Vanilla divides the payload capacity by gravity and " +
                 "also multiplies the fuel by it, so gravity counts squared.").Value;
+            LvFullTanks = cfg.Bind(S, "LvFullTanks", true,
+                "A rocket burns its propellant load whatever it carries: launch fuel is charged for at least the " +
+                "LvMinLoad share of a full launch. Vanilla scales launch fuel with the mass lifted, so a half-empty " +
+                "rocket burns half.").Value;
+            string minLoad = cfg.Bind(S, "LvMinLoad", "default:100, id_Rocket_RocketType4:10, id_Rocket_ForCycleMision:10",
+                "Used when LvFullTanks is on. Launch vehicle id:percent, comma-separated: the smallest share of a full " +
+                "launch's fuel that one launch burns. 'default' covers rockets not listed; 100 = always a full load, " +
+                "0 = vanilla (in proportion to the mass lifted). Eagle is 10: its 45,000 t stands for about ten " +
+                "Starship launches (the ship plus the tanker flights that fill it), so a light payload costs one " +
+                "launch, about 4,500 t. Kinetic launchers (rails, spin, mass driver, elevator) are never affected.").Value;
             AtmospherePenalty = cfg.Bind(S, "AtmospherePenalty", true,
                 "Kinetic launchers (AtmospherePayloadPenalty) lose payload in an atmosphere.").Value;
             string pen = cfg.Bind(S, "AtmospherePayloadPenalty", "id_LV_launch_spin_Fake:0.05, id_LV_launch_magrails_Fake:0.05",
@@ -152,6 +171,23 @@ namespace RealisticSpacecraft
             }
             if (!(AtmReferencePressure > 0)) AtmReferencePressure = 1.2;
 
+            MinLoad.Clear();
+            MinLoadDefault = 1.0;
+            foreach (string part in minLoad.Split(','))
+            {
+                string[] kv = part.Trim().Split(':');
+                double f;
+                if (kv.Length == 2 && kv[0].Trim().Length > 0 &&
+                    double.TryParse(kv[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out f))
+                {
+                    f = Math.Max(0.0, Math.Min(100.0, f)) / 100.0;
+                    if (kv[0].Trim().Equals("default", StringComparison.OrdinalIgnoreCase)) MinLoadDefault = f;
+                    else MinLoad[kv[0].Trim()] = f;
+                }
+                else if (part.Trim().Length > 0)
+                    Plugin.Log.LogError("Bad [LaunchRules] LvMinLoad entry: " + part.Trim());
+            }
+
             DryMassRatio.Clear();
             DryMassDefault = 0.0;
             foreach (string part in ratios.Split(','))
@@ -198,6 +234,7 @@ namespace RealisticSpacecraft
             Add(onList, offList, "OrbitFuelCredit", OrbitFuelCredit);
             Add(onList, offList, "LvOrbitTransfer", LvOrbitTransfer);
             Add(onList, offList, "LvGravityCost", LvGravityCost);
+            Add(onList, offList, "LvFullTanks", LvFullTanks);
             Add(onList, offList, "AtmospherePenalty", AtmospherePenalty);
             Add(onList, offList, "SelfLaunchFuelCheck", SelfLaunchFuelCheck);
             Add(onList, offList, "SelfLaunchCost", SelfLaunchCost);
@@ -353,6 +390,18 @@ namespace RealisticSpacecraft
             return p.LV.GetLaunchVehicleType().MaxPayloadOnThisObject(p.Start, p.FlyCompany) * p.LVCount;
         }
 
+        // LvFullTanks: what the last launch-fuel calculation found, for the tooltip.
+        internal static bool FullTanksApplied;
+        internal static double FullTanksLoad, FullTanksFloor;
+
+        /// <summary>Smallest share of a full launch's fuel that this rocket burns. 0: in proportion to the load.</summary>
+        internal static double MinLoadOf(LaunchVehicleType lv)
+        {
+            if (!LvFullTanks || lv == null || lv.FakeForFacility) return 0.0;
+            double share;
+            return MinLoad.TryGetValue(lv.ID, out share) ? share : MinLoadDefault;
+        }
+
         /// <summary>Propellant the rocket can still lift on top of ship, cargo and supplies. Null: not applicable.</summary>
         internal static double? LvFuelBudget(PMMissionParameter p)
         {
@@ -482,6 +531,32 @@ namespace RealisticSpacecraft
         private static void Postfix(PMTabSchedule __instance, double fuelNoOnOrbit, ref double __result)
         {
             PMMissionParameter p = LaunchRules.Param(__instance);
+
+            // LvFullTanks: the game charges costLaunch x (mass lifted / capacity). A rocket is fuelled in full
+            // whatever it carries, so the share charged never goes below the rocket's minimum load.
+            LaunchRules.FullTanksApplied = false;
+            if (LaunchRules.LvFullTanks && __result > 0.0 && p != null && p.LV != null && p.Start != null &&
+                p.CargoAll != null && p.CargoAll.cargoFuel != null && !LaunchRules.IsAIMission(p) &&
+                p.Start.objectTypes != EObjectTypes.Orbit)
+            {
+                double floor = LaunchRules.MinLoadOf(p.LV.GetLaunchVehicleType());
+                double capacity = LaunchRules.LvCapacity(p);
+                if (floor > 0.0 && capacity > 0.0 && !double.IsNaN(capacity) && !double.IsInfinity(capacity))
+                {
+                    double lifted = p.Start != p.StartHermesCase
+                        ? p.AllFuelNeedNotOnPlanet + p.CargoAll.CargoCurrent
+                        : p.GetMassToCalculateFuel() + p.CargoAll.cargoFuel.cargoMassPotencjal;
+                    lifted += fuelNoOnOrbit;
+                    double load = lifted / capacity;
+                    if (load > 1E-06 && load < floor)
+                    {
+                        __result = Math.Round(__result * floor / load * 10.0) / 10.0;
+                        LaunchRules.FullTanksApplied = true;
+                        LaunchRules.FullTanksLoad = load;
+                        LaunchRules.FullTanksFloor = floor;
+                    }
+                }
+            }
 
             // LvDryMass: the rocket burns fuel to lift itself too, in proportion to the mass it carries.
             if (LaunchRules.LvDryMass && __result > 0.0 && p != null && p.LV != null && p.CargoAll != null &&
@@ -702,18 +777,29 @@ namespace RealisticSpacecraft
             }
         }
 
-        // OrbitFuelCredit: say where the fuel comes from.
         private static void Postfix(PMTabSchedule __instance)
         {
-            if (!LaunchRules.OrbitFuelCredit) return;
             PMMissionParameter p = LaunchRules.Param(__instance);
             if (p == null || p.Start == null || p.CargoAll == null) return;
             if (LaunchRules.IsAIMission(p)) return;
-            if (p.Start == p.StartHermesCase) return;
             PMLabels labels = PmLabelsField == null ? null : PmLabelsField.GetValue(__instance) as PMLabels;
             if (labels == null) return;
             ShowToolTip tip = EstimatedFuelTipField == null ? null : EstimatedFuelTipField.GetValue(labels) as ShowToolTip;
             if (tip == null) return;
+
+            // LvFullTanks: say why the launch burns more than the load alone would.
+            if (LaunchRules.LvFullTanks && LaunchRules.FullTanksApplied && p.LV != null)
+            {
+                string why = LaunchRules.FullTanksFloor >= 0.999
+                    ? "it still burns a full propellant load"
+                    : string.Format("it still burns {0:0} % of a full launch", LaunchRules.FullTanksFloor * 100.0);
+                tip.CustomTextFromCode = tip.CustomTextFromCode + Environment.NewLine + "<color=#AAAAAA>" +
+                    string.Format("Rocket {0:0} % loaded: ", LaunchRules.FullTanksLoad * 100.0) + why + "</color>";
+            }
+
+            // OrbitFuelCredit: say where the fuel comes from.
+            if (!LaunchRules.OrbitFuelCredit) return;
+            if (p.Start == p.StartHermesCase) return;
 
             double fuel = LaunchRules.SliderFuel(p);
             double fromOrbit = Math.Min(fuel, LaunchRules.FuelAtFuelSource(p));

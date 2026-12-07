@@ -13,7 +13,7 @@ VANILLA_PRICES = {
 
 # Real-world prices, USD per tonne (2020-ish). Comment = basis.
 REAL_PRICES = [
-    ('fuel', 400, 'rocket propellant mix incl. oxidizer (Falcon 9 ~$400/t; RP-1 ~$1,500, LOX ~$150, methane ~$400)'),
+    ('fuel', 400, 'one price for every propellant mix, oxidizer included: methalox ~$210/t, kerolox ~$300-530, hydrolox ~$600-1,000 (LOX ~$150, methane ~$400, RP-1 ~$700-1,500, LH2 ~$3,000-6,000)'),
     ('oxygen', 150, 'liquid oxygen, bulk'),
     ('hydrogen', 3000, 'industrial hydrogen ~$1,500-2,000/t, liquefied ~$4,000-6,000/t'),
     ('nitrogen', 100, 'liquid nitrogen, bulk'),
@@ -190,6 +190,37 @@ def classify(fid):
 
 NON_MATERIAL = {'supply', 'hel3', 'water', 'volatile'}   # provisions / fuel, not construction materials
 
+# Workers needed per enabled unit (needWorkersToWork). Basis: the staff a real plant of this kind needs at
+# the game's output, with everything that can be done remotely done from Earth, so what is left is mostly
+# hands-on maintenance. The reasoning behind each figure is in the Realistic Rockets README, "Workers".
+# Facilities not listed keep their vanilla value: uncrewed items, habitats, free-standing orbital
+# facilities, hidden "_big" variants, and (the user's decisions) the Research Laboratory and Laboratory
+# Module at 18 and the Helium-3 Extractor at 20.
+WORKERS = {
+    # surface industry
+    'build_veh_assembly': 1000, 'build_electronicsfactory': 80, 'build_exoticalloy': 20,
+    'build_alloysmelting': 15, 'build_glass': 12, 'build_polymerproduction': 8, 'build_fuel': 8,
+    'build_electrolysis': 6, 'build_co2_splitting': 6, 'build_farm': 8, 'build_earthfarm': 20,
+    # mines and extractors
+    'build_uranmine': 20, 'build_raremine': 12, 'build_earthmine': 12, 'build_metalmine': 6,
+    'build_carbonmine': 4, 'build_siliconmine': 4, 'build_icemine': 4, 'build_fuelmine': 4,
+    'build_co2mine': 4, 'build_nitrogenmine': 4, 'build_oxygenmine': 4, 'build_hydrogenmine': 4,
+    'build_noblegasmine': 4,
+    # power
+    'build_power_fusion': 400, 'build_power_carbon': 60, 'build_power_geothermal': 20,
+    'build_power_hydrogen': 12, 'build_power_chemical': 12, 'build_power_transfer': 10,
+    'build_power_receiver': 5, 'build_power_solar': 1, 'build_power_wind': 1,
+    # launch and science
+    'build_launch_elevator': 800, 'build_launch_pad': 100, 'build_launch_magnetic_catapult': 60,
+    'build_launch_magrails': 60, 'build_launch_spin': 60, 'build_launch_massdriver': 60,
+    'build_observatory': 20,
+    # station modules: same figure as the surface building with the same output
+    'module_station_drydock': 2500, 'module_station_electronic_prod': 80, 'module_station_power_fusion': 40,
+    'module_station_power_nuke': 20, 'module_station_farm': 8, 'module_station_fuel_prod': 8,
+    'module_station_construction': 2, 'module_station_power_solar': 1, 'module_station_power_receiver': 0,
+    'module_station_power_transfer': 0,
+}
+
 def rnd(v):
     if v >= 100: return int(round(v))
     if v >= 10: return round(v)
@@ -198,6 +229,7 @@ def rnd(v):
 
 txt = io.open(os.path.join(DUMP, 'facilities.yaml'), encoding='utf-8').read()
 rows = []
+VANILLA_WORKERS = {}
 unmapped = []
 for b in re.split(r'\n(?=# )', txt):
     m = re.match(r'# (.+?)\s+\((\w+)\)\n(\S+):', b)
@@ -209,6 +241,7 @@ for b in re.split(r'\n(?=# )', txt):
     mass = float(mass.group(1)) if mass and mass.group(1) not in ('null', '') else None
     vval = sum(VANILLA_PRICES[k] * v for k, v in res.items())
     tpl = classify(fid)
+    VANILLA_WORKERS[fid] = int(re.search(r'\n  needWorkersToWork: (\d+)', b).group(1))
     rows.append((fid, name, kind, res, mass, vval, tpl))
     if tpl == 'UNMAPPED': unmapped.append(fid)
 
@@ -270,6 +303,9 @@ out.write('''# Realistic Rockets - facility & module recipes
 #   - launch pad: 400 t instead of 120 t.
 # Money: the Realistic Economy plugin adds a money cost so the total build cost stays MoneyScale x the
 # vanilla cost; cheaper materials therefore mean more of the price is labour and equipment.
+# Workers: needWorkersToWork is the realistic on-site staff at the game's output, with remote operation
+# from Earth (WORKERS table in tools/gen_recipes.py; reasoning in the README). Facilities without the
+# line keep their vanilla value.
 # Test/placeholder entries are left alone.
 ''')
 by_tpl = {}
@@ -277,6 +313,7 @@ for r in rows:
     if r[6] in (None, 'UNMAPPED'): continue
     by_tpl.setdefault(r[6], []).append(r)
 patched = 0
+staffed = set()
 for tpl in sorted(by_tpl):
     out.write('\n# ---- %s: %s\n' % (tpl, DESC[tpl]))
     for fid, name, kind, res, mass, vval, _ in by_tpl[tpl]:
@@ -292,10 +329,15 @@ for tpl in sorted(by_tpl):
             if a > 0: recipe[k] = a
         old = ' '.join('%s %g' % (k, v) for k, v in res.items()) or 'nothing'
         out.write('%s:%s# %s. was: %s\n' % (fid, ' ' * max(1, 34 - len(fid)), name.title(), old))
+        if fid in WORKERS:
+            out.write('  needWorkersToWork: %-6d # vanilla %d\n' % (WORKERS[fid], VANILLA_WORKERS[fid]))
+            staffed.add(fid)
         out.write('  buildResources:\n')
         for k, a in sorted(recipe.items(), key=lambda kv: -kv[1]):
             out.write('    id_resource_%s: %s\n' % (k, a))
         patched += 1
+missing = sorted(set(WORKERS) - staffed)
+if missing: raise SystemExit('WORKERS entries without a facility block: %s' % missing)
 out.write(EXTRA)
 io.open(os.path.join(OUT_TEDDIT, 'facilities.yaml'), 'w', encoding='utf-8', newline='\n').write(out.getvalue())
 

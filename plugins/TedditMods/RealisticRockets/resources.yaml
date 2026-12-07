@@ -4,7 +4,7 @@
 # below reality (fuel $70, metal $200, uranium $1,000...). Humans are priced by the Realistic Economy
 # plugin (MoneyScale x vanilla), energy is left alone (its units are unclear).
 
-id_resource_fuel:            # vanilla 70. rocket propellant mix incl. oxidizer (Falcon 9 ~$400/t; RP-1 ~$1,500, LOX ~$150, methane ~$400)
+id_resource_fuel:            # vanilla 70. one price for every propellant mix, oxidizer included: methalox ~$210/t, kerolox ~$300-530, hydrolox ~$600-1,000 (LOX ~$150, methane ~$400, RP-1 ~$700-1,500, LH2 ~$3,000-6,000)
   marketClearingPriceBase: 400
 
 id_resource_oxygen:          # vanilla 50. liquid oxygen, bulk

@@ -2,12 +2,14 @@
 #
 # How the game charges a launch (PMTabSchedule.CalculateCostStart):
 #   fuel = costLaunch x (mass lifted / maxPayload) x (surface g / Earth g) x atmosphere factor x bonuses
-# so on Earth, fuel per tonne to orbit = costLaunch / maxPayload.
-# Real chemical rockets need ~20-45 t of propellant per tonne to LEO (Falcon 9 ~21-28, Starship ~31-46).
-# Vanilla ranged from 15 (Sparrow) down to 1 (Condor).
+# so costLaunch is the rocket's whole propellant load (all stages and boosters), burnt when it flies
+# full, and on Earth fuel per tonne to orbit = costLaunch / maxPayload.
+# Real chemical rockets need ~20-45 t of propellant per tonne to LEO (Delta IV Heavy 22, Falcon 9
+# 23-30, Soyuz 33, Starship ~31-46). Vanilla ranged from 15 (Sparrow) down to 1 (Condor).
 #
-# Mass lifted = spacecraft dry mass + cargo + fuel loaded into the spacecraft, so the fuel slider
-# still works: every tonne loaded costs costLaunch/maxPayload tonnes of launch fuel.
+# The RealisticSpacecraft plugin (launch rule LvFullTanks) makes the player's rockets burn that whole
+# load whatever they carry, as real rockets do; the game alone scales it with the mass lifted.
+# Mass lifted = spacecraft dry mass + cargo + fuel loaded into the spacecraft.
 #
 # Note: the AI only ever launches on ONE rocket, which must carry ship + cargo + fuel.
 #
@@ -18,7 +20,7 @@
 #   BepInEx\config\local.solarexpanse.realisticeconomy.cfg  ->  [LaunchVehicles]
 
 id_Rocket_RocketType1:     # SPARROW (Soyuz / Atlas V 401 class). Keeps 10 t: exactly a fully fuelled Iris
-  costLaunch: 210          # 150 -> 210  (21 t/t)
+  costLaunch: 280          # 150 -> 280  (28 t/t). Soyuz-2: ~272 t for 8.2 t; Atlas V 401: ~305 t for 9.8 t
   buildResources:          # was: metal 50
     id_resource_metal: 40      # aluminium tanks and structure
     id_resource_steel: 5
@@ -26,8 +28,9 @@ id_Rocket_RocketType1:     # SPARROW (Soyuz / Atlas V 401 class). Keeps 10 t: ex
     id_resource_raremetal: 1
     id_resource_chips: 0.5     # avionics
 
-id_Rocket_RocketType3:     # FALCON - Falcon 9: ~490 t propellant, ~17-23 t to LEO, ~26 t dry first stage
-  maxPayload: 20           # 42 -> 20    (400/20 = 20 t/t)
+id_Rocket_RocketType3:     # FALCON - Falcon 9 Block 5: ~520 t propellant (411 t + 108 t), 17.5 t to LEO reused, 22.8 t expended
+  maxPayload: 20           # 42 -> 20
+  costLaunch: 520          # 400 -> 520  (26 t/t)
   buildResources:          # was: metal 80, raremetal 15
     id_resource_metal: 70      # aluminium-lithium tanks
     id_resource_alloy: 10      # 10 Merlin engines (Inconel, copper alloys)
@@ -37,7 +40,8 @@ id_Rocket_RocketType3:     # FALCON - Falcon 9: ~490 t propellant, ~17-23 t to L
     id_resource_chips: 1
 
 id_Rocket_RocketType7:     # HAWK - heavy expendable (Atlas V 551 / Delta IV Heavy class)
-  maxPayload: 25           # 200 -> 25   (500/25 = 20 t/t). Exactly a fully fuelled Centaur
+  maxPayload: 25           # 200 -> 25. Exactly a fully fuelled Centaur
+  costLaunch: 625          # 500 -> 625  (25 t/t). Delta IV Heavy: ~633 t for 28.8 t; Atlas V 551: ~518 t for 18.8 t
   buildResources:          # was: metal 120
     id_resource_metal: 90
     id_resource_steel: 25
@@ -73,7 +77,7 @@ id_Rocket_ForCycleMision:
 
 # CONDOR = advanced fully reusable chemical super-heavy (needs Polynitrogen Fuel). Vanilla burned 1 t
 # of propellant per tonne of payload (8,000 t for 8,000 t), which no chemical rocket can do. 20 t/t
-# matches the best expendable rockets (Saturn V, Falcon 9); full reuse normally costs more (Starship
+# matches the best expendable rockets (Saturn V ~20, Delta IV Heavy 22); full reuse normally costs more (Starship
 # ~31-46), so this relies on the advanced propellant. Better than Eagle's 30 because it carries no
 # tanker campaign.
 # 1,500 t of payload fits a fully loaded Stratos (1,470 t), so the AI can fly it on a Condor.

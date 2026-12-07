@@ -5,8 +5,9 @@
 // facilities that vanilla lets everyone build without research behind research (every game, saves included).
 //
 // On a NEW game only, removes the "Reusable Launch Vehicles" research
-// (research_lv_main3 -> Falcon + Eagle) from every company's starting tech
-// except Solex, so the others have to research it themselves.
+// (research_lv_main3 -> Falcon) from every company's starting tech
+// except Solex, so the others have to research it themselves. Eagle moves to its own research
+// (research_lv_main2, Superheavy Launch), which nobody starts with.
 //
 // How it works: every start epoch is a pre-baked SaveGameData. When a new game
 // starts, GameManager.InitFromStartGameConfiguration() deep-copies it and hands
@@ -59,6 +60,8 @@ namespace SolexOnlyReusables
         internal static ConfigEntry<string> StartLaunchVehicles;
         internal static ConfigEntry<string> StartStationNames;
         internal static ConfigEntry<string> TreeSwapRoot;
+        internal static ConfigEntry<string> TreeMoveUnlocks;
+        internal static ConfigEntry<string> LockKeepFree;
 
         private void Awake()
         {
@@ -71,10 +74,11 @@ namespace SolexOnlyReusables
                 "(\"Solex\" matches \"id_company_Solex\"). Company IDs seen are printed to LogOutput.log on each new game.");
             ResearchIds = Config.Bind("General", "ResearchIds", "research_lv_main3",
                 "Comma-separated research IDs to remove from the other companies' starting tech " +
-                "(see Teddit's dump/research.yaml). research_lv_main3 = Reusable Launch Vehicles.");
+                "(see Teddit's dump/research.yaml). research_lv_main3 = Reusable Launch Vehicles (Falcon).");
             VehicleIds = Config.Bind("General", "VehicleIds", "id_Rocket_RocketType3,id_Rocket_RocketType4",
                 "Comma-separated launch vehicle IDs to re-lock for those companies (see dump/launch_vehicles.yaml). " +
-                "id_Rocket_RocketType3 = Falcon, id_Rocket_RocketType4 = Eagle.");
+                "id_Rocket_RocketType3 = Falcon, id_Rocket_RocketType4 = Eagle. The companies in AllowedCompanies keep only " +
+                "those that a research they start with unlocks (see [TechTree] MoveUnlocks: Solex keeps Falcon, not Eagle).");
             MaxStartYear = Config.Bind("General", "MaxStartYear", 2030,
                 "Only apply to starts on or before this year (later epochs keep vanilla tech). 0 = apply to every start.");
             RemoveForAll = Config.Bind("AllCompanies", "RemoveResearch",
@@ -105,11 +109,15 @@ namespace SolexOnlyReusables
                 "Comma-separated facility/module IDs that are buildable without research in vanilla and are locked here. " +
                 "Every facility that some research unlocks is locked as well, whether or not it is listed. " +
                 "A company can build one once a research it has finished unlocks it.");
+            LockKeepFree = Config.Bind("FacilityLocks", "KeepFree", FacilityLocks.DefaultFree,
+                "Comma-separated facility IDs that are never locked here, even if some research unlocks them: the ground " +
+                "mines and extractors and the vehicle assembly. Their realistic staff and build costs already make them " +
+                "hard to use early.");
             TreeRequirements = Config.Bind("TechTree", "Requirements",
                 "research_station_modular=research_category_lifesup;research_lifesup_9=research_station_modular;research_lifesup_8=research_station_modular;" +
-                "research_lv_alice=research_lv_main1;research_lv_main3=research_lv_main1;" +
-                "research_lv2_chemadvanced=research_chem_main6+research_lv_upgr3;" +
-                "research_lv_moduleconstruction=research_lv_main3+research_lifesup_12",
+                "research_lv_alice=research_lv_main1;research_lv_main3=research_lv_main1;research_lv_main2=research_lv_main3;" +
+                "research_lv_upgr3=research_lv_main2;research_lv2_chemadvanced=research_chem_main6+research_lv_upgr3;" +
+                "research_lv_moduleconstruction=research_lv_main2+research_lifesup_12",
                 "Research prerequisites set by the plugin, so they are already in place when a new game's starting tech is " +
                 "edited (Teddit applies research.yaml later). Format research=req1+req2, separated by ';'. Keep in step " +
                 "with research.yaml, which sets the same prerequisites for the tree display.");
@@ -117,6 +125,10 @@ namespace SolexOnlyReusables
                 "old>new: the new research takes the old one's place as a branch root of the research tree (showInTree, stage, " +
                 "position) and the old one becomes a normal node. Default: Modular Microgravity Infrastructure replaces " +
                 "Planetary Habitats as the root of the Colonization branch. Empty = off.");
+            TreeMoveUnlocks = Config.Bind("TechTree", "MoveUnlocks", "id_Rocket_RocketType4:research_lv_main3>research_lv_main2",
+                "Moves an unlock from one research to another, and un-hides the target research if vanilla hides it. Format " +
+                "unlockedId:fromResearch>toResearch, separated by ';'. Default: Eagle moves from Reusable Launch Vehicles to " +
+                "Superheavy Launch (a research vanilla leaves unused). Keep in step with research.yaml. Empty = off.");
             TreeDisplayParents = Config.Bind("TechTree", "DisplayParents", TreeDisplay.DefaultList,
                 "Where a research is drawn in the research tree, without changing what it requires. Format child>parent, " +
                 "separated by ';': the child is drawn as a branch of the parent instead of under one of its real " +
@@ -216,7 +228,9 @@ namespace SolexOnlyReusables
 
                 if (IsAllowed(id, allowed))
                 {
-                    Plugin.Log.LogInfo(id + ": allowed, keeps vanilla starting tech.");
+                    List<string> lost = RemoveUngrantedVehicles(company, id, vehicleIds);
+                    Plugin.Log.LogInfo(id + ": allowed, keeps its starting launch-vehicle research" +
+                        (lost.Count > 0 ? "; vehicles no research it starts with unlocks were removed: " + string.Join(", ", lost.ToArray()) : "") + ".");
                     continue;
                 }
 
@@ -255,6 +269,43 @@ namespace SolexOnlyReusables
                     unlocksRemoved + " vehicle unlocks." +
                     (existingVehicles > 0 ? " Note: it already owns " + existingVehicles + " of those vehicles in the start save (left in place)." : ""));
             }
+        }
+
+        // Takes back the vehicles in vehicleIds that no research the company starts with unlocks (Eagle for Solex, now
+        // that Superheavy Launch unlocks it). Uses the live research data, which TechTree.Apply has already changed.
+        private static List<string> RemoveUngrantedVehicles(CompanyDataSave company, string id, HashSet<string> vehicleIds)
+        {
+            HashSet<string> granted = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            ResearchDataToSave research = company.researchDataToSave;
+            if (research != null && research.completeResearch != null)
+                foreach (ResearchDefinitionSave s in research.completeResearch)
+                {
+                    if (s == null || s.id == null) continue;
+                    ResearchDefinition rd = null;
+                    try { rd = s; } catch { }
+                    if (rd == null) continue;
+                    foreach (UnlockData u in AllCompaniesRule.UnlocksOf(rd))
+                        if (u.actionUnlock == EActionUnlock.UnlockVehicleType)
+                            foreach (string e in AllCompaniesRule.EntriesOf(u)) granted.Add(e);
+                }
+            List<string> lost = new List<string>();
+            foreach (string v in vehicleIds) if (!granted.Contains(v)) lost.Add(v);
+            if (lost.Count == 0) return lost;
+
+            List<string> unlocked;
+            if (company.dictionaryUnlockData != null &&
+                company.dictionaryUnlockData.TryGetValue(EActionUnlock.UnlockVehicleType, out unlocked) && unlocked != null)
+                unlocked.RemoveAll(delegate (string v) { return v != null && lost.Contains(v); });
+
+            // Also keep them removed on the live company while the game sets up (StripLive).
+            List<KeyValuePair<EActionUnlock, string>> pend;
+            if (!AllCompaniesRule.Pending.TryGetValue(id, out pend))
+            {
+                pend = new List<KeyValuePair<EActionUnlock, string>>();
+                AllCompaniesRule.Pending[id] = pend;
+            }
+            foreach (string v in lost) pend.Add(new KeyValuePair<EActionUnlock, string>(EActionUnlock.UnlockVehicleType, v));
+            return lost;
         }
 
         private static int GetStartYear(SaveGameData data)
@@ -841,7 +892,7 @@ namespace SolexOnlyReusables
     // (Teddit applies research.yaml only after the companies have loaded on the first load after launch).
     internal static class TechTree
     {
-        private static FieldInfo fReq, fShow, fStage, fSub;
+        private static FieldInfo fReq, fShow, fStage, fSub, fUnlockList, fUnlockSingle, fLocked, fLockedUi;
         private static bool done;
 
         private static Dictionary<string, ResearchDefinition> All()
@@ -865,6 +916,10 @@ namespace SolexOnlyReusables
                 fShow = AccessTools.Field(t, "showInTree");
                 fStage = AccessTools.Field(t, "stage");
                 fSub = AccessTools.Field(t, "subStage");
+                fUnlockList = AccessTools.Field(t, "unlockDataList");
+                fUnlockSingle = AccessTools.Field(t, "unlockData");
+                fLocked = AccessTools.Field(t, "isLocked");
+                fLockedUi = AccessTools.Field(t, "isLockedForUI");
             }
             if (fReq == null) return;
             Dictionary<string, ResearchDefinition> all = All();
@@ -894,6 +949,21 @@ namespace SolexOnlyReusables
                 changed.Add(rd.ID + " now requires " + kv[1].Trim());
             }
 
+            foreach (string entry in (Plugin.TreeMoveUnlocks.Value ?? "").Split(';'))
+            {
+                string[] kv = entry.Split(':');
+                string[] ft = kv.Length == 2 ? kv[1].Split('>') : null;
+                if (ft == null || ft.Length != 2) continue;
+                ResearchDefinition from, to;
+                if (!all.TryGetValue(ft[0].Trim(), out from) || !all.TryGetValue(ft[1].Trim(), out to))
+                {
+                    if (!done) Plugin.Log.LogWarning("Tech tree: MoveUnlocks research not found: " + entry.Trim());
+                    continue;
+                }
+                if (MoveUnlock(from, to, kv[0].Trim()))
+                    changed.Add(to.ID + " now unlocks " + kv[0].Trim() + " instead of " + from.ID);
+            }
+
             string swap = (Plugin.TreeSwapRoot.Value ?? "").Trim();
             string[] sw = swap.Split('>');
             if (sw.Length == 2 && fShow != null && fStage != null && fSub != null)
@@ -919,6 +989,56 @@ namespace SolexOnlyReusables
             if (changed.Count > 0) Plugin.Log.LogInfo("Tech tree: " + string.Join("; ", changed.ToArray()) + ".");
         }
 
+        private static bool Unlocks(UnlockData u, string id)
+        {
+            if (u == null || u.actionUnlock == EActionUnlock.None || u.actionUnlock == EActionUnlock.UnlockBonus) return false;
+            if (u.parameter1 == id) return true;
+            return u.id_ComponentOrOther != null && Array.IndexOf(u.id_ComponentOrOther, id) >= 0;
+        }
+
+        // Research completion applies unlockDataList; unlockData is the entry the game's look-ups read first.
+        // Idempotent: returns false when there is nothing left to change.
+        private static bool MoveUnlock(ResearchDefinition from, ResearchDefinition to, string id)
+        {
+            if (fUnlockList == null || fUnlockSingle == null) return false;
+            bool did = false;
+            if (fLocked != null && (bool)fLocked.GetValue(to)) { fLocked.SetValue(to, false); did = true; }
+            if (fLockedUi != null && (bool)fLockedUi.GetValue(to)) { fLockedUi.SetValue(to, false); did = true; }
+
+            UnlockData[] src = fUnlockList.GetValue(from) as UnlockData[];
+            List<UnlockData> keep = new List<UnlockData>(), moved = new List<UnlockData>();
+            if (src != null)
+                foreach (UnlockData u in src) { if (Unlocks(u, id)) moved.Add(u); else keep.Add(u); }
+            UnlockData single = fUnlockSingle.GetValue(from) as UnlockData;
+            if (Unlocks(single, id))
+            {
+                if (moved.Count == 0) moved.Add(single);
+                UnlockData first = null;
+                foreach (UnlockData u in keep) if (u != null && u.actionUnlock != EActionUnlock.None) { first = u; break; }
+                if (first != null) fUnlockSingle.SetValue(from, first);
+                else
+                {
+                    UnlockData none = new UnlockData();
+                    none.actionUnlock = EActionUnlock.None;
+                    fUnlockSingle.SetValue(from, none);
+                }
+                did = true;
+            }
+            if (moved.Count == 0) return did;
+            if (src != null) fUnlockList.SetValue(from, keep.ToArray());
+
+            List<UnlockData> dst = new List<UnlockData>();
+            UnlockData[] cur = fUnlockList.GetValue(to) as UnlockData[];
+            if (cur != null)
+                foreach (UnlockData u in cur)
+                    if (u != null && u.actionUnlock != EActionUnlock.None && !Unlocks(u, id)) dst.Add(u);
+            dst.Add(moved[0]);
+            fUnlockList.SetValue(to, dst.ToArray());
+            UnlockData toSingle = fUnlockSingle.GetValue(to) as UnlockData;
+            if (toSingle == null || toSingle.actionUnlock == EActionUnlock.None) fUnlockSingle.SetValue(to, moved[0]);
+            return true;
+        }
+
         private static bool SameSet(ResearchDefinition[] cur, List<ResearchDefinition> want)
         {
             if (cur == null) return want.Count == 0;
@@ -938,7 +1058,7 @@ namespace SolexOnlyReusables
     {
         internal const string DefaultList =
             "research_lv_upgr1>research_lv_main1@1;research_lv_main3>research_lv_main1@2;" +
-            "research_lv_moduleconstruction>research_lv_main3@1";
+            "research_lv_moduleconstruction>research_lv_main2@1";
 
         private static int depth;
         private static bool resolved;
@@ -1034,11 +1154,16 @@ namespace SolexOnlyReusables
     {
         internal const string DefaultList =
             "module_basemining,module_fuel," +
-            "build_siliconmine,build_co2mine,build_fuelmine,build_hydrogenmine,build_nitrogenmine,build_noblegasmine,build_oxygenmine," +
             "module_construction,build_space_construction,module_space_construction_cargo,build_space_drydock,build_space_fuel," +
-            "module_habitat,build_veh_assembly,module_station_drydock," +
+            "module_habitat,module_station_drydock,module_station_construction," +
             "build_electrolysis,build_fuel,module_station_fuel_prod," +
             "build_power_battery,module_station_power_batery,module_power";
+
+        // Never locked, whatever research.yaml or the vanilla research data says: vanilla's In-Situ Resource Utilization
+        // lists four of the mines as unlocks until Teddit has patched it, and a lock set then would outlive the patch.
+        internal const string DefaultFree =
+            "build_metalmine,build_icemine,build_raremine,build_carbonmine,build_siliconmine,build_co2mine,build_fuelmine," +
+            "build_hydrogenmine,build_nitrogenmine,build_noblegasmine,build_oxygenmine,build_veh_assembly";
 
         internal static float GrantUntil;
         private static float nextScan;
@@ -1104,6 +1229,7 @@ namespace SolexOnlyReusables
 
             HashSet<string> want = StartingTechStripper.ToSet(Plugin.LockFacilities.Value);
             foreach (string id in ResearchUnlockable()) want.Add(id);
+            want.ExceptWith(StartingTechStripper.ToSet(Plugin.LockKeepFree.Value));
 
             int newly = 0;
             List<string> missing = new List<string>();
@@ -1199,8 +1325,9 @@ namespace SolexOnlyReusables
                         foreach (string id in AllCompaniesRule.EntriesOf(u)) unlockable.Add(id);
             }
             List<string> orphans = new List<string>();
+            HashSet<string> free = StartingTechStripper.ToSet(Plugin.LockKeepFree.Value);
             foreach (string id in StartingTechStripper.ToSet(Plugin.LockFacilities.Value))
-                if (!unlockable.Contains(id)) orphans.Add(id);
+                if (!unlockable.Contains(id) && !free.Contains(id)) orphans.Add(id);
             if (orphans.Count > 0)
                 Plugin.Log.LogWarning("Facility locks: no research unlocks " + string.Join(", ", orphans.ToArray()) +
                     " (check TedditMods\\RealisticRockets\\research.yaml). They cannot be built until one does.");

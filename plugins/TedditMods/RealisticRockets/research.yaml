@@ -24,15 +24,41 @@ research_lv_alice:         # ALUMINIUM-ICE ROCKETS
 
 # Reusable boosters do not come out of cheaper assembly lines (Improved Stack Assembly, -20 % build cost): Falcon 9
 # reuse was a propulsive-landing programme. Both now branch off Early Launch Systems.
-research_lv_main3:         # REUSABLE LAUNCH VEHICLES (was: Improved Stack Assembly)
+research_lv_main3:         # REUSABLE LAUNCH VEHICLES (was: Improved Stack Assembly); Falcon only, Eagle moved below
   requirementsResearch:
     - research_lv_main1
+  replaceUnlocks: true
+  unlocks:
+    - action: UnlockVehicleType
+      id: id_Rocket_RocketType3
+
+# Falcon and Eagle are two separate steps: landing a Falcon 9 booster (2015) did not give SpaceX a Super Heavy, which
+# first flew in 2023. Eagle moves to Superheavy Launch, a research vanilla leaves hidden and empty, placed right after
+# Reusable Launch Vehicles at its vanilla cost (4,080,000 work-hours). Solex starts with the first only. The Starting
+# Tech Rules plugin makes the same change itself ([TechTree] MoveUnlocks and Requirements), so that it already holds
+# when a new game's starting tech is edited.
+research_lv_main2:         # SUPERHEAVY LAUNCH (was: hidden, no prerequisite, unlocks nothing)
+  isLocked: false
+  isLockedForUI: false
+  requirementsResearch:
+    - research_lv_main3
+  replaceUnlocks: true
+  unlocks:
+    - action: UnlockVehicleType
+      id: id_Rocket_RocketType4
 
 # Improved Stack Assembly no longer gates anything; it is only -20 % build cost for every rocket. At its vanilla
 # 4,080,000 work-hours (about 8 years at game-start research speed, nearly the cost of Reusable Launch Vehicles)
 # nobody would research it, so it costs what the other early side techs cost (about 2.5 years).
 research_lv_upgr1:         # IMPROVED STACK ASSEMBLY
   workHourToComplete: 1200000   # 4080000 -> 1200000
+
+# Superheavy Launch is the bottleneck of the reusable line: everything after Reusable Launch Vehicles needs it.
+# Improved Reusable Rockets improves Falcon and Eagle alike (-25 % build cost, +25 % build speed), so it comes once
+# both exist.
+research_lv_upgr3:         # IMPROVED REUSABLE ROCKETS (was: Reusable Launch Vehicles)
+  requirementsResearch:
+    - research_lv_main2
 
 # Condor is a fully and rapidly reusable super-heavy, so it needs the mature reuse tech, not just the first one.
 research_lv2_chemadvanced: # CONDOR (was: Polynitrogen Fuel + Reusable Launch Vehicles)
@@ -43,56 +69,32 @@ research_lv2_chemadvanced: # CONDOR (was: Polynitrogen Fuel + Reusable Launch Ve
 # Its bonus only applies to Falcon and Eagle, the reusable rockets; it has nothing to do with aluminium-ice.
 research_lv_moduleconstruction:   # MODULAR ROCKET CONSTRUCTION (was: Aluminium-Ice Rockets + research_lifesup_12)
   requirementsResearch:
-    - research_lv_main3
+    - research_lv_main2
     - research_lifesup_12
 
 # ---------------------------------------------------------------- tech-gated facilities and modules
-# In 2020 nobody had off-world mining, construction or habitats, orbital shipyards or refineries, or
+# In 2020 nobody had off-world mining modules, construction or habitats, orbital shipyards or refineries, or
 # industrial-scale RTGs and batteries, so these need research. Free from the start: research lab,
-# observatory, probe, space telescope module.
+# observatory, probe, space telescope module, and (as in vanilla) every ground mine and extractor and the vehicle
+# assembly: their realistic staff and build costs (facilities.yaml) already make them hard to use early. The Starting
+# Tech Rules plugin keeps those unlocked ([FacilityLocks] KeepFree), so no research may list them here.
 # Content that vanilla keeps locked with nothing unlocking it stays hidden and is not listed here: the "big"
 # mining bases, the single-resource metal/ice/rare-metal mining modules, the resource release stations, and the
 # Earth helium-3 and fissile facilities.
 
 research_mine_1:           # IN-SITU RESOURCE UTILIZATION: the multi-resource mining module and the mobile refinery
-  replaceUnlocks: true       # (its four mines moved to Regolith Sifting)
+  replaceUnlocks: true       # (the four mines it lists in vanilla are free, as they were in practice)
   unlocks:
     - action: UnlockFacility
       id: module_basemining  # also still unlocked by Automated Fissile Extraction, as in vanilla
     - action: UnlockFacility
       id: module_fuel
 
-research_mine_2:           # REGOLITH SIFTING: every ground mine and extractor (keeps its mining-efficiency bonus)
-  replaceUnlocks: false
-  unlocks:
-    - action: UnlockFacility
-      id: build_metalmine
-    - action: UnlockFacility
-      id: build_icemine
-    - action: UnlockFacility
-      id: build_raremine
-    - action: UnlockFacility
-      id: build_carbonmine
-    - action: UnlockFacility
-      id: build_siliconmine
-    - action: UnlockFacility
-      id: build_co2mine
-    - action: UnlockFacility
-      id: build_fuelmine
-    - action: UnlockFacility
-      id: build_hydrogenmine
-    - action: UnlockFacility
-      id: build_nitrogenmine
-    - action: UnlockFacility
-      id: build_noblegasmine
-    - action: UnlockFacility
-      id: build_oxygenmine
-
 # The Colonization branch now starts with Modular Microgravity Infrastructure (given to every company except Solex
 # at the start, together with a station core in Earth orbit: facility_placements.yaml) instead of Planetary
 # Habitats (nobody starts with it). The Starting Tech Rules plugin sets the same prerequisites itself ([TechTree] in
 # its config) and makes the station tech the branch root of the tree.
-research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE: branch root; station core, solar and battery modules
+research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE: branch root; station core, habitat, solar and battery modules
   requirementsResearch:
     - research_category_lifesup
   replaceUnlocks: false
@@ -101,6 +103,9 @@ research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE: branch root; s
       id: module_station_power_solar
     - action: UnlockFacility
       id: module_station_power_batery
+    - action: UnlockFacility
+      id: module_station_habitat       # Habitat Module: crew quarters are part of every modular station (Zvezda, Tianhe).
+                                       # On-Site 3D Printing still lists it too, as in vanilla; it comes later in this branch.
 
 research_lifesup_9:        # PLANETARY HABITATS: behind the station tech; leads to Regolith Shielding and On-Site 3D Printing
   requirementsResearch:      # (construction equipment for building on other bodies)
@@ -132,17 +137,15 @@ research_lifesup_6:        # IMPROVED ATMOSPHERE RECYCLING
     - action: UnlockFacility
       id: module_habitat
 
-research_lifesup_12:       # ON-SITE 3D PRINTING: new vehicle assembly buildings
+research_lifesup_14:       # IN-ORBIT PRODUCTION: both station construction modules
   replaceUnlocks: false
   unlocks:
     - action: UnlockFacility
-      id: build_veh_assembly
-
-research_lifesup_14:       # IN-ORBIT PRODUCTION
-  replaceUnlocks: false
-  unlocks:
+      id: module_station_drydock           # Spacecraft Construction Module (already here in vanilla)
     - action: UnlockFacility
-      id: module_station_drydock
+      id: module_station_construction      # Construction Module: free in vanilla (no research lists it). It makes a
+                                           # station a building site (construction equipment ability), which no
+                                           # station of 2020 was: the ISS was assembled from finished modules.
 
 research_chem_main4:       # HYDROLOX: water electrolysis and propellant production on the ground
   replaceUnlocks: false

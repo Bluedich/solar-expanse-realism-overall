@@ -89,7 +89,12 @@ look for in the logs:
   reverted the hydrolox fix).
 - **Tech gating:** facilities nobody had in 2020 are locked behind research. The mapping lives in
   `research.yaml` and the SolexOnlyReusables README. Modular Microgravity Infrastructure is the Colonization
-  root. The agencies start with it and with a station core in Earth orbit; Solex does not.
+  root. The agencies start with it and with a station core in Earth orbit; Solex does not. Ground mines,
+  extractors and the vehicle assembly are **not** gated (the user reverted that): their realistic staff and
+  costs are the early-game brake.
+- **Falcon and Eagle are separate research:** Reusable Launch Vehicles (Falcon), then Superheavy Launch
+  (`research_lv_main2`, Eagle). Solex starts with the first only. Superheavy Launch gates the rest of the
+  reusable line (Improved Reusable Rockets, Modular Rocket Construction, and so Condor).
 
 ## Git
 

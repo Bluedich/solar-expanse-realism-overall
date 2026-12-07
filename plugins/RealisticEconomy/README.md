@@ -52,7 +52,7 @@ Contract rewards end up higher than real ones, because vanilla is generous.
 
 | Resource | Vanilla | Now | Basis |
 |---|---|---|---|
-| Fuel (propellant) | 70 | **400** | Falcon 9 propellant ~$400/t (RP-1 ~$1,500, LOX ~$150, methane ~$400) |
+| Fuel (propellant) | 70 | **400** | One price for every mix, oxidizer included (see below) |
 | Oxygen | 50 | **150** | bulk LOX |
 | Hydrogen | 100 | **3,000** | industrial ~$1,500–2,000, liquefied ~$4,000–6,000 |
 | Nitrogen | 100 | **100** | bulk LN2 |
@@ -75,6 +75,19 @@ Contract rewards end up higher than real ones, because vanilla is generous.
 
 Energy is left alone because its units are unclear.
 
+**Fuel is the blended price of a propellant mix, not the price of the fuel alone.** The game has one "fuel"
+resource for every chemical rocket and ship, and it stands for fuel plus oxidizer. Most of that mass is
+liquid oxygen, which is cheap (about $150/t):
+
+| Mix | Fuel alone | Oxidizer : fuel | Blended |
+|---|---|---|---|
+| Methalox (Starship) | methane ~$400/t | 3.55 : 1 | ~$210/t |
+| Kerolox (Falcon 9, Soyuz) | RP-1 ~$700–1,500/t | 2.3–2.6 : 1 | ~$300–530/t |
+| Hydrolox (Delta IV, SLS core, Centaur) | LH2 ~$3,000–6,000/t | ~6 : 1 | ~$600–1,000/t |
+
+$400/t sits in the kerolox range, above methalox and below hydrolox. A Falcon launch (520 t) then burns
+$208k of propellant; SpaceX quotes $200–300k for a Falcon 9.
+
 **Helium-3 is the one deliberate exception.** Real fusion-economy estimates are $1–5B per tonne. But the
 game's He-3 mines produce thousands of times more than a real lunar mine could, and gas giants have huge,
 fast deposits. At a real price, one He-3 mine would earn $500M a day and swamp the whole economy. At
@@ -87,15 +100,18 @@ per-flight fee on every launch, for refurbishment, expended parts and operations
 
 | Rocket | Build | Fee per flight | Propellant, full launch | $/t to orbit | Vanilla $/t | Change | Propellant share |
 |---|---|---|---|---|---|---|---|
-| Sparrow | $40M | — | $84k (210 t) | 4.0M | 2,050 | x1,955 | 0.2 % |
-| Hawk | $150M | — | $200k (500 t) | 6.0M | 295 | x20,400 | 0.1 % |
-| Falcon | $50M | $15M | $160k (400 t) | 0.76M | 667 | x1,136 | 1 % |
+| Sparrow | $40M | — | $112k (280 t) | 4.0M | 2,050 | x1,955 | 0.3 % |
+| Hawk | $150M | — | $250k (625 t) | 6.0M | 295 | x20,400 | 0.2 % |
+| Falcon | $50M | $15M | $208k (520 t) | 0.76M | 667 | x1,136 | 1.4 % |
 | Eagle | $90M | $18M | $18M (45,000 t) | 24k | 263 | x91 | 50 % |
 | Pelican | $320M (auto) | $18.4M | $9M (3,000 t H2) | 23k | 250 | x91 | 33 % |
 | Magpie | $660M (auto) | $29.5M | $14.4M | 11k | 120 | x91 | 33 % |
 | Teratorn | $1.8B (auto) | $92M | $45M | 6.9k | 75 | x91 | 33 % |
 | Condor | $2.0B (auto) | $10M | $12M (30,000 t) | 14.7k | 70 | x210 | 55 % |
 | Al-Ice (small / heavy) | $10M / $25M (auto) | — | — | 250k | 125 | x2,000 | — |
+
+The player's rockets burn that whole load on every launch, full or not (launch rule `LvFullTanks` in
+Realistic Spacecraft; Eagle burns at least a tenth of it, one launch without the tanker flights).
 
 "auto" means MoneyScale × vanilla build cost. Vanilla $/t counts the hardware of expendables and only the
 fuel of reusables.

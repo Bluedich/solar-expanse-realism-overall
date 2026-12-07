@@ -8,10 +8,14 @@
 #   - launch pad: 400 t instead of 120 t.
 # Money: the Realistic Economy plugin adds a money cost so the total build cost stays MoneyScale x the
 # vanilla cost; cheaper materials therefore mean more of the price is labour and equipment.
+# Workers: needWorkersToWork is the realistic on-site staff at the game's output, with remote operation
+# from Earth (WORKERS table in tools/gen_recipes.py; reasoning in the README). Facilities without the
+# line keep their vanilla value.
 # Test/placeholder entries are left alone.
 
 # ---- assembly: vehicle assembly building: steel hall, cranes
 build_veh_assembly:                # Vehicle Assembly. was: steel 200 raremetal 50
+  needWorkersToWork: 1000   # vanilla 10
   buildResources:
     id_resource_steel: 175
     id_resource_metal: 38
@@ -44,6 +48,7 @@ build_power_battery:               # Batteries. was: raremetal 40 steel 30 chips
 
 # ---- beam: power beaming: phased-array electronics, optics, GaAs/GaN
 module_station_power_receiver:     # Power Receiver Module. was: steel 50 glass 50 raremetal 10
+  needWorkersToWork: 0      # vanilla 5
   buildResources:
     id_resource_metal: 52
     id_resource_steel: 30
@@ -52,6 +57,7 @@ module_station_power_receiver:     # Power Receiver Module. was: steel 50 glass 
     id_resource_raremetal: 15
     id_resource_silicon: 7.5
 module_station_power_transfer:     # Power Emitter Module. was: steel 50 glass 60
+  needWorkersToWork: 0      # vanilla 5
   buildResources:
     id_resource_metal: 52
     id_resource_steel: 30
@@ -60,6 +66,7 @@ module_station_power_transfer:     # Power Emitter Module. was: steel 50 glass 6
     id_resource_raremetal: 15
     id_resource_silicon: 7.5
 build_power_receiver:              # Remote Power Receiver. was: glass 130 steel 50 raremetal 20
+  needWorkersToWork: 5      # vanilla 0
   buildResources:
     id_resource_metal: 70
     id_resource_steel: 40
@@ -76,6 +83,7 @@ build_power_receiver_orbit:        # Orbital Power Receiver. was: glass 130 stee
     id_resource_raremetal: 20
     id_resource_silicon: 10
 build_power_transfer:              # Remote Power Emitter. was: glass 100 chips 20 alloy 80 steel 150
+  needWorkersToWork: 10     # vanilla 0
   buildResources:
     id_resource_metal: 122
     id_resource_steel: 70
@@ -135,6 +143,7 @@ build_asteroid_engine_facility:    # Build_Asteroid_Engine_Facility. was: steel 
 
 # ---- elevator: space elevator: carbon-composite tether, climbers, anchor
 build_launch_elevator:             # Space Elevator. was: plastic 100000 alloy 10000 steel 40000
+  needWorkersToWork: 800    # vanilla 50
   buildResources:
     id_resource_plastic: 97500
     id_resource_steel: 22500
@@ -145,6 +154,7 @@ build_launch_elevator:             # Space Elevator. was: plastic 100000 alloy 1
 
 # ---- emlaunch: electromagnetic launcher: conductors, magnets, power electronics
 build_launch_magnetic_catapult:    # Electromagnetic Catapult. was: steel 500 chips 100 raremetal 300
+  needWorkersToWork: 60     # vanilla 20
   buildResources:
     id_resource_steel: 450
     id_resource_metal: 180
@@ -152,6 +162,7 @@ build_launch_magnetic_catapult:    # Electromagnetic Catapult. was: steel 500 ch
     id_resource_chips: 90
     id_resource_alloy: 45
 build_launch_magrails:             # Magnetic Launch Rails. was: steel 300 chips 200 raremetal 100
+  needWorkersToWork: 60     # vanilla 20
   buildResources:
     id_resource_steel: 300
     id_resource_metal: 120
@@ -159,6 +170,7 @@ build_launch_magrails:             # Magnetic Launch Rails. was: steel 300 chips
     id_resource_chips: 60
     id_resource_alloy: 30
 build_launch_massdriver:           # Stationary Mass Driver. was: steel 300 chips 40 raremetal 50
+  needWorkersToWork: 60     # vanilla 0
   buildResources:
     id_resource_steel: 195
     id_resource_metal: 78
@@ -168,6 +180,7 @@ build_launch_massdriver:           # Stationary Mass Driver. was: steel 300 chip
 
 # ---- fab: electronics fab: cleanroom glass, tools, electronics
 module_station_electronic_prod:    # Electronics Module. was: steel 100 chips 10
+  needWorkersToWork: 80     # vanilla 10
   buildResources:
     id_resource_steel: 60
     id_resource_metal: 30
@@ -177,6 +190,7 @@ module_station_electronic_prod:    # Electronics Module. was: steel 100 chips 10
     id_resource_alloy: 7.5
     id_resource_silicon: 3.0
 build_electronicsfactory:          # Electronics Factory. was: steel 200 chips 10
+  needWorkersToWork: 80     # vanilla 40
   buildResources:
     id_resource_steel: 84
     id_resource_metal: 42
@@ -197,6 +211,7 @@ build_electronicsfactory_big:      # Electronics Factory. was: steel 200000 chip
 
 # ---- farm: greenhouse: glass and polymer film, LED lighting
 module_station_farm:               # Agriculture Module. was: steel 50
+  needWorkersToWork: 8      # vanilla 5
   buildResources:
     id_resource_glass: 21
     id_resource_plastic: 15
@@ -204,6 +219,7 @@ module_station_farm:               # Agriculture Module. was: steel 50
     id_resource_metal: 9.0
     id_resource_chips: 1.8
 build_earthfarm:                   # Agricultural Complex. was: steel 200 chips 50 glass 100 plastic 200
+  needWorkersToWork: 20     # vanilla 100
   buildResources:
     id_resource_glass: 192
     id_resource_plastic: 138
@@ -211,6 +227,7 @@ build_earthfarm:                   # Agricultural Complex. was: steel 200 chips 
     id_resource_metal: 82
     id_resource_chips: 16
 build_farm:                        # Hydroponic Farm. was: metal 50
+  needWorkersToWork: 8      # vanilla 5
   buildResources:
     id_resource_glass: 18
     id_resource_plastic: 12
@@ -234,6 +251,7 @@ build_terraform_space_shade:       # Orbital Shade. was: steel 13000 plastic 600
 
 # ---- fuelcell: fuel-cell plant: platinum-group catalysts, membranes
 build_power_hydrogen:              # Hydrogen Power Plant. was: steel 500 chips 70
+  needWorkersToWork: 12     # vanilla 150
   buildResources:
     id_resource_steel: 285
     id_resource_metal: 114
@@ -244,6 +262,7 @@ build_power_hydrogen:              # Hydrogen Power Plant. was: steel 500 chips 
 
 # ---- fusion: fusion plant: steel, alloy, superconducting magnets
 module_station_power_fusion:       # Fusion Reactor Module. was: steel 90 alloy 20 chips 20
+  needWorkersToWork: 40     # vanilla 15
   buildResources:
     id_resource_steel: 81
     id_resource_alloy: 36
@@ -252,6 +271,7 @@ module_station_power_fusion:       # Fusion Reactor Module. was: steel 90 alloy 
     id_resource_chips: 9.0
     id_resource_plastic: 5.4
 build_power_fusion:                # Fusion Reactor. was: steel 300 alloy 550 chips 300
+  needWorkersToWork: 400    # vanilla 200
   buildResources:
     id_resource_steel: 518
     id_resource_alloy: 230
@@ -310,6 +330,7 @@ build_oxygen_deposition:           # Oxygen Release Station. was: metal 125
     id_resource_glass: 6.2
     id_resource_chips: 2.5
 build_co2mine:                     # Carbon Dioxide Extractor. was: metal 125
+  needWorkersToWork: 4      # vanilla 5
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -318,6 +339,7 @@ build_co2mine:                     # Carbon Dioxide Extractor. was: metal 125
     id_resource_glass: 6.2
     id_resource_chips: 2.5
 build_fuelmine:                    # Fuel Extractor. was: metal 125
+  needWorkersToWork: 4      # vanilla 5
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -350,6 +372,7 @@ build_he3mine_big:                 # Build_He3Mine_Big. was: metal 1250
     id_resource_glass: 62
     id_resource_chips: 25
 build_hydrogenmine:                # Hydrogen Extractor. was: metal 125
+  needWorkersToWork: 4      # vanilla 5
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -358,6 +381,7 @@ build_hydrogenmine:                # Hydrogen Extractor. was: metal 125
     id_resource_glass: 6.2
     id_resource_chips: 2.5
 build_nitrogenmine:                # Nitrogen Extractor. was: metal 125
+  needWorkersToWork: 4      # vanilla 5
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -366,6 +390,7 @@ build_nitrogenmine:                # Nitrogen Extractor. was: metal 125
     id_resource_glass: 6.2
     id_resource_chips: 2.5
 build_noblegasmine:                # Noble Gas Extractor. was: metal 125
+  needWorkersToWork: 4      # vanilla 5
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -382,6 +407,7 @@ build_noblegasmine_big:            # Noble Gas Extractor. was: metal 125
     id_resource_glass: 6.2
     id_resource_chips: 2.5
 build_oxygenmine:                  # Oxygen Extractor. was: metal 125
+  needWorkersToWork: 4      # vanilla 5
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -546,6 +572,7 @@ build_uran_deposition:             # Uran Release Station. was: metal 125
     id_resource_alloy: 7.5
     id_resource_chips: 1.2
 build_carbonmine:                  # Carbon Mine. was: metal 125
+  needWorkersToWork: 4      # vanilla 5
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -560,6 +587,7 @@ build_carbonmine_big:              # Carbon Mine. was: metal 1250
     id_resource_alloy: 75
     id_resource_chips: 12
 build_earthmine:                   # Mining Facility. was: metal 100 chips 10
+  needWorkersToWork: 12     # vanilla 0
   buildResources:
     id_resource_steel: 72
     id_resource_metal: 22
@@ -567,6 +595,7 @@ build_earthmine:                   # Mining Facility. was: metal 100 chips 10
     id_resource_alloy: 6.6
     id_resource_chips: 1.1
 build_icemine:                     # Water Ice Extractor. was: metal 125
+  needWorkersToWork: 4      # vanilla 5
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -581,6 +610,7 @@ build_icemine_big:                 # Water Ice Extractor. was: metal 1250
     id_resource_alloy: 75
     id_resource_chips: 12
 build_metalmine:                   # Metal Mining Base. was: metal 125
+  needWorkersToWork: 6      # vanilla 5
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -595,6 +625,7 @@ build_metalmine_big:               # Metal Mining Base. was: metal 125
     id_resource_alloy: 7.5
     id_resource_chips: 1.2
 build_raremine:                    # Rare Metal Extractor. was: metal 125
+  needWorkersToWork: 12     # vanilla 5
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -609,6 +640,7 @@ build_raremine_big:                # Rare Metal Extractors. was: metal 1250
     id_resource_alloy: 75
     id_resource_chips: 12
 build_siliconmine:                 # Silicon Mine. was: metal 125
+  needWorkersToWork: 4      # vanilla 5
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -623,6 +655,7 @@ build_siliconmine_big:             # Silicon Mine. was: metal 1250
     id_resource_alloy: 75
     id_resource_chips: 12
 build_uranmine:                    # Fissiles Mine. was: metal 125
+  needWorkersToWork: 20     # vanilla 10
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -745,6 +778,7 @@ build_earthnuke:                   # Fissile Extraction Facility. was: metal 200
 
 # ---- observatory: observatory: mirror glass, mount, instruments
 build_observatory:                 # Observatory. was: steel 40 glass 50 chips 10
+  needWorkersToWork: 20     # vanilla 5
   buildResources:
     id_resource_steel: 40
     id_resource_glass: 35
@@ -796,6 +830,7 @@ module_space_construction_cargo:   # Orbital Construction. was: steel 100 chips 
     id_resource_alloy: 8.0
     id_resource_chips: 7.0
 module_station_construction:       # Construction Module. was: steel 50 chips 10
+  needWorkersToWork: 2      # vanilla 5
   buildResources:
     id_resource_metal: 34
     id_resource_steel: 22
@@ -803,6 +838,7 @@ module_station_construction:       # Construction Module. was: steel 50 chips 10
     id_resource_alloy: 6.0
     id_resource_chips: 5.3
 module_station_drydock:            # Spacecraft Construction Module. was: steel 80 plastic 20 chips 10
+  needWorkersToWork: 2500   # vanilla 10
   buildResources:
     id_resource_metal: 68
     id_resource_steel: 45
@@ -828,6 +864,7 @@ build_outpost:                     # Outpost. was: metal 40 supply 10
 
 # ---- pad: launch pad: steel structure, refractory flame deflector
 build_launch_pad:                  # Launch Pad. was: metal 120
+  needWorkersToWork: 100    # vanilla 0
   buildResources:
     id_resource_steel: 320
     id_resource_metal: 32
@@ -864,6 +901,7 @@ build_space_fuel:                  # Orbital Fuel Refinery. was: metal 10 rareme
     id_resource_glass: 1.2
     id_resource_chips: 0.8
 module_station_fuel_prod:          # Fuel Production Module. was: steel 50 raremetal 10
+  needWorkersToWork: 8      # vanilla 5
   buildResources:
     id_resource_steel: 42
     id_resource_metal: 11
@@ -873,6 +911,7 @@ module_station_fuel_prod:          # Fuel Production Module. was: steel 50 rarem
     id_resource_glass: 2.2
     id_resource_chips: 1.5
 build_co2_splitting:               # Co2 Electrolysis. was: metal 50
+  needWorkersToWork: 6      # vanilla 10
   buildResources:
     id_resource_steel: 28
     id_resource_metal: 7.5
@@ -882,6 +921,7 @@ build_co2_splitting:               # Co2 Electrolysis. was: metal 50
     id_resource_glass: 1.5
     id_resource_chips: 1.0
 build_electrolysis:                # Electrolysis Plant. was: metal 50
+  needWorkersToWork: 6      # vanilla 10
   buildResources:
     id_resource_steel: 28
     id_resource_metal: 7.5
@@ -900,6 +940,7 @@ build_electrolysis_big:            # Electrolysis Plant. was: metal 50000
     id_resource_glass: 1500
     id_resource_chips: 1000
 build_fuel:                        # Fuel Refinery. was: metal 50 raremetal 10
+  needWorkersToWork: 8      # vanilla 5
   buildResources:
     id_resource_steel: 34
     id_resource_metal: 9.0
@@ -918,6 +959,7 @@ build_fuel_big:                    # Fuel Refinery. was: metal 50000 raremetal 1
     id_resource_glass: 1800
     id_resource_chips: 1200
 build_polymerproduction:           # Polymers Production. was: steel 200
+  needWorkersToWork: 8      # vanilla 20
   buildResources:
     id_resource_steel: 112
     id_resource_metal: 30
@@ -956,6 +998,7 @@ build_space_atmoscoop:             # Orbital Gas Extractor. was: steel 150 plast
 
 # ---- smelter: furnace: steel, refractory alloy
 build_alloysmelting:               # Alloy Smelting. was: metal 300
+  needWorkersToWork: 15     # vanilla 10
   buildResources:
     id_resource_steel: 165
     id_resource_metal: 60
@@ -972,6 +1015,7 @@ build_alloysmelting_big:           # Alloy Smelting. was: metal 300000
     id_resource_raremetal: 9000
     id_resource_chips: 6000
 build_exoticalloy:                 # Exotic Alloy Production. was: steel 300 chips 20 raremetal 50
+  needWorkersToWork: 20     # vanilla 20
   buildResources:
     id_resource_steel: 204
     id_resource_metal: 74
@@ -988,6 +1032,7 @@ build_exoticalloy_big:             # Exotic Alloy Production. was: steel 300000 
     id_resource_raremetal: 11100
     id_resource_chips: 7400
 build_glass:                       # Glass Kiln. was: steel 300
+  needWorkersToWork: 12     # vanilla 10
   buildResources:
     id_resource_steel: 165
     id_resource_metal: 60
@@ -1006,6 +1051,7 @@ build_glass_big:                   # Glass Kiln. was: steel 300000
 
 # ---- solar: PV farm: cover glass, aluminium frames, silicon cells, inverters
 build_power_solar:                 # Solar Array. was: glass 50 steel 10
+  needWorkersToWork: 1      # vanilla 2
   buildResources:
     id_resource_glass: 24
     id_resource_metal: 18
@@ -1097,6 +1143,7 @@ module_power:                      # Radioisotope Generator. was: alloy 70 chips
     id_resource_chips: 1.0
     id_resource_raremetal: 1.0
 module_station_power_nuke:         # Nuclear Reactor Module. was: steel 90 alloy 10 chips 10
+  needWorkersToWork: 20     # vanilla 15
   buildResources:
     id_resource_alloy: 52
     id_resource_metal: 38
@@ -1107,6 +1154,7 @@ module_station_power_nuke:         # Nuclear Reactor Module. was: steel 90 alloy
 
 # ---- space_solar: space solar array: silicon cells, aluminium structure, electronics
 module_station_power_solar:        # Solar Power Module. was: steel 20 glass 50
+  needWorkersToWork: 1      # vanilla 2
   buildResources:
     id_resource_metal: 36
     id_resource_silicon: 22
@@ -1116,6 +1164,7 @@ module_station_power_solar:        # Solar Power Module. was: steel 20 glass 50
 
 # ---- spin: kinetic launcher: steel vacuum chamber, composite arm
 build_launch_spin:                 # Rotary Launcher. was: steel 300 chips 20
+  needWorkersToWork: 60     # vanilla 20
   buildResources:
     id_resource_steel: 224
     id_resource_plastic: 32
@@ -1168,6 +1217,7 @@ module_hubel_telescope:            # Space Telescope. was: steel 10 glass 30 chi
 
 # ---- thermal: thermal power plant: steel boilers and turbines
 build_power_carbon:                # Carbon Power Plant. was: steel 730
+  needWorkersToWork: 60     # vanilla 200
   buildResources:
     id_resource_steel: 569
     id_resource_alloy: 58
@@ -1175,6 +1225,7 @@ build_power_carbon:                # Carbon Power Plant. was: steel 730
     id_resource_chips: 22
     id_resource_plastic: 22
 build_power_chemical:              # Chemical Reactor. was: steel 400 alloy 300 chips 50
+  needWorkersToWork: 12     # vanilla 100
   buildResources:
     id_resource_steel: 585
     id_resource_alloy: 60
@@ -1189,6 +1240,7 @@ build_power_fuel_big:              # Power Plant. was: steel 200000
     id_resource_chips: 6000
     id_resource_plastic: 6000
 build_power_geothermal:            # Geothermal Power. was: steel 400 alloy 250 chips 100
+  needWorkersToWork: 20     # vanilla 100
   buildResources:
     id_resource_steel: 585
     id_resource_alloy: 60
@@ -1205,6 +1257,7 @@ build_power_geothermal_big:        # Geothermal Power. was: steel 200000
 
 # ---- wind: wind turbine: steel tower, composite blades, rare-earth magnets
 build_power_wind:                  # Wind Power. was: steel 80
+  needWorkersToWork: 1      # vanilla 2
   buildResources:
     id_resource_steel: 64
     id_resource_plastic: 9.6

@@ -73,7 +73,7 @@ namespace RealisticEconomy
         private static readonly string[][] DefaultLvCosts =
         {
             new[] { "id_Rocket_RocketType1", "40000000, 0",
-                "Sparrow, expendable (Soyuz-2 / Atlas V 401 class, real $35-80M). Full launch: + 210 t of fuel ($84k). ~$4M per tonne." },
+                "Sparrow, expendable (Soyuz-2 / Atlas V 401 class, real $35-80M). Each launch: + 280 t of fuel ($112k). ~$4M per tonne." },
             new[] { "id_Rocket_RocketType7", "150000000, 0",
                 "Hawk, expendable heavy (Atlas V 551 ~$150M, Delta IV Heavy ~$350M). ~$6M per tonne." },
             new[] { "id_Rocket_RocketType3", "50000000, 15000000",
