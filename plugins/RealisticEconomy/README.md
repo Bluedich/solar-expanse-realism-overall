@@ -173,6 +173,34 @@ A satellite registers its capacity with its body when it is loaded or placed. Bo
 periodic scaling pass on the first load after launching the game, so a prefix on
 `CommSatFacility.OnAfterLoadState` and `set_Enabled` sets the descriptor first.
 
+## Funding
+
+The player's company receives a yearly budget, paid a little every day. Space agencies live on public
+budgets, not on contracts alone, and those budgets differ a lot and move over time.
+
+Billions of 2020 dollars a year, **space-relevant spending only**: science, exploration, human spaceflight,
+launcher and technology R&D, communications satellites.
+
+| Company | 2020 | 2026 | Real change | Basis |
+|---|---|---|---|---|
+| NASA | 18.5 | 16 | −14 % | published budgets |
+| CNSA (China) | 5 | 8.5 | +70 % | rough estimate |
+| Solex (SpaceX) | 4 | 7 | +75 % | non-Starlink revenue plus investment in Starship development |
+| ESA | 4 | 3.6 | −10 % | published budgets |
+| Roscosmos | 3.5 | 2.5 | −30 % | rough estimate |
+
+- **Agencies:** the midpoint of the nominal and PPP budgets, with navigation, Earth observation, military,
+  aeronautics and overhead removed.
+- **Solex:** Starlink revenue is left out because communication satellites earn it in game.
+- **Over time:** the amount changes linearly between two years of the schedule. It stays flat before the
+  first year and after the last (nobody knows the 2040 budgets; add years in the config to change that).
+- **Not multiplied by MoneyScale.** These are real dollars, like rocket and satellite prices.
+  `[Funding] Scale` multiplies them all if they prove too generous: NASA's $18.5B a year is more than its
+  $12B starting money, and about 80 times the cost of running research.
+- **Player only.** AI companies have infinite money, and their income figure feeds their pricing decisions.
+- **In the UI:** the funding is part of the monthly balance and has its own "Funding" row in the balance
+  tooltip (English only). Nothing is stored in the save: the amount is computed from the game date.
+
 ## Build costs (facilities, ships, ship parts)
 
 **Total cost = 2000 × the vanilla cost** (vanilla materials at vanilla prices). The materials, which now
@@ -250,6 +278,9 @@ existing values when defaults change, so the file was updated by hand for the ×
 | `[CommSats] IncomePerHumanPerMonth` | 100 | Monthly income per person served. |
 | `[CommSats] MarketSize` | 100000000 | People served at the full price, per company and body. Income stops growing at 5× this. |
 | `[CommSats] UpkeepPerDay` | 40000 | Upkeep of one unit in orbit. |
+| `[Funding] Enabled` | true | Pay the player's company its yearly budget. |
+| `[Funding] Scale` | 1 | Multiplies every funding amount. |
+| `[Funding] <company id>` (`NASA` or `id_company_NASA`) | see table | `year: billions a year, year: billions a year, ...` Empty = no funding. |
 
 ## UI fixes included
 
@@ -258,6 +289,10 @@ existing values when defaults change, so the file was updated by hand for the ×
 - **Build costs** use the game's short format ("$40M") instead of a raw number.
 - **Negative amounts** (a monthly deficit) are abbreviated like positive ones. The game printed them in
   full through a 32-bit integer, which overflowed below −$2.1B.
+- **Income rows in the balance tooltip** (funding, communication satellites, colonists, other) use the
+  short format ("$1.52B") like the expense rows. The game printed them as raw integers.
+- **Market offers** show the price per unit in the short format ("20M") instead of a raw integer
+  (postfix on `OfferUIRow.SetData`).
 - **Diagnostics:** the monthly balance breakdown is written to `LogOutput.log` (at most once a minute),
   and every value changed is listed in `BepInEx\RealisticEconomy_changes.txt`.
 
@@ -284,5 +319,9 @@ existing values when defaults change, so the file was updated by hand for the ×
 - Transpilers on `Contract.GiveRewards`, `ContractWindowInfo.SetData`,
   `PopUpWindowYesNo.ForContractSetRewards` (rewards) and `ResourcePrice.ToStringTranslation` (cost text).
 - Prefix on `MyExtensions.ToPostfixString(float, ...)`: negative numbers.
+- Funding: postfix on `ObjectInfoManager.CalculateMaintenanceCostsAndIncomePerDay` adds it to the income the
+  daily settlement (`EconomySystem.OnEachDayChange`) pays, so it arrives before the costs are charged.
+  Postfixes on `UIManager.UpdateUpkeepAndIncome` and `UpdateUpkeepAndIncomeTooltip` put it in the monthly
+  balance and give it its own tooltip row.
 
 **Build.** `src\build.ps1` uses the .NET Framework C# compiler (C# 5) that ships with Windows.

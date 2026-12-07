@@ -17,6 +17,7 @@
 //   research cost per day, fixed costs    Economic.researchCostPerDay, EconomySystem.constCostsPerMonth
 //   colonist income                       Economic.humanDailyMoneyProduction
 //   (communication satellites use real Starlink prices instead: Econ.ApplyCommSat, [CommSats] in the config)
+//   (funding is in real dollars too: a yearly budget per company that follows a schedule by date, [Funding])
 //   overdraft limit                       MoneyController.maxDebit
 //   price of recruiting humans            "human" market resource (optional)
 //   building facilities / ships / parts   total cost = x times the vanilla cost (vanilla materials at
@@ -61,6 +62,8 @@ namespace RealisticEconomy
         internal static ConfigEntry<bool> CommSatEnabled;
         internal static ConfigEntry<float> CommSatBuildCost, CommSatUpkeep, CommSatIncome, CommSatMarket;
         internal static ConfigEntry<int> CommSatCapacity;
+        internal static ConfigEntry<bool> FundingEnabled;
+        internal static ConfigEntry<float> FundingScale;
 
         // id -> (build cost or NaN for automatic, per-flight fee)
         internal static readonly Dictionary<string, double[]> LvCosts = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
@@ -149,6 +152,19 @@ namespace RealisticEconomy
                 if (v != null) LvCosts[d[0]] = v;
             }
 
+            FundingEnabled = Config.Bind("Funding", "Enabled", true,
+                "Pay the player's company a yearly budget, a little every day. It appears as 'Funding' in the monthly balance. " +
+                "AI companies are not funded (the game gives them infinite money).");
+            FundingScale = Config.Bind("Funding", "Scale", 1f,
+                "Multiplies every funding amount. 1 = the real budgets below; lower it if funding makes the game too easy.");
+            foreach (string[] d in Funding.Defaults)
+            {
+                ConfigEntry<string> e = Config.Bind("Funding", d[0], d[1],
+                    d[2] + "  Format: year: billions of dollars a year, ... The amount changes linearly between two years " +
+                    "and stays flat before the first and after the last. Empty = no funding.");
+                Funding.Parse(d[0], e.Value);
+            }
+
             if (!Enabled.Value)
             {
                 Log.LogInfo(Name + " " + Version + " is disabled in its config.");
@@ -160,7 +176,8 @@ namespace RealisticEconomy
             Type[] patches = { typeof(ApplyPatch), typeof(NewGameMoneyPatch), typeof(LaunchFeePatch),
                                typeof(RewardPayoutPatch), typeof(RewardWindowPatch), typeof(RewardPopupPatch),
                                typeof(NegativeNumberFormatPatch), typeof(BuildCostTextPatch), typeof(UpkeepLogPatch),
-                               typeof(CommSatLoadPatch) };
+                               typeof(CommSatLoadPatch), typeof(FundingIncomePatch), typeof(FundingBalancePatch),
+                               typeof(FundingTooltipPatch), typeof(OfferPriceTextPatch) };
             foreach (Type p in patches)
             {
                 try { h.PatchAll(p); }
@@ -959,6 +976,9 @@ namespace RealisticEconomy
                         FieldInfo fi = AccessTools.Field(incomes.GetType(), f);
                         if (fi != null) sb.Append(" income.").Append(f).Append('=').Append(Convert.ToDouble(fi.GetValue(incomes)).ToString("N0", CultureInfo.InvariantCulture));
                     }
+                Manager.GameManager gm = Manager.GameManager.Instance;
+                double funding = gm != null ? Funding.PerDay(gm.Player) * 30.0 : 0;
+                if (funding != 0) sb.Append(" funding=").Append(funding.ToString("N0", CultureInfo.InvariantCulture)).Append(" (not in the balance above)");
                 Plugin.Log.LogInfo(sb.ToString());
             }
             catch (Exception e)
@@ -966,6 +986,248 @@ namespace RealisticEconomy
                 Plugin.Log.LogWarning("Upkeep log failed: " + e.Message);
                 nextLog = Time.unscaledTime + 600f;
             }
+        }
+    }
+
+    // ---- funding: a yearly budget per company, paid daily, following a schedule by date ----
+
+    internal static class Funding
+    {
+        // Billions of 2020 dollars a year, space-relevant spending only (science, exploration, human spaceflight,
+        // launcher and technology R&D, communications satellites). See the README for how they were derived.
+        internal static readonly string[][] Defaults =
+        {
+            new[] { "id_company_NASA", "2020: 18.5, 2026: 16", "NASA, from published budgets." },
+            new[] { "id_company_CNSA", "2020: 5, 2026: 8.5", "China, rough estimate." },
+            new[] { "id_company_Solex", "2020: 4, 2026: 7", "SpaceX: non-Starlink revenue plus investment in Starship development." },
+            new[] { "id_company_ESA", "2020: 4, 2026: 3.6", "ESA, from published budgets." },
+            new[] { "id_company_Roscosmos", "2020: 3.5, 2026: 2.5", "Roscosmos, rough estimate." },
+        };
+
+        // company id -> points (year, dollars a year), sorted by year
+        private static readonly Dictionary<string, List<KeyValuePair<double, double>>> schedules =
+            new Dictionary<string, List<KeyValuePair<double, double>>>(StringComparer.OrdinalIgnoreCase);
+        private static readonly Dictionary<string, int> loggedYear = new Dictionary<string, int>();
+
+        // Set by the balance patch for the tooltip patch (dollars a month).
+        internal static double ShownFunding, ShownOther, ShownCommSat, ShownColonists;
+        internal static bool ShownValid;
+
+        internal static void Parse(string id, string s)
+        {
+            List<KeyValuePair<double, double>> pts = new List<KeyValuePair<double, double>>();
+            try
+            {
+                foreach (string part in s.Split(','))
+                {
+                    if (part.Trim().Length == 0) continue;
+                    string[] kv = part.Split(':');
+                    pts.Add(new KeyValuePair<double, double>(
+                        double.Parse(kv[0].Trim(), CultureInfo.InvariantCulture),
+                        double.Parse(kv[1].Trim(), CultureInfo.InvariantCulture) * 1e9));
+                }
+            }
+            catch (Exception)
+            {
+                Plugin.Log.LogError("Bad [Funding] value for " + id + ": '" + s + "' (expected: year: billions, year: billions, ...). No funding for it.");
+                return;
+            }
+            pts.Sort(delegate (KeyValuePair<double, double> a, KeyValuePair<double, double> b) { return a.Key.CompareTo(b.Key); });
+            // Company.ID is the short name ("NASA"); "id_company_NASA" is only the asset's name. Accept both.
+            const string prefix = "id_company_";
+            if (id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) id = id.Substring(prefix.Length);
+            if (pts.Count > 0) schedules[id] = pts;
+        }
+
+        // Dollars a year at a date: linear between the points, flat before the first and after the last.
+        internal static double PerYear(string id, DateTime now)
+        {
+            List<KeyValuePair<double, double>> pts;
+            if (id == null || !schedules.TryGetValue(id, out pts)) return 0;
+            double y = now.Year + (now.DayOfYear - 1) / (DateTime.IsLeapYear(now.Year) ? 366.0 : 365.0);
+            double v;
+            if (y <= pts[0].Key) v = pts[0].Value;
+            else if (y >= pts[pts.Count - 1].Key) v = pts[pts.Count - 1].Value;
+            else
+            {
+                int i = 1;
+                while (pts[i].Key < y) i++;
+                double span = pts[i].Key - pts[i - 1].Key;
+                v = span <= 0 ? pts[i].Value : pts[i - 1].Value + (pts[i].Value - pts[i - 1].Value) * (y - pts[i - 1].Key) / span;
+            }
+            return v * Plugin.FundingScale.Value;
+        }
+
+        // Dollars a day for a company today. Only the player: AI companies have infinite money, and their
+        // income figure feeds their pricing decisions.
+        internal static double PerDay(Game.Company company)
+        {
+            if (company == null || !Plugin.FundingEnabled.Value || !company.IsPlayer) return 0;
+            Manager.TimeController tc = Manager.TimeController.Instance;
+            if (tc == null) return 0;
+            DateTime now = tc.CurrentTime;
+            string id = company.ID;
+            double perYear = PerYear(id, now);
+            int last;
+            if (perYear != 0 && (!loggedYear.TryGetValue(id, out last) || last != now.Year))
+            {
+                loggedYear[id] = now.Year;
+                Plugin.Log.LogInfo("Funding: " + id + " receives $" + Econ.Fmt(perYear / 1e9) + "B a year at " +
+                    now.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) + ".");
+            }
+            return perYear / 365.25;
+        }
+    }
+
+    // The daily settlement (EconomySystem.OnEachDayChange) adds the income and removes the costs returned here.
+    // Adding the funding to the income means it arrives before the costs are charged, so it counts against bankruptcy.
+    [HarmonyPatch(typeof(Manager.ObjectInfoManager), "CalculateMaintenanceCostsAndIncomePerDay")]
+    internal static class FundingIncomePatch
+    {
+        private static void Postfix(double days, Game.Company company, ref ValueTuple<double, double> __result)
+        {
+            try
+            {
+                double f = Funding.PerDay(company);
+                if (f != 0) __result = new ValueTuple<double, double>(__result.Item1, __result.Item2 + f * days);
+            }
+            catch (Exception e) { Plugin.Log.LogError("Funding payment failed: " + e); }
+        }
+    }
+
+    // The player's monthly balance: the game stores a summary (30 days) that the top-bar tooltip prints.
+    // Add the funding to the balance and to the "other" income, so the totals stay right.
+    [HarmonyPatch(typeof(Game.UI.UIManager), "UpdateUpkeepAndIncome")]
+    internal static class FundingBalancePatch
+    {
+        private static FieldInfo fSummary;
+
+        private static void Postfix(Game.UI.UIManager __instance)
+        {
+            try
+            {
+                Funding.ShownFunding = 0;
+                Funding.ShownValid = false;
+                if (fSummary == null) fSummary = AccessTools.Field(typeof(Game.UI.UIManager), "_upkeepAndIncomeSummary");
+                object summary = fSummary.GetValue(__instance); // boxed struct, or null when there is none
+                if (summary == null) return;
+                Type t = summary.GetType();
+                FieldInfo fBalance = AccessTools.Field(t, "balance"), fIncomes = AccessTools.Field(t, "sumIncomes");
+                object incomes = fIncomes.GetValue(summary);
+                FieldInfo fOther = AccessTools.Field(incomes.GetType(), "other");
+                double other = Convert.ToDouble(fOther.GetValue(incomes));
+                Funding.ShownOther = other;
+                Funding.ShownCommSat = Convert.ToDouble(AccessTools.Field(incomes.GetType(), "commSat").GetValue(incomes));
+                Funding.ShownColonists = Convert.ToDouble(AccessTools.Field(incomes.GetType(), "colonists").GetValue(incomes));
+                Funding.ShownValid = true;
+
+                Manager.GameManager gm = Manager.GameManager.Instance;
+                double monthly = gm != null ? Funding.PerDay(gm.Player) * 30.0 : 0;
+                if (monthly == 0) return;
+                fOther.SetValue(incomes, other + monthly);
+                fIncomes.SetValue(summary, incomes);
+                fBalance.SetValue(summary, Convert.ToInt64(fBalance.GetValue(summary)) + (long)monthly);
+                fSummary.SetValue(__instance, summary);
+                Funding.ShownFunding = monthly;
+            }
+            catch (Exception e) { Plugin.Log.LogError("Funding in the monthly balance failed: " + e); }
+        }
+    }
+
+    // The tooltip prints the funding inside its "Other" income row. Give it its own "Funding" row.
+    [HarmonyPatch(typeof(Game.UI.UIManager), "UpdateUpkeepAndIncomeTooltip")]
+    internal static class FundingTooltipPatch
+    {
+        private const string Bullet = "<color=#00FFE9>●</color> ";
+        private static FieldInfo fSummary, fTooltip;
+
+        // Same text as the tooltip's expense rows.
+        private static string Money(double v)
+        {
+            string money = Language.LEManager.Get(Extensions.MyExtensions.DollarString, null) + "{0}";
+            return Extensions.MyExtensions.MyFormat(money, new object[] {
+                Extensions.MyExtensions.ToPostfixString(v, "{0}{1}", false, false, 0, "<color=white>{0}</color>") });
+        }
+
+        private static void Reformat(List<ValueTuple<string, string>> rows, string incomeType, double value)
+        {
+            string label = Bullet + Language.LEManager.Get("UIManager.UpkeepAndIncome." + incomeType, null);
+            for (int i = 0; i < rows.Count; i++)
+                if (rows[i].Item1 == label) { rows[i] = new ValueTuple<string, string>(label, Money(value)); return; }
+        }
+
+        // The rows are rebuilt only when a new summary is waiting.
+        private static void Prefix(Game.UI.UIManager __instance, ref bool __state)
+        {
+            try
+            {
+                if (fSummary == null) fSummary = AccessTools.Field(typeof(Game.UI.UIManager), "_upkeepAndIncomeSummary");
+                __state = fSummary.GetValue(__instance) != null;
+            }
+            catch (Exception) { __state = false; }
+        }
+
+        private static void Postfix(Game.UI.UIManager __instance, bool __state)
+        {
+            try
+            {
+                if (!__state || !Funding.ShownValid) return;
+                if (fTooltip == null) fTooltip = AccessTools.Field(typeof(Game.UI.UIManager), "upkeepTooltip");
+                // ShowToolTip by reflection: naming the type would need a reference to UnityEngine.UI.
+                object tip = fTooltip.GetValue(__instance);
+                if (tip == null || (tip is UnityEngine.Object && (UnityEngine.Object)tip == null)) return;
+                PropertyInfo pStats = AccessTools.Property(tip.GetType(), "Stats");
+                List<ValueTuple<string, string>> rows = pStats != null ? pStats.GetValue(tip, null) as List<ValueTuple<string, string>> : null;
+                if (rows == null) return;
+                // The game prints the income rows as raw integers ("$1541666666"); the expense rows above them
+                // use the short format ("$1.54B"). Use the short format for every income row.
+                Reformat(rows, "CommSat", Funding.ShownCommSat);
+                Reformat(rows, "Colonists", Funding.ShownColonists);
+                if (Funding.ShownFunding == 0)
+                {
+                    Reformat(rows, "Other", Funding.ShownOther);
+                    return;
+                }
+                string otherLabel = Bullet + Language.LEManager.Get("UIManager.UpkeepAndIncome.Other", null);
+                for (int i = 0; i < rows.Count; i++)
+                {
+                    if (rows[i].Item1 != otherLabel) continue;
+                    rows[i] = new ValueTuple<string, string>(Bullet + "Funding", Money(Funding.ShownFunding));
+                    if (Math.Abs(Funding.ShownOther) >= 1.0)
+                        rows.Insert(i + 1, new ValueTuple<string, string>(otherLabel, Money(Funding.ShownOther)));
+                    break;
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogError("Funding row in the balance tooltip failed: " + e); }
+        }
+    }
+
+    // Market offers print the price per unit as a raw integer ("20000000"). Use the short format ("20M").
+    [HarmonyPatch]
+    internal static class OfferPriceTextPatch
+    {
+        private static FieldInfo fText, fOffer;
+        private static PropertyInfo pText;
+
+        private static MethodBase TargetMethod()
+        {
+            Type t = AccessTools.TypeByName("Game.UI.Windows.Elements.MarketOfferElements.OfferUIRow");
+            fText = AccessTools.Field(t, "pricePerUnitText");
+            fOffer = AccessTools.Field(t, "offer");
+            return AccessTools.Method(t, "SetData");
+        }
+
+        private static void Postfix(object __instance)
+        {
+            try
+            {
+                Game.ObjectInfoDataScripts.Offer offer = fOffer.GetValue(__instance) as Game.ObjectInfoDataScripts.Offer;
+                object text = fText.GetValue(__instance); // TextMeshProUGUI, by reflection (no TextMeshPro reference)
+                if (offer == null || text == null) return;
+                if (pText == null) pText = AccessTools.Property(text.GetType(), "text");
+                pText.SetValue(text, Econ.FormatMoney(offer.PricePerUnit), null);
+            }
+            catch (Exception e) { Plugin.Log.LogError("Market price formatting failed: " + e); }
         }
     }
 

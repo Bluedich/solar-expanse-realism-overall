@@ -66,6 +66,13 @@ look for in the logs:
 - **The research window layout is baked into the scene**, not built from data. Moving a branch root needs
   the `TreeUi` rebuild in SolexOnlyReusables. Unity skips `OnDestroy` on objects that were never active, so
   call the element's `OnDeInit` before destroying it, or stale event handlers break clicking in the tree.
+- **Format every money amount the mod makes large.** Vanilla prints many amounts as raw integers
+  ("$1541666666"), which was fine at vanilla's scale. Whenever a change adds or enlarges an amount, check
+  every place the UI shows it and use the game's short format ("$1.54B"): `Econ.FormatMoney` /
+  `MyExtensions.ToPostfixString`. Existing fixes are listed under "UI fixes included" in the
+  RealisticEconomy README.
+- **Company IDs are the short names** (`NASA`, `Solex`, `CNSA`, `ESA`, `Roscosmos`, `WorldGovernment`).
+  `id_company_NASA` in Teddit's dump is only the asset's name; `Company.ID` never returns it.
 - **BepInEx cfg files keep old values when a default changes.** Edit the cfg in `config/` as well
   (`tools/patch_economy_cfg.py` for the economy).
 - `config/local.solarexpanse.realisticeconomy.cfg`: the plugin switches `ScaleMoneyOfNextLoadedSave` to
