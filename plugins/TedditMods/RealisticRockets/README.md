@@ -191,12 +191,18 @@ The Al-Ice rockets keep their vanilla recipe (aluminium and water).
 
 ### Facilities and modules (`facilities.yaml`, generated)
 
-**Mass.** Each facility keeps roughly its vanilla construction mass, with three exceptions:
+**Mass.** Each facility keeps roughly its vanilla construction mass, with four exceptions:
 
 - **Supplies and helium-3 are no longer counted as building materials.** They are provisions and fuel.
 - **Space modules** (anything with a cargo mass) need 2× their mass in materials, or 1.5× for station
   modules. That is the usual buy-to-fly ratio of aerospace hardware; vanilla often asked 10–50×.
 - **The launch pad** takes 400 t instead of 120 t.
+- **Construction Equipment** weighs 50 t as cargo instead of 5 t, so it takes 100 t of materials. Five
+  tonnes is one small excavator. The 30-person crew it now needs (see Workers) works with a crane, an
+  excavator, a telehandler, power and welding sets and tooling: 60-80 t on Earth, less where gravity is
+  lower. 50 t is also the mass of the Orbital Construction cargo module. A Falcon can no longer carry
+  it, so building on another body needs a heavy lifter. Its money cost does not change (the Realistic
+  Economy plugin keeps the total at MoneyScale × the vanilla cost).
 
 **Composition** follows a template for the facility type (mass fractions):
 
@@ -249,7 +255,7 @@ The module is hand-written, not generated: `tools/gen_recipes.py` keeps it in it
 
 ## Workers
 
-`facilities.yaml` sets `needWorkersToWork` for 51 facilities and modules (the `WORKERS` table in
+`facilities.yaml` sets `needWorkersToWork` for 55 facilities and modules (the `WORKERS` table in
 `tools/gen_recipes.py`). Workers are the humans a company has on the same body; a facility's output scales
 with the share of its staff it gets, and research can cut the requirement by up to 35 %.
 
@@ -307,7 +313,9 @@ facility.
 | Electronics Module | 10 | **80** | Same output as the factory |
 | Fusion / Nuclear Reactor Module | 15 | **40 / 20** | A fortieth and a tenth of the surface plants' output |
 | Agriculture Module, Fuel Production Module | 5 | **8** | Same output as the farm and refinery |
-| Construction Module | 5 | **2** | Robot-arm work is flown from the ground |
+| Construction Equipment | 0 | **30** | See Construction crews below |
+| Orbital Construction, station Construction Module | 0 / 5 | **10** | See Construction crews below |
+| Mining Module, Mobile Refinery | 0 | **4** | Floor, like the fixed extractors |
 | Solar Power Module | 2 | **1** | |
 | Power Receiver / Emitter Module | 5 | **0** | |
 
@@ -317,16 +325,40 @@ Unchanged:
 - **Research Laboratory and Laboratory Module (18), Helium-3 Extractor (20):** the user's decisions. A
   realistic figure for the He-3 extractor at the game's output would be thousands, for the same reason its
   price is capped.
-- **Free-standing orbital facilities** (Orbital Shipyard, Orbital Fuel Refinery, Orbital Construction,
-  orbital power stations) stay at 0 for now. On the same basis the shipyard would be 1,000.
-- Uncrewed items, habitats, mobile modules, hidden "_big" variants, release stations and test entries.
+- **Free-standing orbital facilities** (Orbital Shipyard, Orbital Fuel Refinery, orbital power stations)
+  stay at 0 for now. On the same basis the shipyard would be 1,000.
+- Uncrewed items, habitats, the other mobile modules, hidden "_big" variants, release stations and test entries.
+
+### Construction crews
+
+One Construction Equipment, Orbital Construction or station Construction Module is one build slot: it
+builds one facility at a time, at that facility's build time. More units build more things at once, not
+faster. Teddit's `constructionRespectsEfficiency` patch (on by default, `gameplay_patches.yaml` in the
+Teddit folder) makes a slot work at the share of its staff it gets, so an unstaffed unit builds nothing.
+The game still lets you order the build; it just does not progress. A unit can be switched off while
+nothing is being built, which frees its crew.
+
+- **Surface, 30.** Typical facilities are 125-370 t of materials built in 50-150 days, so a slot installs
+  1-2.5 t a day (the launch pad peaks at 4.4). Installing industrial plant takes roughly 150 man-hours
+  per tonne, which is 20-45 people on site. Unlike operating a plant, craft labour cannot be done
+  remotely, so nothing is cut for remote work.
+- **Orbit, 10.** A slot assembles 1.5-2 t a day (station core 160 t in 100 days, shipyard 225 t in 150),
+  about 20 times the rate at which the ISS was assembled. Even with pre-fitted sections that is around
+  55 crew-hours a day of spacewalks, arm work and outfitting. The station Construction Module does the
+  same job, so it has the same crew. The interstellar shipyard's built-in Orbital Construction needs
+  its 10 as well.
+
+Both figures are estimates, good to about a factor of two. Every company starts with one Construction
+Equipment on Earth (`facility_placements.yaml`), because the equipment itself cannot be built without
+one.
 
 ### Starting staff on Earth
 
-Every company starts with a Vehicle Assembly, an Observatory and a Launch Pad on Earth, which now need
-about 1,140 people against 30-45 in vanilla. `starting_resources.yaml` adds **1,200 humans on Earth to each
-of the five companies** in new games. Old saves get nothing: there the player has to recruit the staff
-(about 1,100 people).
+Every company starts with a Vehicle Assembly, an Observatory, a Launch Pad and one Construction Equipment
+on Earth, which now need about 1,170 people against 30-45 in vanilla. `starting_resources.yaml` adds
+**1,230 humans on Earth to each of the five companies** in new games. Old saves get nothing: there the
+player has to recruit the staff (about 1,100 people), and the company has to have a Construction Equipment
+already.
 
 Two things to know about how the game treats them:
 
@@ -351,11 +383,12 @@ Two things to know about how the game treats them:
   tree are in the Starting Tech Rules plugin's README, which applies the same prerequisites early.
 - **Communication Satellites** (`research_commsats`) also unlocks the Communication Satellite Batch module.
 - **Tech-gated facilities.** It says which research unlocks the facilities and modules that vanilla lets
-  everyone build without research: mining module → ISRU, construction equipment → Planetary Habitats,
+  everyone build without research: mining module → ISRU,
   station Habitat Module → Modular Microgravity Infrastructure, station Construction Module → In-Orbit
-  Production, and so on. The ground mines and extractors
-  and the vehicle assembly stay free, as in vanilla: their realistic staff and build costs already make
-  them hard to exploit early. It also makes Modular Microgravity
+  Production, and so on. The ground mines and extractors, the vehicle assembly and Construction Equipment stay free, as in
+  vanilla: their realistic staff and build costs already make them hard to exploit early. (Construction
+  Equipment was behind Planetary Habitats for a while, which left nobody able to build anything on
+  Earth.) It also makes Modular Microgravity
   Infrastructure the start of the Colonization branch, with Planetary Habitats and Spin-Grav Habitation
   behind it. The Starting Tech Rules plugin (`plugins\SolexOnlyReusables`) sets the locks, applies the same
   prerequisites early, moves the branch root in the tree display, and has the full table in its README.
@@ -378,11 +411,19 @@ Two things to know about how the game treats them:
 - `starting_resources.yaml` (new games): the World Government's population on Earth is 8 billion instead of
   8 million. One human resource is one person, and this is the market communication satellites around Earth
   serve. Only the player's population uses life support or grows, so the larger stock has no upkeep.
-  It also gives each of the five companies 1,200 more humans on Earth, the staff their starting facilities
-  now need (see Workers).
+  It also gives each of the five companies 1,230 more humans on Earth, the staff their starting facilities
+  now need (see Workers). The Debug Agency (a test company added by the Starting Tech Rules plugin) has no
+  vanilla staff, so its 1,600 on Earth and 100 in Earth orbit are set here.
 - `facility_placements.yaml` (new games): Solex starts with 2 communication satellite units in Earth orbit,
   the two Starlink launches flown before 1 January 2020 (60 satellites each, May and November 2019). Also: every company starts with one launch pad on Earth (Launch Pad
-  research is removed from everyone's starting tech by the Starting Tech Rules plugin), and NASA,
+  research is removed from everyone's starting tech by the Starting Tech Rules plugin) and one Construction
+  Equipment (one build slot; see Construction crews), and NASA,
   Roscosmos and CNSA start with a finished modular station core in Earth orbit (named ISS (Unity),
   ISS (Zvezda) and Tiangong by that plugin). ESA has no station; it starts with one Crew Compartment Type-S
-  on Earth (its share of Orion) because it no longer starts with Crewed Flight.
+  on Earth (its share of Orion) because it no longer starts with Crewed Flight. The Debug Agency is not in
+  the game's start saves, so its whole base on Earth is placed here: headquarters, 2 habitats, observatory,
+  space telescope, 4 solar plants, vehicle assembly and launch pad, plus 10 Construction Equipment modules (`module_construction`)
+  for testing bases on other bodies. In Earth orbit it gets 10 Orbital Construction facilities
+  (`build_space_construction`) and 1,000,000 t of every material and propellant (`starting_resources.yaml`),
+  so orbital building can be tested without launching anything. In a game without the Debug Agency
+  Teddit skips its entries (here and in `starting_resources.yaml`) and logs one line for each.

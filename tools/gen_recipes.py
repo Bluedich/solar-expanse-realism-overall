@@ -193,7 +193,7 @@ NON_MATERIAL = {'supply', 'hel3', 'water', 'volatile'}   # provisions / fuel, no
 # Workers needed per enabled unit (needWorkersToWork). Basis: the staff a real plant of this kind needs at
 # the game's output, with everything that can be done remotely done from Earth, so what is left is mostly
 # hands-on maintenance. The reasoning behind each figure is in the Realistic Rockets README, "Workers".
-# Facilities not listed keep their vanilla value: uncrewed items, habitats, free-standing orbital
+# Facilities not listed keep their vanilla value: uncrewed items, habitats, the other free-standing orbital
 # facilities, hidden "_big" variants, and (the user's decisions) the Research Laboratory and Laboratory
 # Module at 18 and the Helium-3 Extractor at 20.
 WORKERS = {
@@ -217,9 +217,18 @@ WORKERS = {
     # station modules: same figure as the surface building with the same output
     'module_station_drydock': 2500, 'module_station_electronic_prod': 80, 'module_station_power_fusion': 40,
     'module_station_power_nuke': 20, 'module_station_farm': 8, 'module_station_fuel_prod': 8,
-    'module_station_construction': 2, 'module_station_power_solar': 1, 'module_station_power_receiver': 0,
+    'module_station_construction': 10, 'module_station_power_solar': 1, 'module_station_power_receiver': 0,
     'module_station_power_transfer': 0,
+    # construction: one unit is one build slot working at 1-2.5 t a day on the surface, 1.5-2 t a day in orbit
+    'module_construction': 30, 'build_space_construction': 10,
+    # mobile modules: the floor
+    'module_basemining': 4, 'module_fuel': 4,
 }
+
+# Cargo mass overrides for space modules: id -> (new mass in t, vanilla mass). The recipe follows the new mass.
+# Construction Equipment: the plant of a 30-person site crew (crane, excavator, telehandler, power and welding
+# sets, tooling); the same mass as the Orbital Construction cargo module.
+MASS = {'module_construction': (50, 5)}
 
 def rnd(v):
     if v >= 100: return int(round(v))
@@ -301,6 +310,7 @@ out.write('''# Realistic Rockets - facility & module recipes
 #   - space modules (anything with a cargo "mass"): recipe = 2x the module's mass (1.5x for station
 #     modules), the typical buy-to-fly ratio of aerospace hardware. Vanilla often asked 10-50x.
 #   - launch pad: 400 t instead of 120 t.
+#   - Construction Equipment: cargo mass 50 t instead of 5 t (the plant of a 30-person site crew), so 100 t.
 # Money: the Realistic Economy plugin adds a money cost so the total build cost stays MoneyScale x the
 # vanilla cost; cheaper materials therefore mean more of the price is labour and equipment.
 # Workers: needWorkersToWork is the realistic on-site staff at the game's output, with remote operation
@@ -318,6 +328,7 @@ for tpl in sorted(by_tpl):
     out.write('\n# ---- %s: %s\n' % (tpl, DESC[tpl]))
     for fid, name, kind, res, mass, vval, _ in by_tpl[tpl]:
         construct = sum(v for k, v in res.items() if k not in NON_MATERIAL)
+        if fid in MASS: mass = float(MASS[fid][0])
         if fid == 'build_launch_pad': total = 400.0
         elif mass:
             total = mass * (1.5 if fid.startswith('module_station_') else 2.0)
@@ -332,6 +343,8 @@ for tpl in sorted(by_tpl):
         if fid in WORKERS:
             out.write('  needWorkersToWork: %-6d # vanilla %d\n' % (WORKERS[fid], VANILLA_WORKERS[fid]))
             staffed.add(fid)
+        if fid in MASS:
+            out.write('  mass: %-19g # vanilla %g\n' % MASS[fid])
         out.write('  buildResources:\n')
         for k, a in sorted(recipe.items(), key=lambda kv: -kv[1]):
             out.write('    id_resource_%s: %s\n' % (k, a))

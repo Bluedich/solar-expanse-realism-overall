@@ -75,8 +75,9 @@ research_lv_moduleconstruction:   # MODULAR ROCKET CONSTRUCTION (was: Aluminium-
 # ---------------------------------------------------------------- tech-gated facilities and modules
 # In 2020 nobody had off-world mining modules, construction or habitats, orbital shipyards or refineries, or
 # industrial-scale RTGs and batteries, so these need research. Free from the start: research lab,
-# observatory, probe, space telescope module, and (as in vanilla) every ground mine and extractor and the vehicle
-# assembly: their realistic staff and build costs (facilities.yaml) already make them hard to use early. The Starting
+# observatory, probe, space telescope module, and (as in vanilla) every ground mine and extractor, the vehicle
+# assembly and Construction Equipment: their realistic staff and build costs (facilities.yaml) already make them
+# hard to use early, and without the equipment nothing can be built on Earth either. The Starting
 # Tech Rules plugin keeps those unlocked ([FacilityLocks] KeepFree), so no research may list them here.
 # Content that vanilla keeps locked with nothing unlocking it stays hidden and is not listed here: the "big"
 # mining bases, the single-resource metal/ice/rare-metal mining modules, the resource release stations, and the
@@ -107,13 +108,9 @@ research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE: branch root; s
       id: module_station_habitat       # Habitat Module: crew quarters are part of every modular station (Zvezda, Tianhe).
                                        # On-Site 3D Printing still lists it too, as in vanilla; it comes later in this branch.
 
-research_lifesup_9:        # PLANETARY HABITATS: behind the station tech; leads to Regolith Shielding and On-Site 3D Printing
-  requirementsResearch:      # (construction equipment for building on other bodies)
-    - research_station_modular
-  replaceUnlocks: false
-  unlocks:
-    - action: UnlockFacility
-      id: module_construction
+research_lifesup_9:        # PLANETARY HABITATS: behind the station tech; leads to Regolith Shielding and On-Site 3D Printing.
+  requirementsResearch:      # Its unlocks stay vanilla (outpost, habitat). Construction Equipment was gated here for a
+    - research_station_modular   # while; it is free again (KeepFree) and needs a 30-person crew on the body instead.
 
 research_lifesup_8:        # SPIN-GRAV HABITATION: follows the station tech; in-orbit construction and fuel production
   requirementsResearch:

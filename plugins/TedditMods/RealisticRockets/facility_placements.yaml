@@ -16,17 +16,61 @@
 #
 # Solex starts with 2 communication satellite units in Earth orbit: the two Starlink launches flown before
 # 1 January 2020 (60 satellites in May 2019 and 60 in November 2019). One unit is one Falcon 9 load.
+#
+# The Debug Agency (a test company added by the Starting Tech Rules plugin, see its README) is not in the
+# game's start saves, so it owns nothing. It gets the base every agency starts with: headquarters, two
+# habitats, an observatory with the space telescope, four solar plants (NASA's count), a vehicle assembly and
+# a launch pad. It also gets 10 Construction Equipment modules on Earth, so it can build ten things at once
+# there and bases on other bodies can be tested without building the equipment first. In a game without the Debug Agency, Teddit skips these entries and logs one "is not active in
+# this game" line for each.
+#
+# Nothing can be built on a body without Construction Equipment, the equipment itself included, and no company
+# has one in the game's start saves. Every company therefore starts with one on Earth: one build slot, which
+# needs 30 of its staff (facilities.yaml). More slots mean building more equipment (100 t of materials each).
 enabled: true
 
 EARTH:
+  - company: DebugAgency
+    facility: build_hq
+    count: 1
+  - company: DebugAgency
+    facility: build_habitat
+    count: 2
+  - company: DebugAgency
+    facility: build_observatory
+    count: 1
+  - company: DebugAgency
+    facility: module_hubel_telescope
+    count: 1
+  - company: DebugAgency
+    facility: build_power_solar
+    count: 4
+  - company: DebugAgency
+    facility: build_veh_assembly
+    count: 1
+  - company: DebugAgency
+    facility: build_launch_pad
+    count: 1
+  - company: DebugAgency
+    facility: module_construction
+    count: 10
   - company: Solex
     facility: build_launch_pad
+    count: 1
+  - company: Solex
+    facility: module_construction
     count: 1
   - company: NASA
     facility: build_launch_pad
     count: 1
+  - company: NASA
+    facility: module_construction
+    count: 1
   - company: ESA
     facility: build_launch_pad
+    count: 1
+  - company: ESA
+    facility: module_construction
     count: 1
   - company: ESA
     facility: module_crew_compartment
@@ -34,11 +78,22 @@ EARTH:
   - company: CNSA
     facility: build_launch_pad
     count: 1
+  - company: CNSA
+    facility: module_construction
+    count: 1
   - company: Roscosmos
     facility: build_launch_pad
     count: 1
+  - company: Roscosmos
+    facility: module_construction
+    count: 1
 
 "EARTH [ORBIT]":
+  # Debug Agency: 10 Orbital Construction facilities, so anything can be built in Earth orbit from day one
+  # (the materials and the 100 staff they need are in starting_resources.yaml). They need no power.
+  - company: DebugAgency
+    facility: build_space_construction
+    count: 10
   - company: Solex
     facility: build_commsat_orbit
     count: 2

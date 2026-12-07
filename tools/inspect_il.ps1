@@ -2,11 +2,13 @@ param(
     [string]$Mode = "search",       # search | type | method | strings | callers
     [string]$Pattern = "",
     [string]$TypeName = "",
-    [string]$MethodName = ""
+    [string]$MethodName = "",
+    [string]$Assembly = ""          # other DLL to read (default: the game's Assembly-CSharp.dll)
 )
 $game = "C:\Program Files (x86)\Steam\steamapps\common\Solar Expanse"
 [void][System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes("$game\BepInEx\core\Mono.Cecil.dll"))
-$asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly("$game\Solar Expanse_Data\Managed\Assembly-CSharp.dll")
+if (-not $Assembly) { $Assembly = "$game\Solar Expanse_Data\Managed\Assembly-CSharp.dll" }
+$asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($Assembly)
 $types = New-Object System.Collections.Generic.List[object]
 function Add-Types($t) { $types.Add($t); foreach ($n in $t.NestedTypes) { Add-Types $n } }
 foreach ($t in $asm.MainModule.Types) { Add-Types $t }

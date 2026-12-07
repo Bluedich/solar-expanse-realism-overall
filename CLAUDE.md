@@ -13,7 +13,7 @@ mod, and update it (with the real-world reasoning) in the same change.
 | `plugins/TedditMods/RealisticRockets/` | Teddit YAML: prices, launch vehicles, spacecraft, recipes, research unlocks, starting placements |
 | `plugins/RealisticEconomy/` | Plugin: rocket prices, per-flight fees, MoneyScale |
 | `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation, launch rules (`LaunchRules.cs`, our rewrite of the Launch Fix mod), crew mass |
-| `plugins/SolexOnlyReusables/` | Plugin "Starting Tech Rules": starting tech, facility locks, tech-tree changes |
+| `plugins/SolexOnlyReusables/` | Plugin "Starting Tech Rules": starting tech, facility locks, tech-tree changes, the Debug Agency test company (`DebugAgency.cs`) |
 | `plugins/SpacecraftStatsDump/` | Temporary diagnostic plugin |
 | `config/*.cfg` | Our plugins' configs (tracked) |
 | `tools/` | `gen_recipes.py`, `patch_economy_cfg.py`, `inspect_il.ps1` (usage in README.md) |
@@ -44,7 +44,12 @@ look for in the logs:
 
 - Game code: `tools\inspect_il.ps1 -Mode search|type|method|strings|callers` (Mono.Cecil from `core\`).
   Do not download or run external decompilers; the permission classifier blocked `ilspycmd`.
-- Vanilla data and IDs: Teddit's dump, `plugins\3830119104\dump\*.yaml`.
+- Vanilla data and IDs: Teddit's dump, `plugins\3830119104\dump\*.yaml`. Teddit rewrites it on every load: it
+  holds vanilla values only after the first load of a game session, and our modded values after later loads.
+  Check a known value (`module_construction` needs `id_resource_steel: 50` in vanilla) before running
+  `gen_recipes.py`.
+- Teddit's own code: `tools\inspect_il.ps1 -Assembly plugins830119104\Teddit.dll`. Its
+  `gameplay_patches.yaml` already makes construction equipment work at its staff and power share.
 - Serialized values missing from the dump (e.g. `FacilityBaseDescriptor.isLocked`) can be parsed from
   `..\Solar Expanse_Data\sharedassets0.assets`.
 
@@ -73,6 +78,9 @@ look for in the logs:
   RealisticEconomy README.
 - **Company IDs are the short names** (`NASA`, `Solex`, `CNSA`, `ESA`, `Roscosmos`, `WorldGovernment`).
   `id_company_NASA` in Teddit's dump is only the asset's name; `Company.ID` never returns it.
+- **Teddit cannot add companies.** Its `companies.yaml` documents `new_companies`, but the DLL has no code
+  for it. A company is a `CompanyDefinition`, an object in the game scene, an entry in the new-game screen's
+  list and an entry in each start save; `SolexOnlyReusables/src/DebugAgency.cs` builds all four from a donor.
 - **BepInEx cfg files keep old values when a default changes.** Edit the cfg in `config/` as well
   (`tools/patch_economy_cfg.py` for the economy).
 - `config/local.solarexpanse.realisticeconomy.cfg`: the plugin switches `ScaleMoneyOfNextLoadedSave` to
@@ -90,8 +98,9 @@ look for in the logs:
 - **Tech gating:** facilities nobody had in 2020 are locked behind research. The mapping lives in
   `research.yaml` and the SolexOnlyReusables README. Modular Microgravity Infrastructure is the Colonization
   root. The agencies start with it and with a station core in Earth orbit; Solex does not. Ground mines,
-  extractors and the vehicle assembly are **not** gated (the user reverted that): their realistic staff and
-  costs are the early-game brake.
+  extractors, the vehicle assembly and Construction Equipment are **not** gated (the user reverted that):
+  their realistic staff and costs are the early-game brake. Every company starts with one Construction
+  Equipment on Earth; nothing can be built on a body without one.
 - **Falcon and Eagle are separate research:** Reusable Launch Vehicles (Falcon), then Superheavy Launch
   (`research_lv_main2`, Eagle). Solex starts with the first only. Superheavy Launch gates the rest of the
   reusable line (Improved Reusable Rockets, Modular Rocket Construction, and so Condor).

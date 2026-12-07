@@ -13,28 +13,67 @@ EARTH:
     resources:
       id_resource_human: 8000000000
 
-  # Starting staff. Every company starts on Earth with a Vehicle Assembly, an Observatory, a Launch Pad
-  # (facility_placements.yaml) and a few mines and solar arrays. With the realistic worker counts
-  # (facilities.yaml, needWorkersToWork) those need about 1,135-1,145 people against 30-45 in vanilla, of
-  # which 1,000 are the assembly and 100 the pad. 1,200 added on top of the vanilla starting staff covers
+  # Starting staff. Every company starts on Earth with a Vehicle Assembly, an Observatory, a Launch Pad, one
+  # Construction Equipment (facility_placements.yaml) and a few mines and solar arrays. With the realistic worker counts
+  # (facilities.yaml, needWorkersToWork) those need about 1,165-1,175 people against 30-45 in vanilla, of
+  # which 1,000 are the assembly, 100 the pad and 30 the construction crew. 1,230 added on top of the vanilla starting staff covers
   # the difference with a small margin.
   - company: Solex
     mode: add
     resources:
-      id_resource_human: 1200
+      id_resource_human: 1230
   - company: NASA
     mode: add
     resources:
-      id_resource_human: 1200
+      id_resource_human: 1230
   - company: ESA
     mode: add
     resources:
-      id_resource_human: 1200
+      id_resource_human: 1230
   - company: CNSA
     mode: add
     resources:
-      id_resource_human: 1200
+      id_resource_human: 1230
   - company: Roscosmos
     mode: add
     resources:
-      id_resource_human: 1200
+      id_resource_human: 1230
+
+  # The Debug Agency (Starting Tech Rules plugin) has no vanilla starting staff to add to, so its whole staff
+  # is set here: enough for the base facility_placements.yaml gives it (about 1,140 people) and its 10
+  # Construction Equipment (30 each), with a margin.
+  # Skipped by Teddit, with one log line, in a game without the Debug Agency.
+  - company: DebugAgency
+    mode: set
+    resources:
+      id_resource_human: 1600
+
+# Debug Agency: 1,000,000 t of every material and propellant in Earth orbit, next to its 10 Orbital
+# Construction facilities (facility_placements.yaml), so stations, shipyards and ships can be built and
+# fuelled there without launching anything. 100 people staff the facilities (10 each); there is no habitat
+# for them, so a played Debug Agency loses up to 1 % of them a year. Left out: energy, and the resources the game hides
+# (antimatter, consumer goods).
+"EARTH [ORBIT]":
+  - company: DebugAgency
+    mode: set
+    resources:
+      id_resource_human: 100
+      id_resource_metal: 1000000
+      id_resource_steel: 1000000
+      id_resource_alloy: 1000000
+      id_resource_plastic: 1000000
+      id_resource_chips: 1000000
+      id_resource_glass: 1000000
+      id_resource_silicon: 1000000
+      id_resource_raremetal: 1000000
+      id_resource_volatile: 1000000
+      id_resource_water: 1000000
+      id_resource_supply: 1000000
+      id_resource_fuel: 1000000
+      id_resource_hydrogen: 1000000
+      id_resource_oxygen: 1000000
+      id_resource_nitrogen: 1000000
+      id_resource_noblegas: 1000000
+      id_resource_co2: 1000000
+      id_resource_uran: 1000000
+      id_resource_hel3: 1000000

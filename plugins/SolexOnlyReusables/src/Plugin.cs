@@ -59,9 +59,14 @@ namespace SolexOnlyReusables
         internal static ConfigEntry<string> TreeDisplayParents;
         internal static ConfigEntry<string> StartLaunchVehicles;
         internal static ConfigEntry<string> StartStationNames;
+        internal static ConfigEntry<bool> StationFreeConstruction;
         internal static ConfigEntry<string> TreeSwapRoot;
         internal static ConfigEntry<string> TreeMoveUnlocks;
         internal static ConfigEntry<string> LockKeepFree;
+        internal static ConfigEntry<bool> DebugEnabled;
+        internal static ConfigEntry<double> DebugStartMoney;
+        internal static ConfigEntry<bool> DebugHiddenResearch;
+        internal static ConfigEntry<string> DebugDonor;
 
         private void Awake()
         {
@@ -111,8 +116,8 @@ namespace SolexOnlyReusables
                 "A company can build one once a research it has finished unlocks it.");
             LockKeepFree = Config.Bind("FacilityLocks", "KeepFree", FacilityLocks.DefaultFree,
                 "Comma-separated facility IDs that are never locked here, even if some research unlocks them: the ground " +
-                "mines and extractors and the vehicle assembly. Their realistic staff and build costs already make them " +
-                "hard to use early.");
+                "mines and extractors, the vehicle assembly and Construction Equipment (nothing can be built without it, " +
+                "on Earth either). Their realistic staff and build costs already make them hard to use early.");
             TreeRequirements = Config.Bind("TechTree", "Requirements",
                 "research_station_modular=research_category_lifesup;research_lifesup_9=research_station_modular;research_lifesup_8=research_station_modular;" +
                 "research_lv_alice=research_lv_main1;research_lv_main3=research_lv_main1;research_lv_main2=research_lv_main3;" +
@@ -144,8 +149,28 @@ namespace SolexOnlyReusables
                 "Names of the stations the companies start a new game with (placed by Realistic Rockets' " +
                 "facility_placements.yaml). Format Company=name, separated by ';'. The game shows names in capitals. Empty = off.");
 
+            StationFreeConstruction = Config.Bind("Stations", "FreeConstruction", false,
+                "Vanilla gives every space station a hidden, free Orbital Construction facility, so modules can be built on " +
+                "any station from the first day. false = it is switched off: a station grows by modules delivered as cargo " +
+                "until it has a Construction Module (In-Orbit Production). true = vanilla. Applies to saves too.");
+
+            DebugEnabled = Config.Bind("DebugAgency", "Enabled", true,
+                "Show the Debug Agency on the new-game screen: a sixth, player-only company for testing, with every research " +
+                "finished and StartMoney in the bank. Games already started with it keep working when this is off.");
+            DebugStartMoney = Config.Bind("DebugAgency", "StartMoney", 100000000000d,
+                "The Debug Agency's starting money, in dollars as the game shows them. It is used as written: neither the " +
+                "difficulty setting nor Realistic Economy's MoneyScale changes it.");
+            DebugHiddenResearch = Config.Bind("DebugAgency", "IncludeHiddenResearch", false,
+                "Also finish the research the game hides (isLocked: cut content that nothing unlocks). Off by default, so the " +
+                "Debug Agency has exactly what a company that finished the whole research tree would have.");
+            DebugDonor = Config.Bind("DebugAgency", "Donor", "NASA",
+                "The company the Debug Agency is copied from: its scene object, its settings and its entry in the start save " +
+                "(ship designs, interface unlocks). Ships, rockets, missions and research in progress are not copied.");
+
             Harmony h = new Harmony(Guid);
-            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay) })
+            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay), typeof(StationConstructionPass),
+                typeof(DebugAgencyMenuPatch), typeof(DebugAgencyScenePatch), typeof(DebugAgencyStartSavePatch),
+                typeof(DebugAgencyReferencePatch), typeof(DebugAgencyTextPatch) })
             {
                 try { h.PatchAll(t); }
                 catch (Exception e) { Log.LogError("Patch " + t.Name + " failed: " + e); }
@@ -549,31 +574,87 @@ namespace SolexOnlyReusables
                     Plugin.Log.LogWarning(id + ": not given " + rid + ", it lacks the prerequisite(s) " + string.Join(", ", missing.ToArray()) + ".");
                     continue;
                 }
-                ResearchDefinitionSave save = rd;
-                research.completeResearch.Add(save);
                 done.Add(rid);
-
-                List<KeyValuePair<EActionUnlock, string>> grant = new List<KeyValuePair<EActionUnlock, string>>();
-                foreach (UnlockData u in Unlocks(rd))
-                    foreach (string e in Entries(u))
-                        grant.Add(new KeyValuePair<EActionUnlock, string>(u.actionUnlock, e));
-                if (company.dictionaryUnlockData != null)
-                    foreach (KeyValuePair<EActionUnlock, string> kv in grant)
-                    {
-                        List<string> list;
-                        if (!company.dictionaryUnlockData.TryGetValue(kv.Key, out list) || list == null)
-                        {
-                            list = new List<string>();
-                            company.dictionaryUnlockData[kv.Key] = list;
-                        }
-                        if (!list.Contains(kv.Value)) list.Add(kv.Value);
-                    }
-                List<KeyValuePair<EActionUnlock, string>> pend;
-                if (PendingAdd.TryGetValue(id, out pend)) pend.AddRange(grant); else PendingAdd[id] = grant;
-                List<string> names = new List<string>();
-                foreach (KeyValuePair<EActionUnlock, string> kv in grant) names.Add(kv.Value);
+                List<string> names = Give(company, id, rd);
                 Plugin.Log.LogInfo(id + ": given starting research " + rid + " (unlocks: " + string.Join(", ", names.ToArray()) + ").");
             }
+        }
+
+        // Marks one research as finished in a start save and records its unlocks, both in the save and in
+        // PendingAdd (GrantLive puts them on the live company once it has loaded). Returns the unlock names.
+        private static List<string> Give(CompanyDataSave company, string id, ResearchDefinition rd)
+        {
+            ResearchDefinitionSave save = rd;
+            company.researchDataToSave.completeResearch.Add(save);
+
+            List<KeyValuePair<EActionUnlock, string>> grant = new List<KeyValuePair<EActionUnlock, string>>();
+            foreach (UnlockData u in Unlocks(rd))
+                foreach (string e in Entries(u))
+                    grant.Add(new KeyValuePair<EActionUnlock, string>(u.actionUnlock, e));
+            if (company.dictionaryUnlockData != null)
+                foreach (KeyValuePair<EActionUnlock, string> kv in grant)
+                {
+                    List<string> list;
+                    if (!company.dictionaryUnlockData.TryGetValue(kv.Key, out list) || list == null)
+                    {
+                        list = new List<string>();
+                        company.dictionaryUnlockData[kv.Key] = list;
+                    }
+                    if (!list.Contains(kv.Value)) list.Add(kv.Value);
+                }
+            List<KeyValuePair<EActionUnlock, string>> pend;
+            if (PendingAdd.TryGetValue(id, out pend)) pend.AddRange(grant); else PendingAdd[id] = grant;
+            List<string> names = new List<string>();
+            foreach (KeyValuePair<EActionUnlock, string> kv in grant) names.Add(kv.Value);
+            return names;
+        }
+
+        // Finishes every research the company does not have yet (the Debug Agency). Research is added in
+        // prerequisite order, the order a company would finish it in, because the game replays the list on load.
+        // Hidden research (isLocked: cut content that nothing unlocks) is left out unless includeHidden.
+        // Returns the IDs added.
+        internal static List<string> GiveAll(CompanyDataSave company, string id, bool includeHidden)
+        {
+            List<string> added = new List<string>();
+            ResearchDataToSave research = company.researchDataToSave;
+            if (research == null || research.completeResearch == null) return added;
+            HashSet<string> done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (ResearchDefinitionSave s in research.completeResearch) if (s != null && s.id != null) done.Add(s.id);
+
+            FieldInfo fLocked = AccessTools.Field(typeof(ResearchDefinition), "isLocked");
+            List<ResearchDefinition> todo = new List<ResearchDefinition>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(ResearchDefinition)))
+            {
+                ResearchDefinition r = o as ResearchDefinition;
+                if (r == null || string.IsNullOrEmpty(r.ID) || done.Contains(r.ID) || !seen.Add(r.ID)) continue;
+                if (!includeHidden && fLocked != null && (bool)fLocked.GetValue(r)) continue;
+                todo.Add(r);
+            }
+            todo.Sort(delegate (ResearchDefinition a, ResearchDefinition b) { return string.CompareOrdinal(a.ID, b.ID); });
+
+            while (todo.Count > 0)
+            {
+                List<ResearchDefinition> ready = new List<ResearchDefinition>();
+                foreach (ResearchDefinition r in todo)
+                {
+                    bool ok = true;
+                    if (r.RequirementsResearch != null)
+                        foreach (ResearchDefinition req in r.RequirementsResearch)
+                            if (req != null && !done.Contains(req.ID)) { ok = false; break; }
+                    if (ok) ready.Add(r);
+                }
+                // What is left needs a research that is not being given (a hidden one): give it anyway.
+                if (ready.Count == 0) ready.AddRange(todo);
+                foreach (ResearchDefinition r in ready)
+                {
+                    Give(company, id, r);
+                    done.Add(r.ID);
+                    added.Add(r.ID);
+                    todo.Remove(r);
+                }
+            }
+            return added;
         }
 
         internal static void GrantLive(Game.Company c)
@@ -1154,16 +1235,17 @@ namespace SolexOnlyReusables
     {
         internal const string DefaultList =
             "module_basemining,module_fuel," +
-            "module_construction,build_space_construction,module_space_construction_cargo,build_space_drydock,build_space_fuel," +
+            "build_space_construction,module_space_construction_cargo,build_space_drydock,build_space_fuel," +
             "module_habitat,module_station_drydock,module_station_construction," +
             "build_electrolysis,build_fuel,module_station_fuel_prod," +
             "build_power_battery,module_station_power_batery,module_power";
 
         // Never locked, whatever research.yaml or the vanilla research data says: vanilla's In-Situ Resource Utilization
         // lists four of the mines as unlocks until Teddit has patched it, and a lock set then would outlive the patch.
+        // Construction Equipment is here because nothing can be built on a body without it, Earth included.
         internal const string DefaultFree =
             "build_metalmine,build_icemine,build_raremine,build_carbonmine,build_siliconmine,build_co2mine,build_fuelmine," +
-            "build_hydrogenmine,build_nitrogenmine,build_noblegasmine,build_oxygenmine,build_veh_assembly";
+            "build_hydrogenmine,build_nitrogenmine,build_noblegasmine,build_oxygenmine,build_veh_assembly,module_construction";
 
         internal static float GrantUntil;
         private static float nextScan;

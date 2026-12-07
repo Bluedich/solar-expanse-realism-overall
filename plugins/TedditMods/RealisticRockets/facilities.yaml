@@ -6,6 +6,7 @@
 #   - space modules (anything with a cargo "mass"): recipe = 2x the module's mass (1.5x for station
 #     modules), the typical buy-to-fly ratio of aerospace hardware. Vanilla often asked 10-50x.
 #   - launch pad: 400 t instead of 120 t.
+#   - Construction Equipment: cargo mass 50 t instead of 5 t (the plant of a 30-person site crew), so 100 t.
 # Money: the Realistic Economy plugin adds a money cost so the total build cost stays MoneyScale x the
 # vanilla cost; cheaper materials therefore mean more of the price is labour and equipment.
 # Workers: needWorkersToWork is the realistic on-site staff at the game's output, with remote operation
@@ -672,6 +673,7 @@ build_uranmine_big:                # Fissiles Mine. was: metal 125
 
 # ---- mining_module: mining module: drills, processing
 module_basemining:                 # Mining Module. was: steel 75 chips 10
+  needWorkersToWork: 4      # vanilla 0
   buildResources:
     id_resource_steel: 14
     id_resource_metal: 9.0
@@ -795,6 +797,7 @@ build_observatoryShipMetis:        # Build_Observatoryshipmetis. was: steel 40 g
 
 # ---- orbital_yard: orbital yard: aluminium trusses, robot arms
 build_space_construction:          # Orbital Construction. was: steel 100 chips 10
+  needWorkersToWork: 10     # vanilla 0
   buildResources:
     id_resource_metal: 50
     id_resource_steel: 33
@@ -830,7 +833,7 @@ module_space_construction_cargo:   # Orbital Construction. was: steel 100 chips 
     id_resource_alloy: 8.0
     id_resource_chips: 7.0
 module_station_construction:       # Construction Module. was: steel 50 chips 10
-  needWorkersToWork: 2      # vanilla 5
+  needWorkersToWork: 10     # vanilla 5
   buildResources:
     id_resource_metal: 34
     id_resource_steel: 22
@@ -980,12 +983,14 @@ build_polymerproduction_big:       # Polymers Factory. was: steel 200
 
 # ---- robots: construction robots
 module_construction:               # Construction Equipment. was: steel 50 chips 5
+  needWorkersToWork: 30     # vanilla 0
+  mass: 50                  # vanilla 5
   buildResources:
-    id_resource_metal: 4.5
-    id_resource_steel: 2.5
-    id_resource_alloy: 1.0
-    id_resource_chips: 1.0
-    id_resource_plastic: 1.0
+    id_resource_metal: 45
+    id_resource_steel: 25
+    id_resource_alloy: 10
+    id_resource_chips: 10
+    id_resource_plastic: 10
 
 # ---- scoop: atmospheric scoop: heat-resistant alloy, compressors
 build_space_atmoscoop:             # Orbital Gas Extractor. was: steel 150 plastic 20 chips 10
@@ -1190,6 +1195,7 @@ build_interstellar_structure2:     # Build_Interstellar_Structure2. was: steel 2
 
 # ---- tank_module: tank module: aluminium tanks, insulation
 module_fuel:                       # Mobile Refinery. was: steel 120 chips 20
+  needWorkersToWork: 4      # vanilla 0
   buildResources:
     id_resource_metal: 35
     id_resource_alloy: 5.0

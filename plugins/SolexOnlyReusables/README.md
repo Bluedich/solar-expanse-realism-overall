@@ -2,7 +2,8 @@
 
 A BepInEx 5 plugin for Solar Expanse that edits each company's starting tech on a new game, puts the
 facilities and modules that vanilla gives everyone for free behind research, and reshapes the start of the
-Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply to every game.
+Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply to every game. It also adds a
+test company, the [Debug Agency](#debug-agency).
 
 1. **Reusable rockets for Solex only, and only Falcon.** It removes **Reusable Launch Vehicles**
    (`research_lv_main3`) from every company except Solex. In 2020 only SpaceX (the game's Solex) flew
@@ -22,7 +23,7 @@ Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply
    |---|---|---|
    | Solar Cell Arrays | `research_power_solar1` | solar power plant, batteries |
    | In-Situ Resource Utilization | `research_mine_1` | mining module, mobile refinery (the ground mines are free) |
-   | Planetary Habitats | `research_lifesup_9` | outpost, habitat, construction equipment |
+   | Planetary Habitats | `research_lifesup_9` | outpost, habitat |
    | Space Farming (one agency's start save) | `research_agriculture_1` | hydroponic farm, station agriculture module |
    | Materials | `research_category_mat` | alloy smelter, glass factory |
    | Space-Worthy Fibers | `research_mat_fibre1` | polymer factory |
@@ -90,7 +91,6 @@ Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply
    | Facility / module | Unlocked by | Who starts with it |
    |---|---|---|
    | Mining module (water, volatiles, metal, rare metal, silicon), mobile refinery | In-Situ Resource Utilization | nobody |
-   | Construction equipment (needed to build anything on another body) | Planetary Habitats | nobody |
    | Station core, station habitat, solar and battery modules | Modular Microgravity Infrastructure | agencies |
    | Orbital construction module and facility (needed to build in orbit, new station cores included), orbital shipyard, orbital fuel refinery, station fuel production module | Spin-Grav Habitation | nobody |
    | Mobile habitat | Improved Atmosphere Recycling | nobody |
@@ -105,7 +105,11 @@ Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply
 
    **Still free:** research lab, observatory, probe, space telescope module, and also **every ground mine
    and extractor** (metal, ice, rare metal, carbon, silicon, O₂, H₂, N₂, CO₂, noble gas, fuel) and the
-   **vehicle assembly**, as in vanilla. They were locked behind Regolith Sifting and On-Site 3D Printing for
+   **vehicle assembly**, as in vanilla. **Construction Equipment** is free too: it was locked behind
+   Planetary Habitats for a while, but the game needs one on a body to build anything there, Earth
+   included, so nobody could build at all. It is in `KeepFree`, every company starts with one on Earth,
+   and what slows building on other bodies is its 50 t mass and 30-person crew (Realistic Rockets
+   README, "Construction crews"). They were locked behind Regolith Sifting and On-Site 3D Printing for
    a while; that was reverted (the user's decision) because Realistic Rockets' staff numbers and build
    costs already make them hard to exploit early, so a research gate on top is not needed. No research
    lists them any more, and `KeepFree` makes sure the plugin never locks them: vanilla's ISRU lists four of
@@ -119,6 +123,17 @@ Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply
    into a building site, and no station of 2020 was one: the ISS and Tiangong were assembled by docking
    modules finished on the ground.
 
+   **No free construction capacity on stations** (`StationRules.cs`, `[Stations] FreeConstruction`). When a
+   station core is finished, vanilla adds a hidden, prebuilt **Orbital Construction** facility
+   (`build_space_construction`) to the new station, so every station can build modules in place from its
+   first day. It comes from the interstellar shipyard code, which the station core inherits
+   (`InterstellarConstructionFacility.OnBuildInternal`). That made the two research gates above pointless
+   for stations. The plugin switches the hidden facility off on every station, in saves too (the user's
+   decision). It is switched off rather than removed because the game adds it back on load. A station now
+   grows as the ISS did, by modules built elsewhere and delivered as cargo, until it has a Construction
+   Module; a rotating station needs one to build its extra segments. The interstellar shipyard keeps its
+   facility.
+
    **Hidden content stays hidden.** The game files also contain facilities that vanilla keeps locked with
    nothing unlocking them, so they never appear: "big" mining bases (same names as the mines, 10× output),
    single-resource metal, ice and rare-metal mining modules, 11 resource release stations, an Earth
@@ -127,6 +142,30 @@ Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply
    **Consequence:** NASA, Roscosmos and CNSA start with one station in Earth orbit and can add modules to it (solar,
    battery, habitat, lab) by launching them from Earth. Building anything new in orbit, including more
    station cores, needs Spin-Grav Habitation; building on the Moon or another body needs Planetary Habitats.
+
+## Debug Agency
+
+A sixth company on the new-game screen, for testing: **every research finished and $100B**. It is not part
+of the realism rules, and rules 1–3 do not apply to it. It is a tool for trying a late-game facility, ship or
+price without first playing through the research tree.
+
+| | |
+|---|---|
+| Research | Everything in the research tree is finished, so every facility, rocket, ship, component and bonus it unlocks is available. The roughly 30 research entries the game hides (cut content that nothing unlocks) are left out; `IncludeHiddenResearch` adds them. |
+| Money | $100,000,000,000, exactly. The difficulty setting and Realistic Economy's MoneyScale do not change it. It gets no yearly funding (Realistic Economy has no `[Funding]` entry for it). |
+| Base on Earth | Headquarters, 2 habitats, observatory with the space telescope, 4 solar plants, vehicle assembly, launch pad, 1,600 staff, and 10 Construction Equipment modules (to test bases on other bodies without building the equipment first). Set in Realistic Rockets' `facility_placements.yaml` and `starting_resources.yaml`, so it can be changed there. |
+| Earth orbit | 10 Orbital Construction facilities with their 100 staff, and 1,000,000 t of every material and propellant (19 resources), so stations, shipyards and ships can be built and fuelled in orbit without launching anything. Set in the same two files. |
+| Ships and rockets | None. Build them. |
+| Who can be it | The player only. It never appears as an AI rival, and it only exists in games started as the Debug Agency. Every other game, and every save you already have, is unchanged. |
+
+**Saves made as the Debug Agency need this plugin.** Without it the game cannot find the save's company
+and the save does not load. Turning `[DebugAgency] Enabled` off only removes the entry from the new-game
+screen; such saves keep loading.
+
+**It is a copy of NASA** (`[DebugAgency] Donor`) with its own name and logo (a yellow and black striped
+badge). From NASA's entry in the start save it keeps the ship designs and the interface unlocks. NASA's
+ships, rockets, missions and research in progress are not copied, and NASA itself is untouched and can be
+an AI rival as usual.
 
 ## Research times
 
@@ -232,6 +271,30 @@ contains it, which happens when a research that unlocks it completes. Which rese
   research, what the plugin locked, and what is still free. It also warns about any locked facility that no
   research unlocks.
 
+**Debug Agency** (`src\DebugAgency.cs`). The game has no data-driven way to add a company. Teddit's
+`companies.yaml` documents a `new_companies` block, but Teddit 1.14.7 has no code behind it. So the plugin
+builds the company from the donor in five places:
+
+1. **Definition.** A runtime copy of the donor's `CompanyDefinition` with the ID `DebugAgency` and a logo
+   drawn in code.
+2. **New-game screen.** `CorporationSelectUI` holds a fixed list of company entries. Before it wires them
+   up, the plugin copies the last entry, swaps its logo and adds it to the list. The start dates only allow
+   the companies they list (`StartGameEpoch.possiblePlayerCompanies`), so it is added to each of them.
+3. **Scene.** The game scene contains the five companies and the World Government as objects. When the game
+   being started or loaded has the Debug Agency as its player, the plugin copies the donor's company object
+   before `GameManager.Awake` and adds it to `GameManager.companies`. The game then creates its per-body data
+   and contracts as for any company. If the copy fails, the game starts as the donor and the log says why.
+4. **Start save.** A copy of the donor's entry is added to the new game's start save, after the other
+   start-save edits (Harmony priority `Last`), so the starting-tech rules and MoneyScale leave it alone. All
+   research is listed as finished, in prerequisite order; the game replays that list when it loads and
+   applies every unlock and bonus itself.
+5. **Saves and names.** A save names its player company as `CompanyDefinition/DebugAgency` and the game
+   resolves that among its own assets only, so the plugin resolves it. It also supplies the company's name
+   and its new-game-screen texts, which the game looks up as translation keys.
+
+Things that work on company IDs need no change: Teddit's placements and starting resources, the facility
+unlock grants above, Realistic Spacecraft's ship unlock grants.
+
 ## Config
 
 `BepInEx\config\hugos.solarexpanse.solexonlyreusables.cfg`
@@ -252,11 +315,17 @@ contains it, which happens when a research that unlocks it completes. Which rese
 | `[TechTree] SwapRoot` | research_lifesup_9>research_station_modular | `old>new` branch root swap. Empty = off. |
 | `[StartAssets] LaunchVehicles` | NASA:id_Rocket_RocketType3 | Launch vehicles owned on Earth at the start of a new game. `Company:launchVehicleId` or `Company:launchVehicleId*count`, comma-separated. |
 | `[StartAssets] StationNames` | NASA=ISS (Unity);Roscosmos=ISS (Zvezda);CNSA=Tiangong | Names of the starting stations. `Company=name`, separated by `;`. |
+| `[Stations] FreeConstruction` | false | `true` gives stations back vanilla's hidden, free Orbital Construction facility. Applies to saves; switching back takes effect within seconds. |
 | `[TechTree] DisplayParents` | the branch order of the Launch Vehicles layout above | `child>parent`, separated by `;`: where a research is drawn, without changing what it needs. Optional `@n` sets its order among the parent's branches. Same sub-branch only. Empty = off. |
 | `[FacilityLocks] Enabled` | true | Turns rule 5 on or off (every game). |
 | `[FacilityLocks] Facilities` | the list in rule 5 | Facilities to lock besides those some research unlocks. |
 | `[FacilityLocks] KeepFree` | the ground mines and extractors, vehicle assembly | Facilities the plugin never locks. |
+| `[DebugAgency] Enabled` | true | Show the Debug Agency on the new-game screen. Saves made with it load either way. |
+| `[DebugAgency] StartMoney` | 100000000000 | Its starting money in dollars, used as written. |
+| `[DebugAgency] IncludeHiddenResearch` | false | Also finish the research the game hides. |
+| `[DebugAgency] Donor` | NASA | The company it is copied from. |
 
 ## Build
 
-`src\build.ps1` uses the .NET Framework C# compiler (C# 5) that ships with Windows.
+`src\build.ps1` uses the .NET Framework C# compiler (C# 5) that ships with Windows. It compiles `Plugin.cs`
+and `DebugAgency.cs` into one DLL.
