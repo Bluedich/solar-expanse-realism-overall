@@ -19,11 +19,14 @@ $csc     = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     "/reference:$managed\UnityEngine.UIModule.dll" `
     "/reference:$managed\Assembly-CSharp.dll" `
     "/reference:$managed\Sirenix.Serialization.dll" `
+    "/reference:$managed\Sirenix.Serialization.Config.dll" `
     "/reference:$core\BepInEx.dll" `
     "/reference:$core\0Harmony.dll" `
     "$src\Plugin.cs" `
     "$src\DebugAgency.cs" `
     "$src\StationRules.cs" `
-    "$src\EarthStart.cs"
+    "$src\EarthStart.cs" `
+    "$src\CyclicalMissions.cs" `
+    "$src\ContractRules.cs"
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 Write-Host "Built $out"

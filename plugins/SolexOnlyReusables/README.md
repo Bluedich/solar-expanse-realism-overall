@@ -173,6 +173,53 @@ needs power it only picks plants without a fuel input, `EnergySupplyPriorityGate
 have had to keep the AI's plants fuelled for free. The Solar Arrays of the start saves need none of that.
 The Carbon Power Plant is still free to build (rule 5).
 
+## Cyclical missions from the start
+
+Every game, saves included (`src\CyclicalMissions.cs`, `[Missions] CyclicalFromStart`).
+
+Cyclical (repeating) missions are an interface unlock per company (`EUnlockUIElement.CyclicalMission`,
+checked by the Missions window and by the destination tab of the mission planner). In vanilla the only
+thing that grants it is the reward of the **Space Dock** contract, a step of the tutorial chain after the
+lunar landing, which asks for an orbital shipyard in Earth orbit. In vanilla that is a short wait. Here the
+orbital construction module and the shipyard need Spin-Grav Habitation (3,000,000 work hours, which nobody
+starts with), so repeating cargo runs would have been years away.
+
+Nothing about a repeating route depends on a shipyard: scheduled resupply flights (Progress, Dragon, Cygnus
+to the ISS) were routine in 2020, and the tanker flights that refuel Stratos in low orbit are the same kind
+of mission. So every company has the unlock from the first day (the user's decision). The plugin writes it
+the way `Company.UnlockFeature` does, checks every few seconds, and logs
+`Cyclical missions: unlocked for <companies>.` when it adds it.
+
+## Space Dock contract removed
+
+Every game, saves included (`src\ContractRules.cs`, `[Contracts] RemoveSpaceDock`; the user's decision).
+
+Vanilla chain: Lunar Landing → **Space Dock** → Moonbase Alpha. Space Dock is also one of the two parts that
+open Humans on Mars (the other is Preparation for Human Landing on Mars 2). It asks for an orbital
+construction module and an orbital shipyard in Earth orbit, which here need Spin-Grav Habitation, so the Moon
+base, which needs nothing in orbit, would have waited years behind a shipyard. With cyclical missions given
+to everyone (above), the contract had nothing left to give but that delay.
+
+What the plugin does:
+
+- **Splice.** A contract reward "unlock contract" starts the named contract for the company. In every
+  contract whose rewards open Space Dock (only Lunar Landing), that reward is replaced by Space Dock's own
+  contract rewards: Moonbase Alpha, and Space Dock's part of Humans on Mars. The game counts those parts per
+  contract definition, so the part still has to be handed out. Nothing opens Space Dock any more.
+- **Companies that already have it active** (start saves, older saves) get it cancelled with the game's own
+  cancel (the state of the Decline button, shown in no list) and receive the same two rewards. Companies
+  that completed it are not touched.
+- A cancelled Space Dock can never pay out (`FinishContractForCompany` is skipped for it).
+
+Dropped with it: its money reward (1,600,000 in vanilla's contract data, before MoneyScale). Humans on Mars
+still asks for a spacecraft (`spacecraft_electric_small`) built in Earth orbit, so the shipyard remains a
+requirement where it is actually used.
+
+Log lines: `Contract rules: Space Dock removed from the contract chain. contract_tutorial_moonlanding now
+opens: contract_moon_moonbase, contract_mars_marslanding (part).` once per game session, and
+`Contract rules: <company> had Space Dock active; cancelled it and opened what it led to.` per company.
+Turning the setting off needs a game restart and does not bring back a cancelled contract.
+
 ## Debug Agency
 
 A sixth company on the new-game screen, for testing: **every research finished and $100B**. It is not part
@@ -350,6 +397,8 @@ unlock grants above, Realistic Spacecraft's ship unlock grants.
 | `[StartAssets] StationNames` | NASA=ISS (Unity);Roscosmos=ISS (Zvezda);CNSA=Tiangong | Names of the starting stations. `Company=name`, separated by `;`. |
 | `[StartAssets] SupplyDays` | 365 | The player starts with the supplies its staff on Earth eat in this many days. 0 = off. |
 | `[Stations] FreeConstruction` | false | `true` gives stations back vanilla's hidden, free Orbital Construction facility. Applies to saves; switching back takes effect within seconds. |
+| `[Missions] CyclicalFromStart` | true | Cyclical missions for every company from the first day. `false` = vanilla (reward of the Space Dock contract); it does not take the unlock back from a game that already has it. |
+| `[Contracts] RemoveSpaceDock` | true | Takes the Space Dock contract out of the chain (Lunar Landing opens Moonbase Alpha directly). `false` = vanilla chain, after a restart. Keep `CyclicalFromStart` on while this is on. |
 | `[TechTree] DisplayParents` | the branch order of the Launch Vehicles layout above | `child>parent`, separated by `;`: where a research is drawn, without changing what it needs. Optional `@n` sets its order among the parent's branches. Same sub-branch only. Empty = off. |
 | `[FacilityLocks] Enabled` | true | Turns rule 5 on or off (every game). |
 | `[FacilityLocks] Facilities` | the list in rule 5 | Facilities to lock besides those some research unlocks. |
@@ -363,4 +412,4 @@ unlock grants above, Realistic Spacecraft's ship unlock grants.
 ## Build
 
 `src\build.ps1` uses the .NET Framework C# compiler (C# 5) that ships with Windows. It compiles `Plugin.cs`,
-`DebugAgency.cs`, `StationRules.cs` and `EarthStart.cs` into one DLL.
+`DebugAgency.cs`, `StationRules.cs`, `EarthStart.cs`, `CyclicalMissions.cs` and `ContractRules.cs` into one DLL.

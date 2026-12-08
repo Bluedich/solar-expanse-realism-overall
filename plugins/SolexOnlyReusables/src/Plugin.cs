@@ -65,6 +65,8 @@ namespace SolexOnlyReusables
         internal static ConfigEntry<string> LockKeepFree;
         internal static ConfigEntry<string> LockUnlock;
         internal static ConfigEntry<int> StartSupplyDays;
+        internal static ConfigEntry<bool> CyclicalFromStart;
+        internal static ConfigEntry<bool> RemoveSpaceDock;
         internal static ConfigEntry<bool> DebugEnabled;
         internal static ConfigEntry<double> DebugStartMoney;
         internal static ConfigEntry<bool> DebugHiddenResearch;
@@ -164,6 +166,18 @@ namespace SolexOnlyReusables
                 "any station from the first day. false = it is switched off: a station grows by modules delivered as cargo " +
                 "until it has a Construction Module (In-Orbit Production). true = vanilla. Applies to saves too.");
 
+            CyclicalFromStart = Config.Bind("Missions", "CyclicalFromStart", true,
+                "Every company can plan cyclical (repeating) missions from the first day. false = vanilla: they come as a " +
+                "reward of the Space Dock contract, which needs an orbital shipyard (Spin-Grav Habitation here). Applies to " +
+                "saves too; switching it off does not take the unlock back from a game that already has it.");
+
+            RemoveSpaceDock = Config.Bind("Contracts", "RemoveSpaceDock", true,
+                "Take the Space Dock contract out of the contract chain: Lunar Landing opens Moonbase Alpha directly and " +
+                "hands out Space Dock's part of Humans on Mars. A company that has Space Dock active gets it cancelled and " +
+                "moves on; one that completed it is not touched. Its money reward is dropped. false = vanilla chain (restart " +
+                "the game after changing it); keep [Missions] CyclicalFromStart on while this is on, since Space Dock was the " +
+                "only source of cyclical missions.");
+
             DebugEnabled = Config.Bind("DebugAgency", "Enabled", true,
                 "Show the Debug Agency on the new-game screen: a sixth, player-only company for testing, with every research " +
                 "finished and StartMoney in the bank. Games already started with it keep working when this is off.");
@@ -178,7 +192,7 @@ namespace SolexOnlyReusables
                 "(ship designs, interface unlocks). Ships, rockets, missions and research in progress are not copied.");
 
             Harmony h = new Harmony(Guid);
-            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay), typeof(StationConstructionPass),
+            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay), typeof(StationConstructionPass), typeof(CyclicalMissionPass), typeof(SpaceDockContractPass), typeof(SpaceDockFinishPatch),
                 typeof(DebugAgencyMenuPatch), typeof(DebugAgencyScenePatch), typeof(DebugAgencyStartSavePatch),
                 typeof(DebugAgencyReferencePatch), typeof(DebugAgencyTextPatch) })
             {
