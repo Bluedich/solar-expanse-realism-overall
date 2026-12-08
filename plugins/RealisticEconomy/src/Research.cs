@@ -1,11 +1,13 @@
 // Research rules of Realistic Economy: what research costs each company, how fast each one researches, and how big
 // its laboratories are. The numbers are the user's (BUDGETS.md); the design is in the README ("Research").
 //
-//   home research   a flat yearly fee per company (its real R&D budget, not reduced by purchasing power), and the
-//                   game's research speed multiplied by the company's research factor (every company, AI included)
-//   laboratories    +3 points an hour each for everyone (vanilla), one per body; the lab of an inefficient company
-//                   is bigger: staff, power, build cost and materials are multiplied by its lab size; its upkeep
-//                   is what the same points cost in the company's own research (fee x points / home points)
+//   inputs          per company: the R&D budget ([Research] CostPerYear) and the research output per dollar
+//                   ([Research] Efficiency). Everything else is derived, relative to the reference company (Solex).
+//   home research   the budget is a flat yearly fee (not reduced by purchasing power); the game's research speed
+//                   is multiplied by budget x efficiency relative to the reference (every company, AI included)
+//   laboratories    +3 points an hour each for everyone (vanilla), one per body; the lab of a less efficient
+//                   company is bigger: staff, power, build cost and materials are multiplied by the reference's
+//                   efficiency / its own; its upkeep is what the same points cost in the company's own research
 //
 // The lab's data is shared by all companies, so the sizes written are the played company's (Econ.ApplyAll).
 
@@ -21,8 +23,8 @@ namespace RealisticEconomy
     internal static class ResearchRules
     {
         internal static readonly Dictionary<string, double> CostPerYear = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        internal static readonly Dictionary<string, double> SpeedFactor = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
-        internal static readonly Dictionary<string, double> LabSize = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        // research output per dollar, on any scale: only ratios to the reference company are used
+        internal static readonly Dictionary<string, double> Efficiency = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         // facility id -> research points an hour the lab adds (the facilities that count as laboratories)
         internal static readonly Dictionary<string, double> LabPoints = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
 
@@ -41,27 +43,48 @@ namespace RealisticEconomy
             }
         }
 
-        private static double Get(Dictionary<string, double> map, Game.Company company, double fallback)
+        // The company whose research runs at the game's own speed and whose laboratory has the game's own size.
+        private static string Reference { get { return Funding.ShortId((Plugin.ResearchReference.Value ?? "").Trim()); } }
+
+        private static bool Known(string id, out double cost, out double eff)
         {
-            double v;
-            if (company == null || !Plugin.ResearchEnabled.Value || !map.TryGetValue(company.ID ?? "", out v)) return fallback;
-            return v;
+            cost = 0; eff = 0;
+            return Plugin.ResearchEnabled.Value && id != null && CostPerYear.TryGetValue(id, out cost) &&
+                Efficiency.TryGetValue(id, out eff) && cost > 0 && eff > 0;
         }
 
-        // Dollars a day while a research runs, or a negative number when the company has no amount of its own.
+        // Research output per dollar relative to the reference company (1 for it and for companies not listed).
+        internal static double RelativeEfficiency(string id)
+        {
+            double c, e, rc, re;
+            return Known(id, out c, out e) && Known(Reference, out rc, out re) ? e / re : 1.0;
+        }
+
+        // The company's own research speed relative to the game's: budget x efficiency, against the reference's.
+        internal static double Speed(string id)
+        {
+            double c, e, rc, re;
+            return Known(id, out c, out e) && Known(Reference, out rc, out re) ? (c * e) / (rc * re) : 1.0;
+        }
+
+        // What a laboratory needs relative to the reference company's: the inverse of the relative efficiency.
+        internal static double Size(string id) { return 1.0 / RelativeEfficiency(id); }
+
+        // Dollars a year while a research runs, or a negative number when the company has no amount of its own.
+        internal static double CostPerYearOf(string id)
+        {
+            double v;
+            return Plugin.ResearchEnabled.Value && id != null && CostPerYear.TryGetValue(id, out v) ? v : -1.0;
+        }
+
         internal static double CostPerDay(Game.Company company)
         {
-            double perYear = Get(CostPerYear, company, -1.0);
+            double perYear = CostPerYearOf(company != null ? company.ID : null);
             return perYear < 0 ? -1.0 : perYear / 365.25;
         }
 
-        internal static double Speed(Game.Company company) { return Get(SpeedFactor, company, 1.0); }
-
-        internal static double Size(Game.Company company)
-        {
-            double v = Get(LabSize, company, 1.0);
-            return v > 0 ? v : 1.0;
-        }
+        internal static double Speed(Game.Company company) { return Speed(company != null ? company.ID : null); }
+        internal static double Size(Game.Company company) { return Size(company != null ? company.ID : null); }
 
         // New games: no company starts with a laboratory (in the game's start saves only ESA has one). Building the
         // first one is the player's first investment in research. Works on the start save before it loads.
@@ -100,7 +123,7 @@ namespace RealisticEconomy
         }
     }
 
-    // The company's research factor multiplies its own research speed; the points its laboratories add stay as they
+    // The company's research speed (ResearchRules.Speed) multiplies its own research speed; the points its laboratories add stay as they
     // are (+3 each for everyone). Applies to AI companies too.
     [HarmonyPatch(typeof(Manager.ResearchManager), "GetResearchPointPerHour")]
     internal static class ResearchSpeedPatch

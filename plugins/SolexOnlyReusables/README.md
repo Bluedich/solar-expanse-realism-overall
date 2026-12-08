@@ -175,8 +175,8 @@ Research runs one tech at a time. Costs below are in work-hours. The game-start 
 saves: about 57 work-hours per game hour (a lab adds 3). By early 2021 the AI reaches about 100 per hour,
 thanks to research-speed techs and observatory boosts.
 
-Realistic Economy now multiplies each company's speed by its research factor (NASA 1, Solex 0.85, CNSA 0.4,
-ESA 0.25, Roscosmos 0.2; its README, "Research"), so the months below are NASA's.
+Realistic Economy now multiplies each company's speed by its research speed (Solex 100 %, NASA 120 %, CNSA
+49 %, ESA 30 %, Roscosmos 24 %; its README, "Research"), so the months below are Solex's.
 
 | Tech | Work-hours | Months at game start (~57/h) | Months at ~100/h |
 |---|---|---|---|

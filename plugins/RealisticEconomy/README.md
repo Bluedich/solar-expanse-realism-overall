@@ -351,13 +351,20 @@ the gap, from least to most intrusive:
 The user's design, from the second table in [`BUDGETS.md`](BUDGETS.md). Organisations differ in what they
 spend on R&D and in what a dollar of it produces; the game shows both.
 
-| | Research fee ($B a year) | Output per dollar | Research speed (NASA = 1) | Lab size |
-|---|---|---|---|---|
-| NASA | 5.7 | 1.0 | **1.0** | × 5 |
-| Solex | 0.95 | 5 | **0.85** | × 1 |
-| CNSA | 2.1 | 1.1 | **0.4** | × 4.5 |
-| ESA | 1.7 | 0.85 | **0.25** | × 5.9 |
-| Roscosmos | 2.25 | 0.5 | **0.2** | × 10 |
+**Two inputs per company, everything else derived.** The inputs are the R&D budget (`CostPerYear`) and the
+research output per dollar (`Efficiency`). **Solex is the reference** (`ReferenceCompany`): it researches at
+the game's own speed and its laboratory is the game's own lab.
+
+| | Research fee ($B a year) | Output per dollar | vs Solex | Research speed | Own points an hour | Lab size |
+|---|---|---|---|---|---|---|
+| Solex | 0.95 | 5 | 100 % | **100 %** | 57 | × 1 |
+| NASA | 5.7 | 1.0 | 20 % | **120 %** | 68 | × 5 |
+| CNSA | 2.1 | 1.1 | 22 % | **49 %** | 28 | × 4.5 |
+| ESA | 1.7 | 0.85 | 17 % | **30 %** | 17 | × 5.9 |
+| Roscosmos | 2.25 | 0.5 | 10 % | **24 %** | 13.5 | × 10 |
+
+- Research speed = (fee × output per dollar) ÷ Solex's.
+- Lab size = Solex's output per dollar ÷ the company's.
 
 ### Home research
 
@@ -366,10 +373,13 @@ spend on R&D and in what a dollar of it produces; the game shows both.
   international dollars, so the purchasing-power factor does not divide it. The funding includes the same
   amount. The difficulty's upkeep multiplier applies on top. Companies not listed (Debug Agency) pay
   `[General] ResearchCostPerMonth` ($80M a month).
-- **Speed:** the game's speed times the research factor, which is the fee times the output per dollar,
-  relative to NASA. NASA keeps the game's speed as the reference (about 57 points an hour at the start; the
-  user may move it later). Improved Stack Assembly (1,200,000 work-hours) then takes NASA about 2.4 years,
-  Solex 2.9, CNSA 6, ESA 10 and Roscosmos 12, before laboratories. AI companies get the factor too.
+- **Speed:** the game's speed times the research speed above. Solex keeps the game's speed (about 57 points
+  an hour at the start, `ReferencePointsPerHour`). Improved Stack Assembly (1,200,000 work-hours) then takes
+  NASA about 2.0 years, Solex 2.4, CNSA 4.9, ESA 7.9 and Roscosmos 10, before laboratories. AI companies get
+  the factor too.
+- **The reference was NASA at first** (NASA = the game's speed, Solex 85 %). It moved to Solex so that one
+  company is the reference for both the speed and the laboratory; every company researches about 18 %
+  faster than under the first version.
 - **Why SpaceX is 5:** it developed Falcon 9 for about a tenth of what NASA's cost model predicted, with a
   fraction of the staff. Why Roscosmos is 0.5: a large, old institutional base and little that was new in
   the 2010s.
@@ -377,21 +387,20 @@ spend on R&D and in what a dollar of it produces; the game shows both.
 ### Laboratories
 
 Every laboratory adds **+3 research points an hour** for everyone (the vanilla value; the station
-Laboratory Module adds 1), and a body takes one lab. That is small for NASA (+5 %) and large for a slow
-agency (+26 % for Roscosmos), so **laboratories on more bodies and stations are how the slower agencies
+Laboratory Module adds 1), and a body takes one lab. That is small for NASA (+4 %) and large for a slow
+agency (+22 % for Roscosmos), so **laboratories on more bodies and stations are how the slower agencies
 reach parity.**
 
-What differs is the lab each company needs for those 3 points. Its size is Solex's output per dollar
-divided by the company's, and it multiplies staff, power, build cost and materials. Its upkeep is what 3
-points cost in the company's own research:
+What differs is the lab each company needs for those 3 points. Its size multiplies staff, power, build cost
+and materials. Its upkeep is what 3 points cost in the company's own research:
 
 | | Size | Staff | Build cost (after PPP) | Own research | Upkeep a year | Speed gain from one lab |
 |---|---|---|---|---|---|---|
-| Solex | × 1 | 18 | $149M | $0.95B for 48.5 points | $59M | +6 % |
-| CNSA | × 4.5 | 81 | $670M ($497M) | $2.1B for 22.8 | $276M | +13 % |
-| NASA | × 5 | 90 | $745M | $5.7B for 57 | $300M | +5 % |
-| ESA | × 5.9 | 106 | $879M ($799M) | $1.7B for 14.3 | $358M | +21 % |
-| Roscosmos | × 10 | 180 | $1.49B ($851M) | $2.25B for 11.4 | $592M | +26 % |
+| Solex | × 1 | 18 | $149M | $0.95B for 57 points | $50M | +5 % |
+| CNSA | × 4.5 | 82 | $677M ($502M) | $2.1B for 27.7 | $227M | +11 % |
+| NASA | × 5 | 90 | $745M | $5.7B for 68.4 | $250M | +4 % |
+| ESA | × 5.9 | 106 | $876M ($797M) | $1.7B for 17.3 | $294M | +17 % |
+| Roscosmos | × 10 | 180 | $1.49B ($851M) | $2.25B for 13.5 | $500M | +22 % |
 
 - **Solex runs small, efficient outposts; Roscosmos runs large facilities** with ten times the people, who
   off Earth need ten times the housing and supplies. Nothing extra is needed for that: the game already makes
@@ -400,11 +409,11 @@ points cost in the company's own research:
   exactly what 3 points of the company's home research cost. Like the research fee it comes from, it is not
   divided by the purchasing-power factor; the lab's build cost is, since the lab is a building. It is charged
   all the time (a lab that is not needed can be switched off or scrapped), while the fee stops when no
-  research runs. The own points are `ReferencePointsPerHour` (57, measured from saves) × the research factor.
-  The station module, with 1 point, costs a third.
+  research runs. The own points are `ReferencePointsPerHour` (57, measured from saves) × the research speed,
+  which makes the upkeep exactly Solex's $50M × the lab size. The station module, with 1 point, costs a third.
 - **Nobody starts with a laboratory.** In the game's start saves only ESA has one; it is removed in new
   games (`RemoveStartingLabs`), so the first lab is an early investment for every company. The research lab
-  is buildable from the start. Building one costs about two and a half years of its upkeep (less with a
+  is buildable from the start. Building one costs about three years of its upkeep (less with a
   purchasing-power factor), so both the build and the running cost weigh on the decision.
 - **Research makes the big labs leaner.** The game's own techs reduce crew requirements (five techs, 35 % in
   total) and upkeep (four techs), assuming they apply to labs as to other facilities (not verified).
@@ -421,12 +430,15 @@ The new-game screen lists each company's traits. The game's lists describe vanil
 these mods (ESA no longer starts with a research lab, Solex no longer has Improved Reusable Rockets), so the
 plugin replaces them, in English, for the five funded companies:
 
-- **Computed from this plugin's config:** funding in 2020, research fee and speed, laboratory size and
-  upkeep, and the purchasing-power factor (when it is not 1).
-- **Written in the config, one entry per company:** what the other mods give it. Solex's half-price,
-  half-time vehicle builds (Realistic Spacecraft), who starts with Improved Stack Assembly and what that means
-  for vehicle prices, starting research and stations (Starting Tech Rules), and the starting Vehicle
-  Assemblies and satellites (Realistic Rockets). **These lines are text: edit them when those mods change.**
+- **Funding line:** the 2020 amount and, for a company with a purchasing-power factor, the reduction of its
+  build costs, upkeep and fees ("−43 %" for Roscosmos's 1.75).
+- **Research line:** the yearly fee, the speed, the efficiency per dollar and the laboratory size and upkeep,
+  each as a percentage of Solex's (the reference company).
+- **Lines written in the config, one entry per company:** what the other mods give it: Solex's −50 % build
+  cost and time (Realistic Spacecraft), starting research (Starting Tech Rules), starting Vehicle Assemblies,
+  stations and satellites (Realistic Rockets). **These lines are text: edit them when those mods change.**
+
+Every modifier is shown as a percentage, and the list is kept short: the screen has room for a few lines.
 
 The Debug Agency keeps the text its own plugin gives it.
 
@@ -520,10 +532,10 @@ existing values when defaults change, so the file was updated by hand for the ×
 | `[PPP] Factors` | `Roscosmos: 1.75, CNSA: 1.35, ESA: 1.1` | `company: factor, ...` Companies not listed pay full price. |
 | `[Research] Enabled` | true | Per-company research cost, speed and lab size. false = one fee, vanilla speed and labs. |
 | `[Research] CostPerYear` | `NASA: 5.7, Roscosmos: 2.25, CNSA: 2.1, ESA: 1.7, Solex: 0.95` | Billions a year while researching. Keep `[Funding]` in step. |
-| `[Research] SpeedFactor` | `NASA: 1, Solex: 0.85, CNSA: 0.4, ESA: 0.25, Roscosmos: 0.2` | Multiplies the company's own research speed, not its labs' points. |
-| `[Research] LabSize` | `Solex: 1, CNSA: 4.5, NASA: 5, ESA: 5.9, Roscosmos: 10` | Multiplies a lab's staff, power, build cost and materials. |
+| `[Research] Efficiency` | `NASA: 1, Solex: 5, CNSA: 1.1, ESA: 0.85, Roscosmos: 0.5` | Research output per dollar; only the ratios matter. With `CostPerYear` it gives the research speed and the lab size. |
+| `[Research] ReferenceCompany` | Solex | The company with the game's own research speed and lab size. |
 | `[Research] LabPoints` | `build_lab: 3, module_station_lab: 1` | Which facilities are labs, and the points used to price their upkeep. |
-| `[Research] ReferencePointsPerHour` | 57 | The game's starting research speed without labs; a company's own points are this × its speed factor. |
+| `[Research] ReferencePointsPerHour` | 57 | The game's starting research speed without labs: the reference company's own points. |
 | `[Research] RemoveStartingLabs` | true | New games: nobody starts with a laboratory. |
 | `ResearchCostPerMonth` | 80000000 | Research fee of a company without a `[Research] CostPerYear` entry. |
 | `[CompanyScreen] Enabled` | true | Replace the trait lists on the new-game screen. |

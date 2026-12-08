@@ -106,10 +106,11 @@ look for in the logs:
 - **Purchasing power, half effect:** the non-American agencies pay their money costs divided by the midpoint
   between 1 and their PPP factor (Roscosmos 1.75, CNSA 1.35, ESA 1.1; RealisticEconomy `[PPP]`). Not reduced: the
   research fee and market purchases. Incomes are unchanged.
-- **Research:** each company pays its real R&D budget as the research fee and researches at its research factor
-  (NASA 1 = the game's speed, Solex 0.85, CNSA 0.4, ESA 0.25, Roscosmos 0.2). A lab adds +3 points for everyone,
-  one per body, none at the start; a less efficient company needs a bigger lab (staff, build cost × Solex 1 …
-  Roscosmos 10), whose upkeep is what 3 points cost in its own research. Labs on more bodies are how slow agencies catch up (RealisticEconomy `[Research]`).
+- **Research:** two inputs per company, its real R&D budget (the research fee) and its research output per
+  dollar; Solex is the reference. Speed = fee × efficiency relative to Solex (Solex 100 % = the game's speed, NASA
+  120 %, CNSA 49 %, ESA 30 %, Roscosmos 24 %). A lab adds +3 points for everyone, one per body, none at the start;
+  a less efficient company needs a bigger lab (staff, build cost × Solex 1 … Roscosmos 10), whose upkeep is what 3
+  points cost in its own research. Labs on more bodies are how slow agencies catch up (RealisticEconomy `[Research]`).
 - **Starting Vehicle Assemblies** follow each organisation's rockets in parallel production in 2020 (same
   table): Solex 12, NASA 11 (with its contractors ULA and Northrop Grumman), Roscosmos 11, CNSA 15, ESA 12, with
   the staff and power to run them (`facility_placements.yaml`, `starting_resources.yaml`).

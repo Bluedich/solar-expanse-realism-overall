@@ -75,7 +75,7 @@ namespace RealisticEconomy
         internal static ConfigEntry<bool> PppEnabled;
         internal static ConfigEntry<string> PppFactors, BuildTotals;
         internal static ConfigEntry<bool> ResearchEnabled, RemoveStartingLabs;
-        internal static ConfigEntry<string> ResearchCost, ResearchSpeed, LabSizes, LabPoints;
+        internal static ConfigEntry<string> ResearchCost, ResearchEfficiency, ResearchReference, LabPoints;
         internal static ConfigEntry<float> ResearchReferencePoints;
 
         // id -> (build cost or NaN for automatic, per-flight fee)
@@ -203,34 +203,33 @@ namespace RealisticEconomy
             Ppp.Parse(PppFactors.Value);
 
             ResearchEnabled = Config.Bind("Research", "Enabled", true,
-                "Per-company research: cost, speed and laboratory size below. false = one fee for everyone " +
-                "([General] ResearchCostPerMonth), vanilla speed and laboratories.");
+                "Per-company research: cost, speed and laboratory size, all derived from CostPerYear and Efficiency below. " +
+                "false = one fee for everyone ([General] ResearchCostPerMonth), vanilla speed and laboratories.");
             ResearchCost = Config.Bind("Research", "CostPerYear", "NASA: 5.7, Roscosmos: 2.25, CNSA: 2.1, ESA: 1.7, Solex: 0.95",
                 "company: billions of international dollars a year, ... What running research costs the company (its real " +
                 "R&D budget), charged daily while a research is in progress. Not divided by the purchasing-power factor. " +
                 "[Funding] includes the same amount. Companies not listed pay [General] ResearchCostPerMonth.");
-            ResearchSpeed = Config.Bind("Research", "SpeedFactor", "NASA: 1, Solex: 0.85, CNSA: 0.4, ESA: 0.25, Roscosmos: 0.2",
-                "company: factor, ... Multiplies the company's own research speed (not the points its laboratories add). " +
-                "It is the R&D budget times the research output per dollar (NASA 1, Solex 5, CNSA 1.1, ESA 0.85, " +
-                "Roscosmos 0.5), relative to NASA, which keeps the game's speed. AI companies included. Not listed: 1.");
-            LabSizes = Config.Bind("Research", "LabSize", "Solex: 1, CNSA: 4.5, NASA: 5, ESA: 5.9, Roscosmos: 10",
-                "company: factor, ... Every laboratory adds the same research points, but a less efficient company needs a " +
-                "bigger one: staff, power, build cost and materials are multiplied by this (Solex's output per " +
-                "dollar, 5, divided by the company's). Applied for the played company. Not listed: 1.");
+            ResearchEfficiency = Config.Bind("Research", "Efficiency", "NASA: 1, Solex: 5, CNSA: 1.1, ESA: 0.85, Roscosmos: 0.5",
+                "company: research output per dollar, ... Only the ratios matter. With CostPerYear it gives everything " +
+                "else, relative to ReferenceCompany: research speed = (cost x efficiency) / the reference's, and the " +
+                "size of a laboratory (staff, power, build cost, materials) = the reference's efficiency / the " +
+                "company's. A company missing here or in CostPerYear has the game's speed and laboratory.");
+            ResearchReference = Config.Bind("Research", "ReferenceCompany", "Solex",
+                "The company that researches at the game's own speed (ReferencePointsPerHour) and whose laboratory has " +
+                "the game's own size (18 staff). Every other company's speed and laboratory size are relative to it.");
             LabPoints = Config.Bind("Research", "LabPoints", "build_lab: 3, module_station_lab: 1",
                 "facility id: research points an hour it adds, ... The facilities that count as laboratories. Used for their " +
                 "upkeep: a laboratory costs what the same points cost in the company's own research, " +
-                "CostPerYear x points / (ReferencePointsPerHour x SpeedFactor). Not divided by the purchasing-power " +
+                "CostPerYear x points / (ReferencePointsPerHour x its research speed). Not divided by the purchasing-power " +
                 "factor, like the research fee. The points themselves are the game's (Teddit can change them).");
             ResearchReferencePoints = Config.Bind("Research", "ReferencePointsPerHour", 57f,
                 "The game's research speed at the start, in points an hour, without laboratories (measured from saves). " +
-                "A company's own research is this x its SpeedFactor.");
+                "The reference company's own research; another company's is this x its research speed.");
             RemoveStartingLabs = Config.Bind("Research", "RemoveStartingLabs", true,
                 "New games: remove the laboratories companies start with (only ESA has one), so the first laboratory is an " +
                 "investment for everyone.");
             ResearchRules.ParseMap("[Research] CostPerYear", ResearchCost.Value, ResearchRules.CostPerYear, 1e9, true);
-            ResearchRules.ParseMap("[Research] SpeedFactor", ResearchSpeed.Value, ResearchRules.SpeedFactor, 1.0, true);
-            ResearchRules.ParseMap("[Research] LabSize", LabSizes.Value, ResearchRules.LabSize, 1.0, true);
+            ResearchRules.ParseMap("[Research] Efficiency", ResearchEfficiency.Value, ResearchRules.Efficiency, 1.0, true);
             ResearchRules.ParseMap("[Research] LabPoints", LabPoints.Value, ResearchRules.LabPoints, 1.0, false);
 
             FundingEnabled = Config.Bind("Funding", "Enabled", true,

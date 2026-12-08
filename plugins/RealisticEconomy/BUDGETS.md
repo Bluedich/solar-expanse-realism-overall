@@ -70,13 +70,16 @@ Billions of 2020 dollars a year, only the spending that is in the game's scope.
    Incomes (satellites, colonists, contracts) are unchanged. A laboratory's build cost is reduced (it is a
    building); its upkeep is not, because it is derived from the research fee.
 4. **Research cost = the R&D column**, charged while a research runs, and funded by the same amount.
-5. **Research speed = the research factor.** NASA keeps the game's speed (about 57 points an hour at the
-   start) as the reference "for the moment"; the others are slower in proportion.
+5. **Research speed follows research points (R&D × efficiency), with Solex as the reference**: Solex keeps
+   the game's speed (about 57 points an hour at the start); NASA runs at 120 %, CNSA 49 %, ESA 30 %, Roscosmos
+   24 %. The first version used NASA as the reference (the table's last column); it moved to Solex so that
+   one company is the reference for both speed and laboratory size. The plugin takes only R&D and efficiency
+   as inputs and derives the rest.
 6. **Laboratories are how a slow agency catches up.** Every lab adds the same +3 points an hour, one per
    body, and nobody starts with one. What differs is the size of the lab a company needs: staff, power, build
    cost and materials are multiplied by Solex's efficiency divided by the company's (Solex 1, CNSA
    4.5, NASA 5, ESA 5.9, Roscosmos 10). **Upkeep is what 3 points cost in the company's own research**
-   (fee × 3 ÷ its own points an hour): Solex $59M, CNSA $276M, NASA $300M, ESA $358M, Roscosmos $592M a year.
+   (fee × 3 ÷ its own points an hour): Solex $50M, CNSA $227M, NASA $250M, ESA $294M, Roscosmos $500M a year.
    The idea: Solex runs small efficient outposts, Roscosmos much
    larger facilities with more people who need more housing and supplies.
    Rejected on the way: labs as the unit of all research spending with several per body (it removed the

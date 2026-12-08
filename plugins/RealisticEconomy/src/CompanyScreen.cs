@@ -24,33 +24,29 @@ namespace RealisticEconomy
         private static readonly string[][] Defaults =
         {
             new[] { "Solex",
-                "Builds launch vehicles and spacecraft at half the cost and in half the time of any other company | " +
-                "Starts with Reusable Launch Vehicles (Falcon), Improved Stack Assembly and Communication Satellites | " +
-                "Starts with 12 Vehicle Assemblies and 2 communication satellite units in Earth orbit | " +
-                "No space station research" },
+                "Launch vehicles and spacecraft: -50 % build cost and time | " +
+                "Research: Reusable Launch Vehicles (Falcon), Improved Stack Assembly, Communication Satellites | " +
+                "12 Vehicle Assemblies, 2 satellite units in orbit" },
             new[] { "NASA",
-                "Starts without Improved Stack Assembly: launch vehicles and spacecraft cost 4x their listed price and take 4x as long | " +
-                "Starts with 11 Vehicle Assemblies (with its contractors), one Falcon and a station core in Earth orbit (ISS) | " +
-                "Starts with Nuclear Power and Propulsion and Modular Microgravity Infrastructure" },
+                "Research: Nuclear Power and Propulsion, Modular Microgravity Infrastructure; no Improved Stack Assembly | " +
+                "11 Vehicle Assemblies, one Falcon, a station core in orbit (ISS)" },
             new[] { "ESA",
-                "Starts without Improved Stack Assembly: launch vehicles and spacecraft cost 4x their listed price and take 4x as long | " +
-                "Starts with 12 Vehicle Assemblies and one Crew Compartment, but without Crewed Flight and without a station | " +
-                "Starts with improved electric engines, computing technologies and Modular Microgravity Infrastructure" },
+                "Research: electric engines, computing, Modular Microgravity Infrastructure; no Improved Stack Assembly, no Crewed Flight | " +
+                "12 Vehicle Assemblies, one Crew Compartment" },
             new[] { "CNSA",
-                "Starts with Improved Stack Assembly: launch vehicles and spacecraft cost 2x their listed price and take 2x as long | " +
-                "Starts with 15 Vehicle Assemblies and a station core in Earth orbit (Tiangong) | " +
-                "Starts with Modular Microgravity Infrastructure" },
+                "Research: Improved Stack Assembly, Modular Microgravity Infrastructure | " +
+                "15 Vehicle Assemblies, a station core in orbit (Tiangong)" },
             new[] { "Roscosmos",
-                "Starts with Improved Stack Assembly: launch vehicles and spacecraft cost 2x their listed price and take 2x as long | " +
-                "Starts with 11 Vehicle Assemblies and a station core in Earth orbit (ISS, Zvezda) | " +
-                "Starts with Modular Microgravity Infrastructure" },
+                "Research: Improved Stack Assembly, Modular Microgravity Infrastructure | " +
+                "11 Vehicle Assemblies, a station core in orbit (ISS, Zvezda)" },
         };
 
         internal static void Bind(ConfigFile cfg)
         {
             Enabled = cfg.Bind("CompanyScreen", "Enabled", true,
-                "Replace the trait list of each company on the new-game screen with what these mods give it: funding, " +
-                "research cost and speed, laboratory size and purchasing power (from this config), then the lines below.");
+                "Replace the trait list of each company on the new-game screen with what these mods give it: funding with " +
+                "the purchasing-power reduction, then research cost, speed, efficiency and laboratory size (from this " +
+                "config, as percentages), then the lines below.");
             foreach (string[] d in Defaults)
                 extra[d[0]] = cfg.Bind("CompanyScreen", d[0], d[1],
                     "Lines added for this company, separated by |. They describe what the other mods do (Realistic " +
@@ -59,35 +55,34 @@ namespace RealisticEconomy
         }
 
         private static string B(double dollars) { return "$" + Econ.FormatMoney(dollars); }
-        private static string N(double v) { return v.ToString("0.##", CultureInfo.InvariantCulture); }
+        private static string Pct(double factor) { return Math.Round(factor * 100.0).ToString("#,0", CultureInfo.InvariantCulture) + " %"; }
 
-        // The trait list for a company id, or null to leave the game's text.
+        // The trait list for a company id, or null to leave the game's text. Every modifier is a percentage.
         internal static string Traits(string id)
         {
             ConfigEntry<string> lines;
             double perYear = Funding.PerYear(id, new DateTime(2020, 1, 1));
             if (!extra.TryGetValue(id ?? "", out lines) && perYear <= 0) return null;
             StringBuilder sb = new StringBuilder();
+            // Funding, with the purchasing-power reduction of money costs.
+            double ppp = 1.0;
+            bool hasPpp = Plugin.PppEnabled.Value && Ppp.TryGet(id, out ppp) && ppp > 0 && ppp != 1.0;
+            if (!hasPpp) ppp = 1.0;
             if (Plugin.FundingEnabled.Value && perYear > 0)
-                sb.Append(Bullet).Append("Funding: ").Append(B(perYear)).Append(" a year in 2020\n");
+            {
+                sb.Append(Bullet).Append("Funding: ").Append(B(perYear)).Append(" a year");
+                if (hasPpp) sb.Append(", build costs, upkeep and fees -").Append(Pct(1.0 - 1.0 / ppp));
+                sb.Append('\n');
+            }
+            else if (hasPpp) sb.Append(Bullet).Append("Build costs, upkeep and fees -").Append(Pct(1.0 - 1.0 / ppp)).Append('\n');
             if (Plugin.ResearchEnabled.Value)
             {
-                double fee;
-                if (!ResearchRules.CostPerYear.TryGetValue(id, out fee)) fee = Plugin.ResearchCostPerMonth.Value / 30.0 * 365.25;
-                double speed;
-                if (!ResearchRules.SpeedFactor.TryGetValue(id, out speed)) speed = 1.0;
-                double size;
-                if (!ResearchRules.LabSize.TryGetValue(id, out size) || size <= 0) size = 1.0;
-                double points = Math.Max(0.01, Plugin.ResearchReferencePoints.Value * speed);
-                sb.Append(Bullet).Append("Research: ").Append(B(fee)).Append(" a year while researching, speed x").Append(N(speed)).Append('\n');
-                double labPoints;
-                if (!ResearchRules.LabPoints.TryGetValue("build_lab", out labPoints)) labPoints = 3;
-                sb.Append(Bullet).Append("Laboratories: +").Append(N(labPoints)).Append(" research points each, one per body, none at the start. Size x")
-                  .Append(N(size)).Append(" (staff, power, build cost), upkeep ").Append(B(fee * labPoints / points)).Append(" a year\n");
+                double fee = ResearchRules.CostPerYearOf(id);
+                if (fee < 0) fee = Plugin.ResearchCostPerMonth.Value / 30.0 * 365.25;
+                sb.Append(Bullet).Append("Research: ").Append(B(fee)).Append(" a year, speed ").Append(Pct(ResearchRules.Speed(id)))
+                  .Append(", efficiency per $ ").Append(Pct(ResearchRules.RelativeEfficiency(id)))
+                  .Append(", lab size and upkeep ").Append(Pct(ResearchRules.Size(id))).Append('\n');
             }
-            double ppp;
-            if (Plugin.PppEnabled.Value && Ppp.TryGet(id, out ppp) && ppp != 1.0)
-                sb.Append(Bullet).Append("Purchasing power: build costs, upkeep and launch fees divided by ").Append(N(ppp)).Append('\n');
             if (lines != null)
                 foreach (string line in lines.Value.Split('|'))
                     if (line.Trim().Length > 0) sb.Append(Bullet).Append(line.Trim()).Append('\n');
