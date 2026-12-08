@@ -19,35 +19,37 @@ EARTH:
   # which 1,000 are the assembly, 100 the pad and 30 the construction crew. 1,230 added on top of the vanilla starting staff covers
   # the difference with a small margin.
   # On top of that, 1,050 for each Vehicle Assembly added in facility_placements.yaml (Solex and ESA 11, NASA 10,
-  # CNSA 14, Roscosmos 10): 1,000 to run it, 1 for its share of a solar array, and a 5 % reserve, because the
-  # player's staff above habitat capacity shrinks by up to 1 % a year.
+  # CNSA 14, Roscosmos 10): 1,000 to run it, 1 for its share of a solar array, and a 5 % reserve.
   # Supplies are not listed here: the Starting Tech Rules plugin gives the player what this staff eats in a year
   # (its [StartAssets] SupplyDays), from the game's own consumption figure.
   # And 270 for the nine extra Construction Equipment every company starts with (30 each; facility_placements.yaml).
+  # And 1 for each solar array added to power the starting Habitats (Solex and ESA 28, NASA and Roscosmos 26,
+  # CNSA 34). The whole staff is housed: facility_placements.yaml adds Habitats up to these totals (200 vanilla
+  # staff included: Solex and ESA 13,278, NASA and Roscosmos 12,226, CNSA 16,434). Change both files together.
   - company: Solex
     mode: add
     resources:
-      id_resource_human: 13050
+      id_resource_human: 13078
   - company: NASA
     mode: add
     resources:
-      id_resource_human: 12000
+      id_resource_human: 12026
   - company: ESA
     mode: add
     resources:
-      id_resource_human: 13050
+      id_resource_human: 13078
   - company: CNSA
     mode: add
     resources:
-      id_resource_human: 16200
+      id_resource_human: 16234
   - company: Roscosmos
     mode: add
     resources:
-      id_resource_human: 12000
+      id_resource_human: 12026
 
   # The Debug Agency (Starting Tech Rules plugin) has no vanilla starting staff to add to, so its whole staff
   # is set here: enough for the base facility_placements.yaml gives it (about 1,140 people) and its 10
-  # Construction Equipment (30 each), with a margin.
+  # Construction Equipment (30 each), with a margin. Its 16 Habitats house all 1,600.
   # Skipped by Teddit, with one log line, in a game without the Debug Agency.
   - company: DebugAgency
     mode: set

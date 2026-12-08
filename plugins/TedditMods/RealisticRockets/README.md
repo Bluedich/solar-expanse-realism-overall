@@ -401,12 +401,15 @@ figures are the user's (`plugins\RealisticEconomy\BUDGETS.md`):
 | China (CNSA) | ~15–18 | ~12–18 | **15** | 15,930 |
 | ESA (ArianeGroup, Avio) | 5 | ~10–14 | **12** | 12,780 |
 
+"Staff added" is the 1,230 and the assemblies' share only; the Construction Equipment (270) and the solar
+arrays of the starting habitats come on top ("Starting housing" has the totals).
+
 - **NASA's count includes its contractors.** NASA builds almost nothing itself (two SLS in flow) and bought
   8 launches in 2020 from United Launch Alliance and Northrop Grumman. In the game a company can only launch
   what it builds, so their production lines are NASA's.
 - `facility_placements.yaml` adds the assemblies beyond the first (Teddit adds to what the start save
   holds) and solar arrays to power them: 0.5 power per assembly, covered twice over (Solex, ESA and CNSA 3
-  arrays, NASA and Roscosmos 2).
+  arrays, NASA and Roscosmos 2; the arrays of the starting habitats are counted in the same entries).
 - `starting_resources.yaml` adds 1,050 people per added assembly on top of the 1,230: the 1,000 it needs
   and a 5 % reserve.
 - Each assembly costs its normal upkeep ($20,000 a day, $7.3M a year, less for a company with a
@@ -414,15 +417,39 @@ figures are the user's (`plugins\RealisticEconomy\BUDGETS.md`):
 - The game's build times are shorter than the real ones, so a company that kept every assembly busy would
   out-build 2020: 11 assemblies give Roscosmos 40 Sparrows a year against about 10 real launches. Money is
   the limit (Realistic Economy, "Funding").
-- The staff has no housing beyond the two starting habitats, so it earns no colonist income, and the
-  player's shrinks by up to 1 % a year (see below): up to about 350 people a year for CNSA.
 
-Two things to know about how the game treats them:
+### Starting housing
 
-- Habitat capacity does not limit who can work. It caps colonist income (income counts the smaller of
-  population and capacity), so the extra staff earns nothing with the two starting habitats.
-- The player's population shrinks when it is above habitat capacity, at up to 1 % a year. For 1,300 staff
-  housed in 200 places that is up to about 10 people a year to replace.
+**Every company starts with enough Habitats on Earth to house its whole staff** (the user's decision). The
+start saves hold two Habitats (200 places) for 200 people; with the realistic worker counts a company starts
+with 12,000 to 16,000, so `facility_placements.yaml` adds the rest:
+
+| Company | Staff on Earth | Habitats (start save + added) | Places | Solar arrays added for them |
+|---|---|---|---|---|
+| Solex, ESA | 13,278 | 2 + 131 | 13,300 | 28 |
+| NASA, Roscosmos | 12,226 | 2 + 121 | 12,300 | 26 |
+| CNSA | 16,434 | 2 + 163 | 16,500 | 34 |
+| Debug Agency | 1,600 | 16 | 1,600 | 3 (7 in all) |
+
+- A Habitat houses 100 and draws 1 power, so one Solar Array (5 power) is added for every five Habitats,
+  plus one spare, and `starting_resources.yaml` adds the one person each array needs. The two files must be
+  changed together: more staff needs more Habitats.
+- Habitats have no upkeep. The arrays cost theirs: $6,000 a day each before purchasing power, about $61M a
+  year for Solex's 28 and $74M for CNSA's 34.
+- Real staff on Earth live in ordinary towns. The game has no such thing, so a Habitat stands for it.
+
+What housing does in the game (read from `ObjectInfoData`):
+
+- **It does not limit who can work.** Unhoused staff run facilities all the same.
+- **It earns nothing on Earth.** Colonist income counts the smaller of population and habitat capacity, times
+  a factor set per body: 0 for Earth, 1 for every other body (`ObjectInfo.humanDailyMoneyProductionMultiplier`,
+  read from the game's scene file `level3`; it is not in Teddit's dump).
+- **Housed people eat half as much** (`Economic.crewInHabitatsLifeSupportConsumptionMultiplayer` = 0.5). Only
+  the player's staff eat. The year of supplies the player starts with (Starting Tech Rules) is computed from
+  the game's own demand figure, so it follows.
+- **The player's population shrinks when it is above habitat capacity**, at up to 1 % a year, and can grow
+  when there is room and food. Before this change that was up to about 130 people a year to replace for
+  Solex; now the staff is stable.
 
 ## Research
 
@@ -480,8 +507,8 @@ Two things to know about how the game treats them:
   Roscosmos and CNSA start with a finished modular station core in Earth orbit (named ISS (Unity),
   ISS (Zvezda) and Tiangong by that plugin). ESA has no station; it starts with one Crew Compartment Type-S
   on Earth (its share of Orion) because it no longer starts with Crewed Flight. The Debug Agency is not in
-  the game's start saves, so its whole base on Earth is placed here: headquarters, 2 habitats, observatory,
-  space telescope, 4 solar plants, vehicle assembly and launch pad, plus 10 Construction Equipment modules (`module_construction`)
+  the game's start saves, so its whole base on Earth is placed here: headquarters, 16 habitats, observatory,
+  space telescope, 7 solar plants, vehicle assembly and launch pad, plus 10 Construction Equipment modules (`module_construction`)
   for testing bases on other bodies. In Earth orbit it gets 10 Orbital Construction facilities
   (`build_space_construction`) and 1,000,000 t of every material and propellant (`starting_resources.yaml`),
   so orbital building can be tested without launching anything. In a game without the Debug Agency

@@ -118,6 +118,9 @@ look for in the logs:
 - **Starting Vehicle Assemblies** follow each organisation's rockets in parallel production in 2020 (same
   table): Solex 12, NASA 11 (with its contractors ULA and Northrop Grumman), Roscosmos 11, CNSA 15, ESA 12, with
   the staff and power to run them (`facility_placements.yaml`, `starting_resources.yaml`).
+- **Starting housing:** every company starts with enough Habitats on Earth for its whole staff, and the solar
+  arrays to power them (same two files, to be changed together). Housing earns nothing on Earth: the game's
+  colonist income factor is 0 for Earth and 1 for every other body.
 - **Hidden vanilla content stays hidden:** facilities locked in vanilla with nothing unlocking them ("_big"
   bases, single-resource mining modules, release stations, Earth He-3 and fissile facilities, ground probe).
 - **Keep out:** Kestrel and Albatross (unused cut content). The refinery recipe stays vanilla (the user

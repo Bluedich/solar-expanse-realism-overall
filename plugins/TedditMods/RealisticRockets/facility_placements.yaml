@@ -18,9 +18,9 @@
 # 1 January 2020 (60 satellites in May 2019 and 60 in November 2019). One unit is one Falcon 9 load.
 #
 # The Debug Agency (a test company added by the Starting Tech Rules plugin, see its README) is not in the
-# game's start saves, so it owns nothing. It gets the base every agency starts with: headquarters, two
-# habitats, an observatory with the space telescope, four solar plants (NASA's count), a vehicle assembly and
-# a launch pad. It also gets 10 Construction Equipment modules on Earth, so it can build ten things at once
+# game's start saves, so it owns nothing. It gets the base every agency starts with: headquarters, habitats
+# for its whole staff (16), an observatory with the space telescope, seven solar plants (NASA's four and three
+# for the habitats), a vehicle assembly and a launch pad. It also gets 10 Construction Equipment modules on Earth, so it can build ten things at once
 # there and bases on other bodies can be tested without building the equipment first. In a game without the Debug Agency, Teddit skips these entries and logs one "is not active in
 # this game" line for each.
 #
@@ -48,6 +48,20 @@
 # places `count` more), so they are the count minus one. Each assembly needs 1,000 staff
 # (starting_resources.yaml adds them) and 0.5 power: the solar arrays next to them (5 power each) cover the
 # new assemblies twice over, since a company's starting power is sized for one.
+#
+# Housing: every company starts with enough Habitats on Earth for its whole staff (the user's decision). A
+# Habitat houses 100 and the start saves hold two, so the entries below add the rest. Each one draws 1 power:
+# the solar array counts include one array for every five added Habitats, plus one spare, and
+# starting_resources.yaml adds the one person each array needs.
+#
+#   Company             Staff     Habitats (2 + added)   Places    Solar arrays added (assemblies + habitats)
+#   Solex, ESA          13,278    2 + 131                13,300    3 + 28
+#   NASA, Roscosmos     12,226    2 + 121                12,300    2 + 26
+#   CNSA                16,434    2 + 163                16,500    3 + 34
+#   Debug Agency         1,600    16                      1,600    7 in all
+#
+# On Earth housing earns nothing (the game pays no colonist income there). It halves what the housed staff eat
+# and stops the player's staff shrinking (README, "Starting housing").
 enabled: true
 
 EARTH:
@@ -56,7 +70,7 @@ EARTH:
     count: 1
   - company: DebugAgency
     facility: build_habitat
-    count: 2
+    count: 16
   - company: DebugAgency
     facility: build_observatory
     count: 1
@@ -65,7 +79,7 @@ EARTH:
     count: 1
   - company: DebugAgency
     facility: build_power_solar
-    count: 4
+    count: 7
   - company: DebugAgency
     facility: build_veh_assembly
     count: 1
@@ -80,31 +94,46 @@ EARTH:
     count: 11
   - company: Solex
     facility: build_power_solar
-    count: 3
+    count: 31
+  - company: Solex
+    facility: build_habitat
+    count: 131
   - company: NASA
     facility: build_veh_assembly
     count: 10
   - company: NASA
     facility: build_power_solar
-    count: 2
+    count: 28
+  - company: NASA
+    facility: build_habitat
+    count: 121
   - company: ESA
     facility: build_veh_assembly
     count: 11
   - company: ESA
     facility: build_power_solar
-    count: 3
+    count: 31
+  - company: ESA
+    facility: build_habitat
+    count: 131
   - company: CNSA
     facility: build_veh_assembly
     count: 14
   - company: CNSA
     facility: build_power_solar
-    count: 3
+    count: 37
+  - company: CNSA
+    facility: build_habitat
+    count: 163
   - company: Roscosmos
     facility: build_veh_assembly
     count: 10
   - company: Roscosmos
     facility: build_power_solar
-    count: 2
+    count: 28
+  - company: Roscosmos
+    facility: build_habitat
+    count: 121
   - company: Solex
     facility: build_launch_pad
     count: 1
