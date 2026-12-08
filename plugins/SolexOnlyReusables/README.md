@@ -50,9 +50,11 @@ test company, the [Debug Agency](#debug-agency).
      in vanilla), so the agencies can add crew quarters to their station from the start.
    - **Solex loses Improved Reusable Rockets** (`research_lv_upgr3`): −25 % build cost and +25 % build speed
      for Falcon and Eagle. Nothing it starts with depends on it.
-   - **NASA and ESA lose Improved Stack Assembly** (`research_lv_upgr1`): −20 % build cost for every rocket.
-     The game takes the discount off the prices Realistic Economy sets, so with it a Sparrow costs $32M and a
-     Hawk $120M, and without it $40M and $150M. Roscosmos, CNSA and Solex built the cheap rockets of 2020
+   - **NASA and ESA lose Improved Stack Assembly** (`research_lv_upgr1`): half the build cost and twice the
+     build speed for every launch vehicle and spacecraft (Realistic Spacecraft, "Build rules"; −20 % cost for
+     rockets only in vanilla). The game takes the discount off the prices Realistic Economy sets, which are
+     four times the real ones: with it a Sparrow costs $80M and a Hawk $300M, without it $160M and $600M.
+     Solex has it and a company bonus of its own, and pays the real $40M. Roscosmos, CNSA and Solex built the cheap rockets of 2020
      (Soyuz ~$35–50M, Proton ~$65M, Long March, Falcon 9); Atlas V ($110–150M), Delta IV Heavy (~$350M) and
      Ariane 5 (~$170M) were the expensive ones. It no longer gates Reusable Launch Vehicles (see
      "Launch Vehicles branch" below), so this costs them money, not years of research.
@@ -173,6 +175,9 @@ Research runs one tech at a time. Costs below are in work-hours. The game-start 
 saves: about 57 work-hours per game hour (a lab adds 3). By early 2021 the AI reaches about 100 per hour,
 thanks to research-speed techs and observatory boosts.
 
+Realistic Economy now multiplies each company's speed by its research factor (NASA 1, Solex 0.85, CNSA 0.4,
+ESA 0.25, Roscosmos 0.2; its README, "Research"), so the months below are NASA's.
+
 | Tech | Work-hours | Months at game start (~57/h) | Months at ~100/h |
 |---|---|---|---|
 | Materials | 648,000 | ~15.5 | ~9 |
@@ -230,7 +235,7 @@ research.yaml), so that the tree reads the way the technology works:
 | Tech | Vanilla prerequisite | Now | Why |
 |---|---|---|---|
 | Aluminium-Ice Rockets | Reusable Launch Vehicles | Early Launch Systems | Simple solid rockets (aluminium powder and water ice) made on the spot; they owe nothing to reusable boosters. |
-| Reusable Launch Vehicles | Improved Stack Assembly | Early Launch Systems | Reuse came from propulsive landing, not from cheaper assembly lines. Stack Assembly (−20 % build cost for every rocket) is now an optional side tech, so research.yaml cuts its cost from 4,080,000 to 1,200,000 work-hours; at the vanilla cost nobody would pick it. |
+| Reusable Launch Vehicles | Improved Stack Assembly | Early Launch Systems | Reuse came from propulsive landing, not from cheaper assembly lines. Stack Assembly (half the build cost and twice the build speed for every launch vehicle and spacecraft) is now an optional side tech, so research.yaml cuts its cost from 4,080,000 to 1,200,000 work-hours; at the vanilla cost nobody would pick it. |
 | Superheavy Launch | none (hidden, unused) | Reusable Launch Vehicles | It now unlocks Eagle; a reusable super-heavy builds on the first reusable booster. |
 | Improved Reusable Rockets | Reusable Launch Vehicles | Superheavy Launch | Its bonus covers Falcon and Eagle, so it comes once both exist. This puts everything later in the reusable line behind Eagle. |
 | Condor | Polynitrogen Fuel + Reusable Launch Vehicles | Polynitrogen Fuel + Improved Reusable Rockets | A fully, rapidly reusable super-heavy needs the mature reuse tech. |

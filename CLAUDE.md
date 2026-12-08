@@ -11,8 +11,8 @@ mod, and update it (with the real-world reasoning) in the same change.
 | Folder | Kind |
 |---|---|
 | `plugins/TedditMods/RealisticRockets/` | Teddit YAML: prices, launch vehicles, spacecraft, recipes, research unlocks, starting placements |
-| `plugins/RealisticEconomy/` | Plugin: rocket prices, per-flight fees, MoneyScale |
-| `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation, launch rules (`LaunchRules.cs`, our rewrite of the Launch Fix mod), crew mass |
+| `plugins/RealisticEconomy/` | Plugin: rocket prices, per-flight fees, MoneyScale, funding, purchasing power (`BUDGETS.md` holds the reference budget table) |
+| `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation, launch rules (`LaunchRules.cs`, our rewrite of the Launch Fix mod), crew mass, build rules (`BuildRules.cs`) |
 | `plugins/SolexOnlyReusables/` | Plugin "Starting Tech Rules": starting tech, facility locks, tech-tree changes, the Debug Agency test company (`DebugAgency.cs`) |
 | `plugins/SpacecraftStatsDump/` | Temporary diagnostic plugin |
 | `config/*.cfg` | Our plugins' configs (tracked) |
@@ -81,6 +81,9 @@ look for in the logs:
 - **Teddit cannot add companies.** Its `companies.yaml` documents `new_companies`, but the DLL has no code
   for it. A company is a `CompanyDefinition`, an object in the game scene, an entry in the new-game screen's
   list and an entry in each start save; `SolexOnlyReusables/src/DebugAgency.cs` builds all four from a donor.
+- **The new-game company screen lists each company's bonuses** (RealisticEconomy `[CompanyScreen]`). The
+  amounts are computed, but the lines about other mods (starting research, assemblies, Solex's build bonus) are
+  text in the config: update them when a company's start or bonuses change.
 - **BepInEx cfg files keep old values when a default changes.** Edit the cfg in `config/` as well
   (`tools/patch_economy_cfg.py` for the economy).
 - `config/local.solarexpanse.realisticeconomy.cfg`: the plugin switches `ScaleMoneyOfNextLoadedSave` to
@@ -91,6 +94,25 @@ look for in the logs:
 - **Economy ("option C"):** real resource prices (He-3 capped at $20M/t) and real rocket prices. Every other
   money amount is multiplied by MoneyScale = 2000. The user's rule: if launches cost x times more on average,
   multiply every other money amount by x.
+- **Vehicle production:** every launch vehicle and spacecraft costs 4 × its listed (real) price, needs 4 × its
+  recipe's materials and takes 4 × the vanilla time to build. Improved Stack Assembly halves all of that, and Solex
+  halves it again, so only Solex with that research pays real prices. Total price factor: RealisticEconomy
+  `VehicleBuildCostScale`; the rest: RealisticSpacecraft `[Production]`. Reuse turnaround follows build time
+  (× 4 too). Per-flight fees follow the same ×4, ÷2, ÷2. YAML and config recipes hold the amounts before the factor.
+- **Budgets follow the user's 2020 tables** (`plugins/RealisticEconomy/BUDGETS.md`, the reference for any
+  rebalance, with the decisions taken and the alternatives rejected). Funding = only what the game models: the
+  research fee, then at market rates exploration, infrastructure, stations, launch, and satellite production for
+  Solex only (NASA 15.7, CNSA 5.5, Roscosmos 4.5, ESA 3.95, Solex 2.2 $B a year). Probes and space telescopes cost $500M.
+- **Purchasing power, half effect:** the non-American agencies pay their money costs divided by the midpoint
+  between 1 and their PPP factor (Roscosmos 1.75, CNSA 1.35, ESA 1.1; RealisticEconomy `[PPP]`). Not reduced: the
+  research fee and market purchases. Incomes are unchanged.
+- **Research:** each company pays its real R&D budget as the research fee and researches at its research factor
+  (NASA 1 = the game's speed, Solex 0.85, CNSA 0.4, ESA 0.25, Roscosmos 0.2). A lab adds +3 points for everyone,
+  one per body, none at the start; a less efficient company needs a bigger lab (staff, build cost × Solex 1 …
+  Roscosmos 10), whose upkeep is what 3 points cost in its own research. Labs on more bodies are how slow agencies catch up (RealisticEconomy `[Research]`).
+- **Starting Vehicle Assemblies** follow each organisation's rockets in parallel production in 2020 (same
+  table): Solex 12, NASA 11 (with its contractors ULA and Northrop Grumman), Roscosmos 11, CNSA 15, ESA 12, with
+  the staff and power to run them (`facility_placements.yaml`, `starting_resources.yaml`).
 - **Hidden vanilla content stays hidden:** facilities locked in vanilla with nothing unlocking them ("_big"
   bases, single-resource mining modules, release stations, Earth He-3 and fissile facilities, ground probe).
 - **Keep out:** Kestrel and Albatross (unused cut content). The refinery recipe stays vanilla (the user
