@@ -96,6 +96,75 @@ game's He-3 mines produce thousands of times more than a real lunar mine could, 
 fast deposits. At a real price, one He-3 mine would earn $500M a day and swamp the whole economy. At
 $20M/t (vanilla price × MoneyScale) it is still by far the most valuable resource, with vanilla's balance.
 
+## World market (`[Market]`, `src\Market.cs`)
+
+The World Government's offers on Earth are the only market at the start, and they stand for the whole world
+economy. A space programme is a small customer of that economy: in 2020 the world made 1.9 billion tonnes of
+steel and 8 million tonnes of silicon. In vanilla the market behaves like a corner shop:
+
+- **Offer size follows the last trade.** A new offer is between the last fulfilled amount × a minimum and a
+  maximum multiplier, with a floor of 100 t. Buy 4 t of silicon and the next offer is 100 t; the log of one
+  game shows silicon going from 55,854 t to 100 t after the first purchases, and staying there.
+- **The stock is finite.** Offers come out of the World Government's own stock on Earth, which a few large
+  purchases empty.
+- **Every trade moves the price, and nothing moves it back.** A trade moves the clearing price towards the
+  offer price by `quantity / (quantity + average recent trade) × multiplier`. The scale is your own trades,
+  so the price climbs with each purchase whatever its size.
+
+Now, for the resources in the table, on Earth only (offers on other bodies keep the vanilla rules):
+
+| | Rule | Default |
+|---|---|---|
+| Offer size | a share of a year of world production, posted again the day after a trade | `OfferShare` 1 % (3.65 days of world production) |
+| Stock and money | the World Government's stock is refilled before each refresh, and its money is kept above a floor, so neither limits an offer | `GovernmentMoney` $10T |
+| Price impact | a trade moves the price by `quantity / (quantity + depth) × multiplier`, where depth is a share of a year of world production | `DepthShare` 10 % |
+| Reversion | the price comes back to the base price (producers elsewhere adjust) | half-life `RevertHalfLifeDays` 180 |
+
+What that means in play: buying a whole silicon offer (80,000 t, $200M) moves its price by 2 % at most (a
+fifth of the gap between the offer price and the clearing price, which is up to about 10 %), a normal order
+of a few thousand tonnes by a hundredth of that, and the offer is back the next day. Buying a full offer every day is buying 3.65 times the world's yearly
+output: then the price does climb, as it should.
+
+World production around 2020, in tonnes a year, of what each resource stands for at its price:
+
+| Resource | t / year | Basis | Largest offer |
+|---|---|---|---|
+| Fuel | 4,000M | refined petroleum products; liquid oxygen is not the limit | 40M |
+| Oxygen | 300M | industrial oxygen (mostly for steelmaking) | 3M |
+| Hydrogen | 90M | IEA, 2020 | 900k |
+| Nitrogen | 150M | industrial nitrogen | 1.5M |
+| CO2 | 230M | CO2 used by industry (IEA) | 2.3M |
+| Water | 4,000,000M | world freshwater withdrawals | 500M (the cap) |
+| Volatiles | 500M | ammonia 180M + liquefied natural gas 360M | 5M |
+| Noble gas | 600 | krypton ~500 + xenon ~70: a real bottleneck for electric propulsion | 100 (the floor) |
+| Helium-3 | 1,000 | **demand**, not production: what the world's primary energy would burn in D–He-3 fusion | 100 (the floor), bought only |
+| Metal | 65M | primary aluminium | 650k |
+| Steel | 1,880M | crude steel | 18.8M |
+| Rare metal | 3M | nickel 2.5M + titanium, cobalt, rare earths | 30k |
+| Alloy | 0.5M | titanium mill products and superalloys | 5k |
+| Silicon | 8M | silicon metal and ferrosilicon (USGS) | 80k |
+| Glass | 150M | flat and container glass | 1.5M |
+| Plastic | 370M | all plastics | 3.7M |
+| Chips | 10M | electronics: a $2–3T market at $300/kg | 100k |
+| Uranium | 60k | yearly reactor requirements | 600 |
+| Supplies | 600M | packaged food: a $3T market at $5/kg | 6M |
+
+Decisions and limits:
+
+- **Helium-3 is bought, never supplied** (`NoSupply`): Earth has none. The World Government sells back only
+  what it bought. Its demand caps what Earth absorbs: an offer of 100 t at most ($2B), and selling a whole
+  one moves the price most of the way to the offer price, so dumping helium-3 lowers its price quickly.
+- **Humans, energy and unlisted resources keep the vanilla market.**
+- **The floor of 100 t per offer is the game's** (`minAmountInOffer`), so the two scarce resources (noble
+  gas, helium-3) get offers larger than 1 % of their year.
+- **Buy offers refill more slowly than sell offers.** The game always replaces a sell offer on a refresh but
+  may keep a partly used buy offer until it is a few weeks old. Left as it is: replacing it by hand would
+  raise a "new offer" notification every day.
+- **AI companies use the same offers**, so they no longer run short on Earth either.
+- **Rejected: an infinite stock at a fixed price.** Simpler, but selling a million tonnes of asteroid metal
+  should move the world price, and now it does, in proportion.
+- **Saves:** applied on load. Prices that drifted in an old save come back with the half-life.
+
 ## Launch vehicles (real dollars)
 
 Build cost is the TOTAL hardware cost: materials at market price plus money. Reusable rockets also pay a
@@ -550,6 +619,13 @@ existing values when defaults change, so the file was updated by hand for the ×
 | `ResearchCostPerMonth` | 80000000 | Research fee of a company without a `[Research] CostPerYear` entry. |
 | `[CompanyScreen] Enabled` | true | Replace the trait lists on the new-game screen. |
 | `[CompanyScreen] <company>` | see the config | Extra trait lines for the company, separated by `\|`. |
+| `[Market] Enabled` | true | World-scale market on Earth. false = vanilla offers and prices. |
+| `[Market] WorldTonnesPerYear` | see "World market" | `resource id: tonnes a year, ...` Resources not listed keep the vanilla market. |
+| `[Market] OfferShare` | 0.01 | Largest World Government offer, as a share of a year of world production. |
+| `[Market] DepthShare` | 0.1 | Trade size, as a share of a year of world production, that moves the price halfway to the offer price (× the resource's multiplier). |
+| `[Market] RevertHalfLifeDays` | 180 | Days for a price on Earth to come back halfway to its base price. 0 = never. |
+| `[Market] NoSupply` | `id_resource_hel3` | Resources the World Government buys but does not supply. |
+| `[Market] GovernmentMoney` | 1e13 | Floor of the World Government's money. |
 | `[Funding] Enabled` | true | Pay the player's company its yearly budget. |
 | `[Funding] Scale` | 1 | Multiplies every funding amount. |
 | `[Funding] <company id>` (`NASA` or `id_company_NASA`) | see table | `year: billions a year, year: billions a year, ...` Empty = no funding. |
@@ -564,7 +640,7 @@ existing values when defaults change, so the file was updated by hand for the ×
 - **Income rows in the balance tooltip** (funding, communication satellites, colonists, other) use the
   short format ("$1.52B") like the expense rows. The game printed them as raw integers.
 - **Market offers** show the price per unit in the short format ("20M") instead of a raw integer
-  (postfix on `OfferUIRow.SetData`).
+  (postfix on `OfferUIRow.SetData`), and amounts of 100,000 t or more in the same format ("18.8M").
 - **Diagnostics:** the monthly balance breakdown is written to `LogOutput.log` (at most once a minute),
   and every value changed is listed in `BepInEx\RealisticEconomy_changes.txt`.
 
@@ -598,6 +674,10 @@ existing values when defaults change, so the file was updated by hand for the ×
   for the played company, and `Econ.LaunchFee` divides the fee. The same pass writes the research fee and the
   laboratory sizes. A value is written again when its target changes (another company played).
 - Company screen: postfix on `CorporationSelectUI.SetSelectedCorporation` sets the trait text.
+- World market: prefix on `AI.CompanyBehaviour.TriggerPriceChanges` (World Government only) writes the
+  "last fulfilled amount" the vanilla code sizes offers from, refills the stock and the money, and applies
+  the reversion; prefix and postfix on `MarketOfferManager.OfferOnOnPartComplete` replace the price change
+  of a trade on Earth.
 - Research speed: postfix on `ResearchManager.GetResearchPointPerHour` (the lab points are taken out before
   the factor and added back). Starting labs are removed from the start save in the same prefix as the
   starting money.

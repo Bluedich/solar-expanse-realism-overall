@@ -94,6 +94,9 @@ look for in the logs:
 - **Economy ("option C"):** real resource prices (He-3 capped at $20M/t) and real rocket prices. Every other
   money amount is multiplied by MoneyScale = 2000. The user's rule: if launches cost x times more on average,
   multiply every other money amount by x.
+- **World market:** the World Government's offers on Earth stand for the world economy and must barely react
+  to the player. Offers are a share of real world production, never run out, and a trade moves the price in
+  proportion to world production (RealisticEconomy `[Market]`, `src/Market.cs`; table in its README).
 - **Vehicle production:** every launch vehicle and spacecraft costs 4 × its listed (real) price, needs 4 × its
   recipe's materials and takes 4 × the vanilla time to build. Improved Stack Assembly halves all of that, and Solex
   halves it again, so only Solex with that research pays real prices. Total price factor: RealisticEconomy

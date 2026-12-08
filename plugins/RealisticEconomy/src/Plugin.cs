@@ -253,6 +253,7 @@ namespace RealisticEconomy
             }
 
             CompanyScreen.Bind(Config);
+            WorldMarket.Bind(Config);
 
             if (!Enabled.Value)
             {
@@ -268,7 +269,8 @@ namespace RealisticEconomy
                                typeof(CommSatLoadPatch), typeof(FundingIncomePatch), typeof(FundingBalancePatch),
                                typeof(FundingTooltipPatch), typeof(OfferPriceTextPatch),
                                typeof(LaunchFeeTooltipPatch), typeof(LaunchFeePlannerPatch), typeof(ResearchSpeedPatch),
-                               typeof(CompanyScreenPatch) };
+                               typeof(CompanyScreenPatch), typeof(WorldMarketOffersPatch), typeof(WorldMarketPricePatch),
+                               typeof(OfferAmountTextPatch) };
             foreach (Type p in patches)
             {
                 try { h.PatchAll(p); }
