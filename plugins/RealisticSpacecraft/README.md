@@ -117,7 +117,8 @@ The log lists what was granted.
 ## 5. Launch rules (mission planner)
 
 Fixes to how the planner checks and prices the **player's** launches. AI companies keep the vanilla rules,
-because the AI plans against them. The code is in `src\LaunchRules.cs`.
+because the AI plans against them; the one rule for them is `AiCampaignLaunchers`. The code is in
+`src\LaunchRules.cs`.
 
 These rules reproduce the behaviour of the third-party mod **Launch Fix** (`com.launchfix` 0.1.0), rewritten
 here so the mods do not depend on it. **Do not install Launch Fix as well**: both would change the same
@@ -130,7 +131,8 @@ so.
 | `OrbitFuelCredit` | A ship launched on a rocket from a body with a low-orbit station fills its tanks from the station's stock first. Only the rest rides on the rocket, counts against its payload and adds launch fuel. | This is orbital refuelling: Starship cannot leave Earth orbit without it. |
 | `LvOrbitTransfer` | No ship delta-v is charged when the rocket launches it to the low orbit of the body it starts from. | The rocket does that whole trip. Vanilla also bills the ship a transfer burn. |
 | `LvGravityCost` | Surface gravity scales a rocket's launch fuel once. | Vanilla divides payload capacity by gravity and also multiplies the fuel by it, so gravity counts squared. |
-| `LvFullTanks` | A rocket burns its propellant load whatever it carries. Launch fuel is charged for at least the `LvMinLoad` share of a full launch (`launcher id:percent`; default 100 %, Eagle and its cycler twin 10 %). The fuel tooltip says so when it applies. Gravity and research bonuses still scale the result. Kinetic launchers are not affected. | Vanilla scales launch fuel with the mass lifted, so a Falcon carrying 10 t burns half a load. A real Falcon 9 is fuelled with about 520 t for every flight. Eagle's 45,000 t stands for about ten Starship launches (the ship plus the tanker flights that fill it), so a light payload costs one launch, about 4,500 t. Not in Launch Fix. |
+| `LvFullTanks` | A rocket burns its propellant load whatever it carries. Launch fuel is charged for at least the `LvMinLoad` share of a full launch (`launcher id:percent`; default 100 % for every rocket). The fuel tooltip says so when it applies. Gravity and research bonuses still scale the result. Kinetic launchers are not affected. | Vanilla scales launch fuel with the mass lifted, so a Falcon carrying 10 t burns half a load. A real Falcon 9 is fuelled with about 520 t for every flight. Not in Launch Fix. |
+| `AiCampaignLaunchers` | **AI companies only.** `launcher id:payload:propellant`: what a launcher lifts and burns when an AI company flies it. Default: Eagle 1,500 t for 45,000 t. The payload replaces the rocket's own when the AI picks a rocket and checks its payload; the launch fuel is scaled to match. Not covered: among rockets that can do a flight the AI prefers the smallest by listed payload, where Eagle now counts as 300 t, so it is preferred over Pelican (1,200 t) when both fit. Empty = same figures as the player. | For the player one Eagle launch is one Starship launch (300 t, 4,600 t), and a Stratos refuels in orbit from tanker flights. The AI flies a ship on a single rocket that must lift ship + cargo + the fuel for the whole trip and cannot plan tanker flights, so it gets the ship's launch and its tanker flights as one launch: the same propellant as the player's nine launches, but one per-flight fee. Not in Launch Fix. |
 | `AtmospherePenalty` | Kinetic launchers lose payload in an atmosphere. `AtmospherePayloadPenalty` lists `launcher id:factor`; payload is multiplied by the factor at `AtmosphereReferencePressure` (1.2), is unchanged in vacuum and is linear in between. Defaults: Rotary Launcher and Magnetic Launch Rails keep 5 %. | A projectile leaving a spin or rail launcher at orbital speed in dense air loses most of it to drag and heating. These launchers belong on airless bodies. |
 | `SelfLaunchFuelCheck` | A ship launching without a rocket is blocked when launch fuel + transfer fuel exceed its tanks. | Vanilla lets it go with fuel it cannot hold. |
 | `SelfLaunchDv` | For a launch without a rocket, fuel comes from two rocket-equation burns on the mass actually loaded: the climb to low orbit (circular orbital speed at the surface), then the transfer. | Vanilla charges a fixed launch cost based on the minimum transfer fuel, whatever the ship carries. |
@@ -148,7 +150,7 @@ so.
   its launch fuel, and shows it in rocket tooltips. Dry mass = `costLaunch` × the percentage in
   `LvDryMassRatio` (Launch Fix's 4–13 %, with `default` for rockets not listed). Those ratios were tuned for
   vanilla's small `costLaunch`. With realistic propellant loads the estimate equals or exceeds the whole
-  capacity (Sparrow 10.5 t vs 10 t, Hawk 25 vs 25, Falcon 28 vs 20, Eagle 3,150 vs 1,500, Condor 2,400 vs
+  capacity (Sparrow 10.5 t vs 10 t, Hawk 25 vs 25, Falcon 28 vs 20, Eagle 322 vs 300, Condor 2,400 vs
   1,500), so nothing could launch. It is also wrong in principle here: our `maxPayload` values are real
   payload-to-orbit figures, already net of the rocket's own mass. Leave it off unless the payload figures
   change meaning.

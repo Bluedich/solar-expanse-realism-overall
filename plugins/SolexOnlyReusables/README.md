@@ -15,7 +15,7 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
    hidden and empty, placed right after it (4,080,000 work-hours, its vanilla cost). Landing a Falcon 9
    booster (2015) did not give SpaceX a Super Heavy: that first flew in 2023 and was first caught in 2024.
    Solex starts with the first step only, so it has to research Eagle, and until then it cannot launch a
-   full Stratos. Superheavy Launch is also the **bottleneck of the reusable line** (the user's decision):
+   Stratos. Superheavy Launch is also the **bottleneck of the reusable line** (the user's decision):
    Improved Reusable Rockets and Modular Rocket Construction need it, and through them Advanced Payload
    Fairings and Condor. Saves made before this change keep the rockets their companies already had.
 2. **Techs nobody starts with.** It removes these from every company, Solex included:

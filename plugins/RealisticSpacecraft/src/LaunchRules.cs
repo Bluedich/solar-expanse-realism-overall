@@ -6,6 +6,11 @@
 //
 // LvFullTanks (a rocket burns its whole propellant load whatever it carries) is our own addition.
 //
+// AiCampaignLaunchers is the one rule for AI companies only. The AI flies a spacecraft on a single rocket
+// that must lift ship + cargo + the fuel for the whole trip, and it cannot plan tanker flights. For the
+// launchers listed (Eagle), AI companies therefore get the payload and propellant of a whole refuelling
+// campaign in one launch, while the player flies each launch.
+//
 // Two rules are off by default:
 //   - LvDryMass (rocket dry mass counted against payload, as a percentage of costLaunch). Realistic
 //     Rockets' maxPayload is real payload to orbit, already net of the rocket's own mass, and with
@@ -56,6 +61,10 @@ namespace RealisticSpacecraft
             new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         internal static double MinLoadDefault = 1.0;
 
+        // Launch vehicle id -> { payload, launch propellant } that AI companies get instead of the rocket's own.
+        internal static readonly Dictionary<string, double[]> AiCampaign =
+            new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
+
         // Launch vehicle id -> dry mass as a percentage of costLaunch; DryMassDefault for the rest.
         internal static readonly Dictionary<string, double> DryMassRatio =
             new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -72,6 +81,7 @@ namespace RealisticSpacecraft
         internal static readonly Type[] PatchTypes =
         {
             typeof(MaxPayloadOnThisObjectPatch), typeof(StartHermesCasePatch), typeof(CalculateCostStartPatch),
+            typeof(AiCampaignCostPatch),
             typeof(CreateFlyPatch), typeof(CheckMaximumPayloadPatch), typeof(CheckLVPatch),
             typeof(MaxValueSliderFuelPatch), typeof(CalculateCostInFuelPatch), typeof(SetTextTooltipPatch),
             typeof(CheckSCNoLVFuelOkPatch), typeof(FunctionCalculateFuelPatch), typeof(GetMassToCalculateFuelPatch),
@@ -103,12 +113,18 @@ namespace RealisticSpacecraft
                 "A rocket burns its propellant load whatever it carries: launch fuel is charged for at least the " +
                 "LvMinLoad share of a full launch. Vanilla scales launch fuel with the mass lifted, so a half-empty " +
                 "rocket burns half.").Value;
-            string minLoad = cfg.Bind(S, "LvMinLoad", "default:100, id_Rocket_RocketType4:10, id_Rocket_ForCycleMision:10",
+            string minLoad = cfg.Bind(S, "LvMinLoad", "default:100",
                 "Used when LvFullTanks is on. Launch vehicle id:percent, comma-separated: the smallest share of a full " +
                 "launch's fuel that one launch burns. 'default' covers rockets not listed; 100 = always a full load, " +
-                "0 = vanilla (in proportion to the mass lifted). Eagle is 10: its 45,000 t stands for about ten " +
-                "Starship launches (the ship plus the tanker flights that fill it), so a light payload costs one " +
-                "launch, about 4,500 t. Kinetic launchers (rails, spin, mass driver, elevator) are never affected.").Value;
+                "0 = vanilla (in proportion to the mass lifted). Kinetic launchers (rails, spin, mass driver, elevator) " +
+                "are never affected.").Value;
+            string aiCampaign = cfg.Bind(S, "AiCampaignLaunchers", "id_Rocket_RocketType4:1500:45000",
+                "For AI companies only. Launch vehicle id:payload:propellant (tonnes), comma-separated: what the " +
+                "launcher lifts and burns when an AI company flies it, instead of its own figures. The AI flies a " +
+                "spacecraft on one rocket that must lift ship + cargo + the fuel for the whole trip, and cannot plan " +
+                "tanker flights. Eagle is one Starship launch for the player (300 t, 4,600 t of propellant); for the AI " +
+                "it stands for the ship's launch plus the tanker flights that fill it: a full Stratos (1,470 t) for " +
+                "45,000 t. Empty = the AI uses the same figures as the player.").Value;
             AtmospherePenalty = cfg.Bind(S, "AtmospherePenalty", true,
                 "Kinetic launchers (AtmospherePayloadPenalty) lose payload in an atmosphere.").Value;
             string pen = cfg.Bind(S, "AtmospherePayloadPenalty", "id_LV_launch_spin_Fake:0.05, id_LV_launch_magrails_Fake:0.05",
@@ -188,6 +204,20 @@ namespace RealisticSpacecraft
                     Plugin.Log.LogError("Bad [LaunchRules] LvMinLoad entry: " + part.Trim());
             }
 
+            AiCampaign.Clear();
+            foreach (string part in aiCampaign.Split(','))
+            {
+                string[] kv = part.Trim().Split(':');
+                double pay, prop;
+                if (kv.Length == 3 && kv[0].Trim().Length > 0 &&
+                    double.TryParse(kv[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out pay) &&
+                    double.TryParse(kv[2].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out prop) &&
+                    pay > 0.0 && prop >= 0.0)
+                    AiCampaign[kv[0].Trim()] = new double[] { pay, prop };
+                else if (part.Trim().Length > 0)
+                    Plugin.Log.LogError("Bad [LaunchRules] AiCampaignLaunchers entry: " + part.Trim());
+            }
+
             DryMassRatio.Clear();
             DryMassDefault = 0.0;
             foreach (string part in ratios.Split(','))
@@ -249,7 +279,8 @@ namespace RealisticSpacecraft
             Add(onList, offList, "FuelCalcDiagnostics", FuelCalcDiagnostics);
             Plugin.Log.LogInfo("Launch rules on: " + string.Join(", ", onList.ToArray()) +
                 (offList.Count > 0 ? ". Off: " + string.Join(", ", offList.ToArray()) : "") +
-                ". Atmosphere penalty entries: " + AtmPenalty.Count + ".");
+                ". Atmosphere penalty entries: " + AtmPenalty.Count +
+                ". AI campaign launchers: " + AiCampaign.Count + ".");
         }
 
         private static void Add(List<string> on, List<string> off, string name, bool value)
@@ -276,6 +307,18 @@ namespace RealisticSpacecraft
         internal static bool IsAIMission(PMMissionParameter p)
         {
             return p != null && IsAICompany(p.FlyCompany);
+        }
+
+        /// <summary>AiCampaignLaunchers: the payload and launch propellant AI companies get for this launcher.</summary>
+        internal static bool AiCampaignOf(LaunchVehicleType lv, out double payload, out double propellant)
+        {
+            payload = 0.0;
+            propellant = 0.0;
+            double[] v;
+            if (lv == null || AiCampaign.Count == 0 || !AiCampaign.TryGetValue(lv.ID, out v)) return false;
+            payload = v[0];
+            propellant = v[1];
+            return true;
         }
 
         internal static bool IsAsteroidOrInterstellar(PMMissionParameter p)
@@ -451,16 +494,24 @@ namespace RealisticSpacecraft
         }
     }
 
-    // ---- AtmospherePenalty -----------------------------------------------------------------------------
+    // ---- AiCampaignLaunchers, AtmospherePenalty --------------------------------------------------------
 
     [HarmonyPatch(typeof(LaunchVehicleType), "MaxPayloadOnThisObject")]
     internal static class MaxPayloadOnThisObjectPatch
     {
         private static void Postfix(LaunchVehicleType __instance, ObjectInfo objectInfo, Company company, ref double __result)
         {
-            if (!LaunchRules.AtmospherePenalty) return;
-            if (LaunchRules.IsAICompany(company)) return;
             if (double.IsNaN(__result) || !(__result > 0.0)) return;
+            if (LaunchRules.IsAICompany(company))
+            {
+                // AiCampaignLaunchers: gravity and research bonuses are already in the result; swap the base.
+                double payload, propellant;
+                if (__instance != null && __instance.maxPayload > 0f &&
+                    LaunchRules.AiCampaignOf(__instance, out payload, out propellant))
+                    __result *= payload / __instance.maxPayload;
+                return;
+            }
+            if (!LaunchRules.AtmospherePenalty) return;
             double factor;
             if (__instance == null || objectInfo == null || !LaunchRules.AtmPenalty.TryGetValue(__instance.ID, out factor)) return;
             TerraformationConfig.HabitabilityParametersNew hab = objectInfo.HabitabilityParameters;
@@ -604,6 +655,25 @@ namespace RealisticSpacecraft
         }
     }
 
+    // AiCampaignLaunchers: the game charges costLaunch x (mass lifted / capacity). The capacity already is the
+    // campaign's (MaxPayloadOnThisObjectPatch); here the propellant becomes the campaign's too. Patched on
+    // the static overload, which every launch-fuel calculation ends in.
+    [HarmonyPatch(typeof(PMTabSchedule), "CalculateCostStart",
+        new Type[] { typeof(PMMissionParameter), typeof(double), typeof(bool) },
+        new ArgumentType[] { ArgumentType.Normal, ArgumentType.Normal, ArgumentType.Out })]
+    internal static class AiCampaignCostPatch
+    {
+        private static void Postfix(PMMissionParameter __0, ref double __result)
+        {
+            if (!(__result > 0.0) || __0 == null || __0.LV == null) return;
+            if (!LaunchRules.IsAIMission(__0)) return;
+            LaunchVehicleType lv = __0.LV.GetLaunchVehicleType();
+            double payload, propellant;
+            if (lv == null || !(lv.costLaunch > 0f) || !LaunchRules.AiCampaignOf(lv, out payload, out propellant)) return;
+            __result = Math.Round(__result * propellant / lv.costLaunch);
+        }
+    }
+
     // While the mission is created the game must see its own fuel source, or it would take fuel from orbit
     // that the rocket was already charged for.
     [HarmonyPatch(typeof(PMTabSchedule), "CreateFly")]
@@ -627,9 +697,17 @@ namespace RealisticSpacecraft
     {
         private static bool Prefix(LaunchVehicleType __instance, CargoAll cargo, ISpacecraftInfo spacraft, ref bool __result)
         {
+            if (cargo == null || spacraft == null) return true;
+            if (LaunchRules.IsAICompany(spacraft.GetCompany()))
+            {
+                // AiCampaignLaunchers: the vanilla check (cargo and ship), against the campaign's payload.
+                double payload, propellant;
+                if (!LaunchRules.AiCampaignOf(__instance, out payload, out propellant)) return true;
+                __result = payload >= cargo.CargoCurrent + spacraft.GetMass();
+                return false;
+            }
             if (!LaunchRules.LvPayloadCheck) return true;
-            if (cargo == null || cargo.cargoFuel == null || spacraft == null) return true;
-            if (LaunchRules.IsAICompany(spacraft.GetCompany())) return true;
+            if (cargo.cargoFuel == null) return true;
             if (cargo.entireAsteroid) return true;
             SpacecraftType type = spacraft.GetTypeSpaceCraft();
             if (type.IsInterstellarShipOrAsteroidPullingShipFromFacility) return true;

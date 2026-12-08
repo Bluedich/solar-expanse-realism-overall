@@ -28,7 +28,8 @@ launch fuel = costLaunch x (mass lifted / maxPayload) x (surface g / Earth g)^2 
   burn half. The Realistic Spacecraft plugin's `LvFullTanks` launch rule makes the player's rockets burn
   the whole load on every launch (see its README).
 - The rocket's own exhaust velocity is only shown in the UI; there is no rocket equation for launches.
-- The AI always uses a single rocket, which must lift ship + cargo + fuel.
+- The AI always uses a single rocket, which must lift ship + cargo + the fuel for its whole trip
+  (`AI.CompanyBehaviour.FindSuitableLaunchVehicleForFlight`). It cannot plan tanker flights.
 
 Real chemical rockets burn about 20–45 t of propellant per tonne delivered to low orbit (Delta IV Heavy
 22, Falcon 9 23–30, Soyuz 33, Starship about 31–46). Vanilla ranged from 15 down to 1.
@@ -40,22 +41,37 @@ Real chemical rockets burn about 20–45 t of propellant per tonne delivered to 
 | Sparrow (`id_Rocket_RocketType1`) | costLaunch 150 | **280** | 15 → **28** | Soyuz-2 burns about 272 t for 8.2 t, Atlas V 401 about 305 t for 9.8 t. 10 t exactly fits a fully fuelled Iris (9.9 t). |
 | Falcon (`id_Rocket_RocketType3`) | maxPayload 42, costLaunch 400 | **20 / 520** | 9.5 → **26** | Falcon 9 Block 5 loads about 520 t (411 t in the first stage, 108 t in the second) for 17.5 t to orbit reused, 22.8 t expended. |
 | Hawk (`id_Rocket_RocketType7`) | maxPayload 200, costLaunch 500 | **25 / 625** | 2.5 → **25** | Delta IV Heavy burns about 633 t for 28.8 t, Atlas V 551 about 518 t for 18.8 t. 25 t exactly fits a fully fuelled **Centaur** (24.8 t). |
-| Eagle (`id_Rocket_RocketType4`) | maxPayload 800, costLaunch 3,000 | **1,500 / 45,000** | 3.75 → **30** | Super Heavy lifting a full Stratos (1,470 t). |
-| Hidden Eagle twin (`id_Rocket_ForCycleMision`) | same as Eagle | **1,500 / 45,000** | 30 | Prices cycler missions, so it must match Eagle. |
+| Eagle (`id_Rocket_RocketType4`) | maxPayload 800, costLaunch 3,000 | **300 / 4,600** | 3.75 → **15** (31 per tonne of cargo) | One Starship launch: 3,400 t in Super Heavy + 1,200 t in the ship for 100–150 t of cargo. See below. |
+| Hidden Eagle twin (`id_Rocket_ForCycleMision`) | same as Eagle | **300 / 4,600** | 15 | Kept identical to Eagle. The game code that reads it is never called. |
 | Condor (`lv_chemadvanced`) | maxPayload 8,000, costLaunch 8,000 | **1,500 / 30,000** | 1 → **20** | 1 t per tonne is impossible for any chemical rocket. 1,500 t fits a full Stratos (1,470 t). |
 
-**Eagle and Stratos.** Eagle is the Super Heavy booster and Stratos is the Starship upper stage. The game
-puts Stratos in orbit with full tanks, so Eagle's 30 t per tonne also covers Stratos' own climb and the
-tanker flights a real Starship needs to refuel in orbit.
+**Eagle and Stratos: one Eagle launch is one Starship launch.** Eagle is the Super Heavy booster and
+Stratos is the Starship upper stage. A real Starship burns its own 1,200 t climbing and reaches orbit nearly
+empty; to go further it is refilled by tanker flights.
+
+- **Payload 300 t** = Stratos' 120 t dry + 150 t of cargo + 30 t of propellant left, its landing reserve.
+  With no cargo it arrives with up to 180 t. The launch rules count the ship and its loaded fuel as payload.
+- **Propellant 4,600 t** = 3,400 t in the booster + the 1,200 t the ship burns on the way up, burnt in full
+  on every launch. That is 31 t per tonne of cargo, the low end of the real 31–46.
+- **Leaving Earth orbit needs a depot.** A Stratos launched from a body with a low-orbit station fills its
+  tanks from the station's stock (`OrbitFuelCredit`). Tanker flights of 150 t stock it: 8 for a full 1,200 t
+  tank, so a fully fuelled Stratos costs 9 launches and 41,400 t of propellant.
+- **AI companies keep the whole campaign in one launch:** 1,500 t for 45,000 t, the figures Eagle had for
+  everyone until this change. The AI cannot plan tanker flights, and with a 300 t Eagle its Stratos could not
+  leave Earth orbit before Condor. Realistic Spacecraft does this (`[LaunchRules] AiCampaignLaunchers`).
+
+Until this change Eagle was the campaign for the player too (1,500 t / 45,000 t, with a 10 % minimum burn
+for light payloads). The user chose real single launches now that ship fuel counts as payload and
+orbital refuelling exists.
 
 **Condor** is the next-generation fully reusable super-heavy, unlocked by Polynitrogen Fuel.
 
 - **20 t of propellant per tonne.** That matches the best expendable rockets (Saturn V about 20, Delta IV
   Heavy 22). Full reuse normally costs more (Starship needs about 31–46), so this relies on the advanced
-  propellant. It beats Eagle's 30 because it doesn't include a tanker campaign.
-- **1,500 t of payload,** the same as Eagle, so a fully loaded Stratos fits on one Condor and the AI can
-  fly it. Its advantage over Eagle is cost per tonne, not size. 30,000 t of propellant is about 6×
-  Starship, the scale of the 1960s Sea Dragon concept.
+  propellant.
+- **1,500 t of payload,** so a fully loaded Stratos fits on one Condor and the AI can fly it. That is its
+  advantage over Eagle: one launch and 30,000 t instead of nine launches and 41,400 t. 30,000 t of
+  propellant is about 6× Starship, the scale of the 1960s Sea Dragon concept.
 - **Exhaust velocity 10 → 4.5 km/s** (Isp about 460 s, hydrolox class). Vanilla's 10 km/s is beyond any
   chemical propellant. The game only shows this number; it doesn't use it for launches.
 
@@ -72,7 +88,7 @@ tanker flights a real Starship needs to refuel in orbit.
 | Sparrow | 10 t | Iris | 0.9 + 7 + 2 = 9.9 t |
 | Hawk | 25 t | Centaur | 2.3 + 18 + 4.5 = 24.8 t |
 | Falcon | 20 t | Selene, or Iris with more cargo | 6 + 4 + 5 = 15 t |
-| Eagle | 1,500 t | Stratos | 120 + 1,200 + 150 = 1,470 t |
+| Eagle | 300 t | Stratos, nearly empty | 120 + 30 + 150 = 300 t; the other 1,170 t of propellant comes from a low-orbit station |
 | Condor | 1,500 t | Stratos | 120 + 1,200 + 150 = 1,470 t |
 
 ### Launch rules

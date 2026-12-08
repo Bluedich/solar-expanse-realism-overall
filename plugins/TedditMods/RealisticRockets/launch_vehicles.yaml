@@ -51,13 +51,19 @@ id_Rocket_RocketType7:     # HAWK - heavy expendable (Atlas V 551 / Delta IV Hea
     id_resource_raremetal: 2
     id_resource_chips: 1
 
-# EAGLE = Super Heavy booster lifting a fully loaded Stratos (the upper stage).
-# The game puts Stratos in orbit with full tanks for free, so costLaunch also covers the
-# Stratos' own climb to orbit and the tanker flights that would refill it (~30 t/t overall).
-# Realistic Stratos (spacecraft.yaml): 120 t dry + 1,200 t propellant + 150 t cargo = 1,470 t.
+# EAGLE = Super Heavy booster. One Eagle launch is one real Starship launch: Stratos (the upper stage)
+# burns its own 1,200 t climbing and reaches orbit nearly empty.
+#   maxPayload 300  = Stratos 120 t dry + 150 t cargo + 30 t of propellant left (landing reserve).
+#                     With no cargo it arrives with up to 180 t.
+#   costLaunch 4600 = 3,400 t in the booster + the 1,200 t the ship burns on the way up
+#                     (31 t per tonne of cargo; real Starship ~31-46).
+# A Stratos leaving Earth orbit fills up at a low-orbit station (RealisticSpacecraft launch rule
+# OrbitFuelCredit), stocked by tanker flights of 150 t: 8 flights for a full 1,200 t tank.
+# AI companies cannot plan tanker flights: for them the RealisticSpacecraft plugin
+# ([LaunchRules] AiCampaignLaunchers) makes Eagle lift 1,500 t for 45,000 t, the whole campaign in one launch.
 id_Rocket_RocketType4:     # EAGLE (Super Heavy: ~250-300 t of stainless steel, 33 Raptors)
-  maxPayload: 1500         # 800 -> 1500 (a fully loaded Stratos fits on one Eagle, so the AI can fly it)
-  costLaunch: 45000        # 3000 -> 45000 (30 t/t)
+  maxPayload: 300          # 800 -> 300
+  costLaunch: 4600         # 3000 -> 4600
   buildResources:          # was: metal 250, raremetal 25
     id_resource_steel: 380     # 30X stainless
     id_resource_alloy: 45      # 33 Raptor engines
@@ -65,10 +71,11 @@ id_Rocket_RocketType4:     # EAGLE (Super Heavy: ~250-300 t of stainless steel, 
     id_resource_chips: 3
     id_resource_plastic: 2
 
-# Hidden Eagle twin the game uses to price cyclical (cycler) missions - kept identical to Eagle.
+# Hidden Eagle twin, kept identical to Eagle. Its only reader in the game code
+# (PMTabSchedule.CalculateCostStartStatic) is never called; cyclical missions fly on the real rockets.
 id_Rocket_ForCycleMision:
-  maxPayload: 1500
-  costLaunch: 45000
+  maxPayload: 300
+  costLaunch: 4600
   buildResources:
     id_resource_steel: 380
     id_resource_alloy: 45
@@ -79,9 +86,9 @@ id_Rocket_ForCycleMision:
 # CONDOR = advanced fully reusable chemical super-heavy (needs Polynitrogen Fuel). Vanilla burned 1 t
 # of propellant per tonne of payload (8,000 t for 8,000 t), which no chemical rocket can do. 20 t/t
 # matches the best expendable rockets (Saturn V ~20, Delta IV Heavy 22); full reuse normally costs more (Starship
-# ~31-46), so this relies on the advanced propellant. Better than Eagle's 30 because it carries no
-# tanker campaign.
-# 1,500 t of payload fits a fully loaded Stratos (1,470 t), so the AI can fly it on a Condor.
+# ~31-46), so this relies on the advanced propellant.
+# 1,500 t of payload fits a fully loaded Stratos (1,470 t): Condor puts in orbit in one launch (30,000 t)
+# what takes Eagle nine (41,400 t), and the AI can fly it.
 # 30,000 t of propellant is about 6x Starship, the scale of the Sea Dragon concept.
 lv_chemadvanced:           # CONDOR
   maxPayload: 1500         # 8000 -> 1500

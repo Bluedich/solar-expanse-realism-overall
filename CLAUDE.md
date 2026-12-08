@@ -111,6 +111,10 @@ look for in the logs:
   120 %, CNSA 49 %, ESA 30 %, Roscosmos 24 %). A lab adds +3 points for everyone, one per body, none at the start;
   a less efficient company needs a bigger lab (staff, build cost × Solex 1 … Roscosmos 10), whose upkeep is what 3
   points cost in its own research. Labs on more bodies are how slow agencies catch up (RealisticEconomy `[Research]`).
+- **One Eagle launch is one Starship launch** (300 t, 4,600 t of propellant, $18M fee): Stratos reaches orbit
+  nearly empty and refuels at a low-orbit station stocked by tanker flights (nine launches for a full ship).
+  AI companies cannot plan tanker flights, so for them Eagle is the whole campaign in one launch (1,500 t,
+  45,000 t, one fee; RealisticSpacecraft `[LaunchRules] AiCampaignLaunchers`). No other rocket has such a rule.
 - **Starting Vehicle Assemblies** follow each organisation's rockets in parallel production in 2020 (same
   table): Solex 12, NASA 11 (with its contractors ULA and Northrop Grumman), Roscosmos 11, CNSA 15, ESA 12, with
   the staff and power to run them (`facility_placements.yaml`, `starting_resources.yaml`).

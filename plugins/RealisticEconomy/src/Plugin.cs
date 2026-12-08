@@ -93,20 +93,23 @@ namespace RealisticEconomy
                 "Falcon, reusable (Falcon 9: ~$50M to build; ~$15M per reflight for a new upper stage, refurbishment and " +
                 "recovery). Reused: ~$0.76M per tonne, ~5x cheaper than Sparrow." },
             new[] { "id_Rocket_RocketType4", "90000000, 18000000",
-                "Eagle, reusable super-heavy booster (Super Heavy) lifting a full Stratos (1,500 t). Per full launch: $18M fee + " +
-                "$18M fuel = ~$24k per tonne (propellant ~50% of the marginal cost, like Starship targets)." },
+                "Eagle, reusable super-heavy booster (Super Heavy). One launch is one Starship launch: 300 t (a Stratos with 150 t of " +
+                "cargo) for an $18M fee + $1.8M of propellant, ~$132k per tonne of cargo. A fully fuelled Stratos takes about nine " +
+                "launches (the ship plus eight tanker flights), ~$178M. AI companies pay one fee for the whole campaign." },
             new[] { "id_Rocket_ForCycleMision", "90000000, 0",
-                "Hidden Eagle twin used to price cycler missions. Never built; no fee." },
+                "Hidden Eagle twin, unused by the game. Never built; no fee." },
             new[] { "id_Rocket_RocketType5", "auto, 0", "Al-Ice (small). auto = MoneyScale x vanilla build cost." },
             new[] { "id_Rocket_RocketType6", "auto, 0", "Al-Ice (heavy). auto = MoneyScale x vanilla build cost." },
             new[] { "lv_nuke_small", "auto, 18400000",
-                "Pelican (speculative nuclear). Fee sized so its cost per tonne keeps its vanilla ratio to Eagle (~$23k/t)." },
+                "Pelican (speculative nuclear). Fee sized so its cost per tonne keeps its vanilla ratio to a full Stratos on " +
+                "Eagle with one fee, as AI companies still fly it (~$23k/t)." },
             new[] { "lv_nuke_mid", "auto, 29500000",
                 "Magpie (speculative nuclear). Same rule (~$11k/t)." },
             new[] { "lv_nuke_large", "auto, 92000000",
                 "Teratorn (speculative nuclear). Same rule (~$6.9k/t)." },
             new[] { "lv_chemadvanced", "auto, 10000000",
-                "Condor (advanced chemical, 1,500 t at 20 t/t). $12M fuel + $10M fee = ~$14.7k per tonne, below Eagle." },
+                "Condor (advanced chemical, 1,500 t at 20 t/t). $12M fuel + $10M fee = ~$14.7k per tonne: a full Stratos in one " +
+                "launch, where Eagle needs nine." },
         };
 
         private void Awake()

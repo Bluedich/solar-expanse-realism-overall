@@ -109,7 +109,7 @@ below; the $/t columns use the reference price.
 | Sparrow | $40M | — | $112k (280 t) | 4.0M | 2,050 | x1,955 | 0.3 % |
 | Hawk | $150M | — | $250k (625 t) | 6.0M | 295 | x20,400 | 0.2 % |
 | Falcon | $50M | $15M | $208k (520 t) | 0.76M | 667 | x1,136 | 1.4 % |
-| Eagle | $90M | $18M | $18M (45,000 t) | 24k | 263 | x91 | 50 % |
+| Eagle | $90M | $18M | $1.8M (4,600 t) | 66k | 263 | x251 | 9 % |
 | Pelican | $320M (auto) | $18.4M | $9M (3,000 t H2) | 23k | 250 | x91 | 33 % |
 | Magpie | $660M (auto) | $29.5M | $14.4M | 11k | 120 | x91 | 33 % |
 | Teratorn | $1.8B (auto) | $92M | $45M | 6.9k | 75 | x91 | 33 % |
@@ -117,7 +117,12 @@ below; the $/t columns use the reference price.
 | Al-Ice (small / heavy) | $10M / $25M (auto) | — | — | 250k | 125 | x2,000 | — |
 
 The player's rockets burn that whole load on every launch, full or not (launch rule `LvFullTanks` in
-Realistic Spacecraft; Eagle burns at least a tenth of it, one launch without the tanker flights).
+Realistic Spacecraft).
+
+**Eagle is one Starship launch** (300 t: a Stratos with 150 t of cargo and almost no fuel). Per tonne of
+cargo that is $132k. A fully fuelled Stratos takes nine launches, the ship plus eight tanker flights to a
+low-orbit station: about $178M. AI companies fly the whole campaign as one launch (1,500 t, 45,000 t of
+propellant, Realistic Spacecraft `AiCampaignLaunchers`) and pay one fee: $36M, or $24k/t.
 
 "auto" means MoneyScale × vanilla build cost. Vanilla $/t counts the hardware of expendables and only the
 fuel of reusables.
@@ -127,14 +132,17 @@ How these were set:
 - **Sparrow and Hawk:** real expendable prices. Soyuz-2 is about $35–80M, Atlas V 551 about $150M.
 - **Falcon:** Falcon 9 costs about $50M to build. A reflight costs about $15M: a new upper stage,
   refurbishment and recovery. Reused, it is about 5× cheaper per tonne than the Sparrow.
-- **Eagle (Super Heavy):** about $90M to build, with an $18M fee per launch. Propellant is half the
-  marginal cost, like Starship's targets.
-- **Speculative nuclear launchers:** their fees keep their vanilla cost per tonne relative to Eagle, which
-  preserves the vanilla progression.
+- **Eagle (Super Heavy):** about $90M to build, with an $18M fee per launch. The fee was set when one Eagle
+  launch stood for a whole refuelling campaign (45,000 t, propellant half the marginal cost). The user kept
+  $18M when Eagle became a single launch: cargo to low orbit costs about what it did, and a fully fuelled
+  Stratos costs five times more ($178M instead of $36M). Rejected: $2M (campaign cost unchanged, but cargo
+  to orbit five times cheaper) and $8M.
+- **Speculative nuclear launchers:** their fees keep their vanilla cost per tonne relative to a full Stratos
+  on Eagle with one fee ($24k/t, what AI companies still pay), which preserves the vanilla progression.
 - **Condor:** can't follow that rule. Its real propellant alone ($8k/t) costs more than the rule allows
-  ($6.4k/t). Its $10M fee is about half Eagle's for the same 1,500 t payload: a next-generation design
-  that is cheaper to turn around, but not by a token amount. At $14.7k/t it is about 40 % cheaper per
-  tonne than Eagle, but now dearer than the Magpie ($11k/t). In vanilla it was the cheapest rocket of all.
+  ($6.4k/t). Its $10M fee is about half Eagle's: a next-generation design that is cheaper to turn around,
+  but not by a token amount. It lifts a full Stratos in one launch for $22M, where Eagle needs nine launches
+  and $178M. At $14.7k/t it is dearer than the Magpie ($11k/t). In vanilla it was the cheapest rocket of all.
 
 ### Who pays the listed price (`VehicleBuildCostScale`)
 
@@ -484,11 +492,13 @@ custom designs are priced consistently, and the hull carries the rest of the shi
 1. **Expendables go up about 2000×. Reusables go up less**, because reusability is where real launch
    costs fall:
    - Falcon: x1,136.
-   - Eagle and the nuclear launchers: x91.
+   - Eagle: x251.
+   - The nuclear launchers: x91.
    - Condor: x210.
 
-   Once you have Eagle, launches are about 15–20× cheaper relative to the rest of the economy than in
-   vanilla. That is the "Starship effect". If the late game feels too easy, raise the fees.
+   Once you have Eagle, launches are about 8× cheaper relative to the rest of the economy than in
+   vanilla, and about 20× with the nuclear launchers. That is the "Starship effect". If the late game
+   feels too easy, raise the fees.
 2. **The Hawk goes up x20,400.** Its vanilla 200-tonne payload was the unrealistic part. It is now a real
    heavy expendable at about 1.5× the Sparrow's cost per tonne (Atlas V 551 vs Soyuz).
 3. **Build costs include money even when you mined the materials yourself.** That money stands for labour

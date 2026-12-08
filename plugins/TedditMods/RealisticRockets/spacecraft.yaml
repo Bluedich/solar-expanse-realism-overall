@@ -41,7 +41,7 @@ spacecraft_chem_mid:       # CENTAUR = hydrolox upper stage / space tug, designe
 spacecraft_chem_large:     # STRATOS = Starship upper stage (rides on Eagle = Super Heavy)
   mass: 120                # 40 -> 120  (Starship dry ~100-120 t)
   fuelCapacity: 1200       # 1000 -> 1200 (Starship ~1,200 t of methalox)
-  cargoCapacity: 150       # 100 -> 150 (100-150 t to orbit). Full ship 1,470 t -> Eagle payload 1,500 t
+  cargoCapacity: 150       # 100 -> 150 (100-150 t to orbit). Full ship 1,470 t; Eagle lifts 300 t, so it leaves with little fuel
 
 spacecraft_chem_mid2:      # SELENE = solar-electric (Hall thruster) cargo tug
   mass: 6                  # 2 -> 6     (~600 kW of advanced solar arrays + thrusters + bus)
