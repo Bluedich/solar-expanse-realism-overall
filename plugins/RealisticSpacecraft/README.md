@@ -3,7 +3,8 @@
 A BepInEx 5 plugin for Solar Expanse. It works together with the Teddit mod **Realistic Rockets**, which
 sets ship masses, tanks and cargo; the full ship table is in that mod's README. This plugin does what
 Teddit cannot: sections 1 to 4 change data, section 5 changes the mission planner's launch rules, section 6
-changes what a crew member weighs.
+changes what a crew member weighs, section 7 changes how long vehicles take to build and who builds them
+faster and cheaper.
 
 ## 1. Engine parts: exhaust velocity and thrust
 
@@ -181,6 +182,67 @@ calculations all follow. The planner's cargo row computes its own text, so it is
 shows crew modules with one decimal (vanilla truncates to whole tonnes). Setting the value to 1 leaves the
 game unpatched. Only mass changes: crew counts, life support and supply needs are untouched.
 
+## 7. Build rules (build time, Improved Stack Assembly, Solex)
+
+The user's rule, in three parts. The code is in `src\BuildRules.cs`; the price half of part 1 is in
+Realistic Economy (`VehicleBuildCostScale`).
+
+1. **Every launch vehicle and spacecraft takes 4 × longer and costs 4 × more to build**, in money and in
+   materials (`[Production] BuildTimeScale` and `BuildMaterialScale`). Sparrow 50 → 200 days, Falcon
+   90 → 360, Hawk 120 → 480, Eagle 110 → 440, Stratos 120 → 480, Centaur 60 → 240. Spacecraft parts are
+   slower too, so a ship built from a hull (hull time + parts time) and a custom design both come out at
+   4 ×. A Sparrow needs 160 t of metal instead of 40, a Stratos 880 t of steel instead of 220.
+2. **Improved Stack Assembly halves the build cost and doubles the build speed** of every launch vehicle
+   and spacecraft (`ResearchBuildBonus`). Vanilla: −20 % cost, launch vehicles only.
+3. **Solex pays half and builds twice as fast again** (`CompanyBuildBonus`), with or without the research.
+
+| Builder | Cost | Build time |
+|---|---|---|
+| Without Improved Stack Assembly (NASA and ESA at the start) | × 4 | × 4 |
+| With it (Roscosmos and CNSA at the start) | × 2 | × 2 |
+| Solex without it | × 2 | × 2 |
+| Solex with it (as at the start) | × 1 | × 1 |
+
+So the real-world prices in Realistic Economy and the vanilla build times are what an efficient builder
+with an efficient production line gets: SpaceX builds a Falcon 9 booster in about a month and an upper
+stage every few days, while an Ariane 5, an Atlas V or an SLS core takes one to several years.
+
+**How it works:**
+
+- **Build time** is written into the data (`timeToBuildInDays`, the hull's `buildTimeBase`, each part's
+  `buildTime`), after Teddit. A value is multiplied when it is not the one written last, so the Centaur's
+  60 days from `spacecraft.yaml` are scaled again each time Teddit re-applies its YAML.
+- **Build materials** are multiplied in memory, after Teddit, the same way: a recipe is multiplied when it
+  is not the one written last. So `launch_vehicles.yaml`, `spacecraft.yaml` and `[ShipRecipes]` keep the
+  real amounts (about the dry mass, section 3) and the factor stays one setting. The extra stands for what
+  a production line consumes beyond the vehicle itself: test articles, tooling, rejected parts. Spacecraft
+  parts keep their own (small) materials. Realistic Economy sets the money part so that materials + money
+  is 4 × the listed total.
+- **Turnaround is slower too** (the user's choice). The game computes a reusable vehicle's turnaround as
+  (1 − reusability) × build time, and build-speed bonuses shorten it, as in vanilla (that is how Improved
+  Reusable Rockets works). So turnaround follows the table above:
+
+  | | Vanilla | Without the research | With it, or Solex without it | Solex with it |
+  |---|---|---|---|---|
+  | Falcon (reusability 0.5) | 45 days | 180 | 90 | 45 |
+  | Eagle (reusability 0.1) | 99 days | 396 | 198 | 99 |
+
+  `ScaleTurnaround = false` installs a transpiler that divides the factor back out at each of those
+  places (the vehicles' timers, the planner's schedule, the rocket tooltip), so that only building is
+  slower.
+- **The research bonus** is set on the research itself, so its tooltip shows it. The plugin sets the vanilla
+  cost bonus to 50 % and adds three unlocks next to it (cost for spacecraft, speed for launch vehicles,
+  speed for spacecraft). The game registers bonuses when a research completes and when a save loads, so
+  companies that already have the research are given the new ones (logged).
+- **The game adds percentages up.** Improved Reusable Rockets (−25 % cost, +25 % speed on Falcon and Eagle)
+  on top of Improved Stack Assembly gives −75 %, not −62.5 %. Solar-sail research (−20 %) adds the same
+  way. Keep the sum for one vehicle under 100 %.
+- **The company bonus** multiplies the result of the game's `BonusController.GetBonus` for build cost and
+  build speed, for launch vehicles and spacecraft only. It cannot be a research-style bonus: two −50 %
+  would add up to free. It applies whether Solex is the player or an AI.
+- **The discounts apply to the whole price**, materials included: that is how the game applies a build-cost
+  bonus. Solex with the research therefore needs the real amounts (a Sparrow: 40 t of metal).
+
 ## Config
 
 `BepInEx\config\local.solarexpanse.realisticspacecraft.cfg` (created on the first launch). Restart the game
@@ -192,10 +254,15 @@ after editing.
 | `[Hulls] spacecraft_electric_metis.exhaustVBase` | number | Default 10. |
 | `[ResearchExhaustBonus]` | percent | One entry per research. |
 | `[Unlocks] ExtraUnlocks` | `research:Action:id`, comma-separated | |
-| `[ShipRecipes] <ship id>` | `resource:tonnes`, comma-separated | Resource = id without `id_resource_`. |
+| `[ShipRecipes] <ship id>` | `resource:tonnes`, comma-separated | Resource = id without `id_resource_`. Amounts before `BuildMaterialScale`. |
 | `[ShipRecipes] StripFromParts` | resource names | Default `hel3`. |
 | `[LaunchRules]` | `true`/`false` per rule, plus the atmosphere penalty list | `Enabled` is the master switch. See section 5. |
 | `[Crew] MassPerPersonTonnes` | tonnes | Default 0.1. Vanilla is 1. See section 6. |
+| `[Production] BuildTimeScale` | number | Default 4. 1 = vanilla build times. See section 7. |
+| `[Production] BuildMaterialScale` | number | Default 4. 1 = the recipes as written. |
+| `[Production] ScaleTurnaround` | `true`/`false` | Default true: turnaround is 4 × longer too. false = turnaround keeps its vanilla length. |
+| `[Production] ResearchBuildBonus` | `research:costPercent:timePercent`, comma-separated | Default `research_lv_upgr1:50:50`. |
+| `[Production] CompanyBuildBonus` | `company:costFactor:timeFactor`, comma-separated | Default `Solex:0.5:0.5`. Company = its ID (`NASA`, `Solex`, ...). |
 
 ## Build
 

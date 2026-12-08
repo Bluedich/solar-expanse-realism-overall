@@ -15,7 +15,8 @@
 #
 # buildResources = the rocket's physical materials, roughly its dry mass plus ~20 % manufacturing
 # scrap, split into what it is really made of (aluminium-lithium or stainless tanks, superalloy
-# engines, composites, avionics). The money part of the price (total hardware cost, and the
+# engines, composites, avionics). In game these amounts are multiplied by 4 (Realistic Spacecraft plugin,
+# [Production] BuildMaterialScale), like the build time and the price; write the real amounts here. The money part of the price (total hardware cost, and the
 # per-flight refurbishment fee of reusable rockets) is set in the RealisticEconomy plugin config:
 #   BepInEx\config\local.solarexpanse.realisticeconomy.cfg  ->  [LaunchVehicles]
 

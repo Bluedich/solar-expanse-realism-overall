@@ -22,7 +22,7 @@ research_lv_alice:         # ALUMINIUM-ICE ROCKETS
   requirementsResearch:
     - research_lv_main1
 
-# Reusable boosters do not come out of cheaper assembly lines (Improved Stack Assembly, -20 % build cost): Falcon 9
+# Reusable boosters do not come out of cheaper assembly lines (Improved Stack Assembly): Falcon 9
 # reuse was a propulsive-landing programme. Both now branch off Early Launch Systems.
 research_lv_main3:         # REUSABLE LAUNCH VEHICLES (was: Improved Stack Assembly); Falcon only, Eagle moved below
   requirementsResearch:
@@ -47,9 +47,12 @@ research_lv_main2:         # SUPERHEAVY LAUNCH (was: hidden, no prerequisite, un
     - action: UnlockVehicleType
       id: id_Rocket_RocketType4
 
-# Improved Stack Assembly no longer gates anything; it is only -20 % build cost for every rocket. At its vanilla
-# 4,080,000 work-hours (about 8 years at game-start research speed, nearly the cost of Reusable Launch Vehicles)
-# nobody would research it, so it costs what the other early side techs cost (about 2.5 years).
+# Improved Stack Assembly no longer gates anything. At its vanilla 4,080,000 work-hours (about 8 years at game-start
+# research speed, nearly the cost of Reusable Launch Vehicles) nobody would research it, so it costs what the other
+# early side techs cost (about 2.5 years).
+# Its bonus is NOT set here: the Realistic Spacecraft plugin ([Production] ResearchBuildBonus) makes it -50 % build
+# cost and twice the build speed for every launch vehicle and spacecraft (vanilla: -20 % cost, launch vehicles only).
+# Do not list unlocks for it here: Teddit would replace the unlock objects the plugin edits.
 research_lv_upgr1:         # IMPROVED STACK ASSEMBLY
   workHourToComplete: 1200000   # 4080000 -> 1200000
 

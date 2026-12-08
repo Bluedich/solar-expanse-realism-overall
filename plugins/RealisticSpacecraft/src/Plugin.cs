@@ -14,6 +14,8 @@
 //   4. Launch rules: mission-planner fixes for the player's launches (payload and fuel checks, fuel from
 //      orbit, no-rocket launches, tooltips). They live in LaunchRules.cs.
 //   5. Crew mass: a person aboard a crew module counts 0.1 t of payload instead of vanilla's 1 t.
+//   6. Build rules: build times x4, Improved Stack Assembly's build bonus, Solex's company bonus. They live
+//      in BuildRules.cs.
 // All values are absolute, so re-applying is harmless. Written for C# 5 (.NET Framework csc.exe).
 
 using System;
@@ -156,12 +158,15 @@ namespace RealisticSpacecraft
             if (CrewMass < 0) CrewMass = 0;
 
             bool launchRules = LaunchRules.Bind(Config);
+            BuildRules.Bind(Config);
 
             if (!enabled.Value) { Log.LogInfo(Name + " disabled in config."); return; }
             Harmony h = new Harmony(Guid);
             List<Type> patches = new List<Type> { typeof(ApplyPatch), typeof(UnlockReconcilePatch) };
             if (CrewMass != 1.0) { patches.Add(typeof(CrewMassPatch)); patches.Add(typeof(CrewMassTextPatch)); }
             if (launchRules) { patches.AddRange(LaunchRules.PatchTypes); LaunchRules.LogApplied(); }
+            patches.AddRange(BuildRules.PatchTypes());
+            BuildRules.LogApplied();
             foreach (Type t in patches)
             {
                 try { h.PatchAll(t); }
@@ -259,11 +264,13 @@ namespace RealisticSpacecraft
                         Set(u, fUParam, cap, id + " exhaust bonus");
                     }
                 }
+
+            BuildRules.Run();
         }
 
         // ---- ship recipes ----
         private static Type tPrice, tPriceOne, tRes, tCount;
-        private static FieldInfo fHullPrice, fPriceList, fOneAmount, fCompPrice, fPartComp, fPartCount;
+        private static FieldInfo fHullPrice, fPriceList, fOneAmount, fCompPrice, fPartComp, fPartCount, fShipPrice, fLvPrice;
         private static PropertyInfo pOneRes;
         private static ConstructorInfo ctorOne;
         private static MethodInfo mHullParts;
@@ -277,6 +284,8 @@ namespace RealisticSpacecraft
             tCount = AccessTools.TypeByName("Game.ObjectInfoDataScripts.SpaceComponentCount");
             Type tHull = AccessTools.TypeByName("Game.ObjectInfoDataScripts.Hull");
             fHullPrice = AccessTools.Field(tHull, "priceBase");
+            fShipPrice = AccessTools.Field(tShip, "priceBase");
+            fLvPrice = AccessTools.Field(typeof(Data.ScriptableObject.LaunchVehicleType), "priceBase");
             fPriceList = AccessTools.Field(tPrice, "listResources");
             fOneAmount = AccessTools.Field(tPriceOne, "price");
             pOneRes = AccessTools.Property(tPriceOne, "ResourceDefinition");
@@ -353,9 +362,48 @@ namespace RealisticSpacecraft
             if (logged.Add(label + "#strip")) Plugin.Log.LogInfo(label + ": removed " + string.Join(", ", new List<string>(Plugin.StripFromParts).ToArray()));
         }
 
+        // ---- build materials x BuildMaterialScale, for recipes that do not come from [ShipRecipes] ----
+        // A recipe is multiplied when it is not the one written last: on first sight, or after Teddit set it again
+        // from its YAML on a game load. Keyed by the price object, so a recipe shared by two vehicles is scaled once.
+        private sealed class RefComparer : IEqualityComparer<object>
+        {
+            public new bool Equals(object a, object b) { return ReferenceEquals(a, b); }
+            public int GetHashCode(object o) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o); }
+        }
+        private static readonly Dictionary<object, string> lastRecipe = new Dictionary<object, string>(new RefComparer());
+
+        private static string Signature(Dictionary<string, double> d)
+        {
+            List<string> keys = new List<string>(d.Keys);
+            keys.Sort(StringComparer.Ordinal);
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            foreach (string k in keys) sb.Append(k).Append('=').Append(d[k].ToString("R", CultureInfo.InvariantCulture)).Append(';');
+            return sb.ToString();
+        }
+
+        private static void ScaleMaterials(object price, string label)
+        {
+            double k = BuildRules.MaterialScale;
+            if (price == null || k == 1.0) return;
+            Dictionary<string, double> have = Contents(price);
+            if (have.Count == 0) return;
+            string last;
+            if (lastRecipe.TryGetValue(price, out last) && last == Signature(have)) return;
+            IList list = fPriceList.GetValue(price) as IList;
+            if (list == null) return;
+            foreach (object one in list)
+                if (one != null) fOneAmount.SetValue(one, Convert.ToDouble(fOneAmount.GetValue(one)) * k);
+            lastRecipe[price] = Signature(Contents(price));
+            if (logged.Add(label + "#materials"))
+                Plugin.Log.LogInfo(label + ": build materials x" + k.ToString(CultureInfo.InvariantCulture));
+        }
+
         internal static void RunRecipes()
         {
             if (!ResolveRecipes()) return;
+            if (fLvPrice != null)
+                foreach (UnityEngine.Object lv in Resources.FindObjectsOfTypeAll(typeof(Data.ScriptableObject.LaunchVehicleType)))
+                    ScaleMaterials(fLvPrice.GetValue(lv), Id(lv));
             Dictionary<string, object> resById = new Dictionary<string, object>();
             foreach (UnityEngine.Object r in Resources.FindObjectsOfTypeAll(tRes))
             {
@@ -369,14 +417,21 @@ namespace RealisticSpacecraft
             {
                 string id = Id(s);
                 object hull = fShipHull.GetValue(s);
-                if (id == null || hull == null) continue;
+                if (id == null) continue;
+                if (hull == null) { if (fShipPrice != null) ScaleMaterials(fShipPrice.GetValue(s), id); continue; }
                 object hullPrice = fHullPrice.GetValue(hull);
                 if (hullPrice == null) continue;
                 Dictionary<string, double> target;
-                if (!Plugin.ShipRecipes.TryGetValue(id, out target)) { StripPrice(hullPrice, resById, "Hull " + id); continue; }
+                if (!Plugin.ShipRecipes.TryGetValue(id, out target))
+                {
+                    StripPrice(hullPrice, resById, "Hull " + id);
+                    ScaleMaterials(hullPrice, id);
+                    continue;
+                }
 
-                // whole-ship recipe minus what the parts already cost
-                Dictionary<string, double> want = new Dictionary<string, double>(target);
+                // whole-ship recipe (x BuildMaterialScale) minus what the parts already cost
+                Dictionary<string, double> want = new Dictionary<string, double>();
+                foreach (KeyValuePair<string, double> kv in target) want[kv.Key] = kv.Value * BuildRules.MaterialScale;
                 IEnumerable parts = mHullParts != null ? mHullParts.Invoke(hull, null) as IEnumerable : null;
                 if (parts != null)
                     foreach (object pc in parts)
@@ -402,7 +457,8 @@ namespace RealisticSpacecraft
                 {
                     List<string> txt = new List<string>();
                     foreach (KeyValuePair<string, double> kv in target) txt.Add(kv.Key.Replace("id_resource_", "") + " " + kv.Value.ToString(CultureInfo.InvariantCulture));
-                    Plugin.Log.LogInfo(id + ": recipe set to " + string.Join(", ", txt.ToArray()));
+                    Plugin.Log.LogInfo(id + ": recipe set to " + string.Join(", ", txt.ToArray()) +
+                        (BuildRules.MaterialScale != 1.0 ? "  (x" + BuildRules.MaterialScale.ToString(CultureInfo.InvariantCulture) + ")" : ""));
                 }
             }
         }
