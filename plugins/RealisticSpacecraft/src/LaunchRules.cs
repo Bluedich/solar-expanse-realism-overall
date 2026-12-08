@@ -99,7 +99,8 @@ namespace RealisticSpacecraft
             LvPayloadCheck = cfg.Bind(S, "LvPayloadCheck", true,
                 "A launch vehicle must lift the spacecraft's dry mass, its cargo, its supplies and the propellant loaded on " +
                 "the ground. Vanilla only checks the cargo. Also caps the fuel slider at what the rocket can lift when the " +
-                "game trims fuel to the minimum.").Value;
+                "game trims fuel to the minimum. With several rockets the capacities add up, but the spacecraft (empty) and " +
+                "each module in the cargo must fit on one rocket.").Value;
             OrbitFuelCredit = cfg.Bind(S, "OrbitFuelCredit", true,
                 "A spacecraft launched on a rocket from a body that has a low-orbit station fills its tanks from the " +
                 "station's stock first. Only the rest rides on the rocket and counts against its payload and launch fuel.").Value;
@@ -433,6 +434,59 @@ namespace RealisticSpacecraft
             return p.LV.GetLaunchVehicleType().MaxPayloadOnThisObject(p.Start, p.FlyCompany) * p.LVCount;
         }
 
+        /// <summary>
+        /// Several rockets pool their capacity, but a piece that cannot be split must fit on one of them: the ship
+        /// itself (empty; its cargo and propellant can ride on the others) and each module in the cargo.
+        /// True when a piece does not fit; reports the heaviest such piece. No packing is attempted.
+        /// </summary>
+        internal static bool OversizedPiece(PMMissionParameter p, out string name, out double mass, out double perRocket)
+        {
+            name = null;
+            mass = 0.0;
+            perRocket = 0.0;
+            if (p == null || p.LV == null || p.SC == null || p.CargoAll == null) return false;
+            if (IsAIMission(p)) return false;
+            LaunchVehicleType lv = p.LV.GetLaunchVehicleType();
+            if (lv == null) return false;
+            perRocket = lv.MaxPayloadOnThisObject(p.Start, p.FlyCompany) - LvDryMassOf(lv);
+            if (double.IsNaN(perRocket) || double.IsInfinity(perRocket)) return false;
+            double limit = perRocket + 1e-6;
+
+            SpacecraftType type = p.SC.GetTypeSpaceCraft();
+            if (p.Start != null && p.Start.objectTypes != EObjectTypes.Orbit && type != null && !type.OrbitSC)
+            {
+                double ship = p.SC.GetMass();
+                if (ship > limit) { mass = ship; name = type.Name; }
+            }
+            CargoAll all = p.CargoAll;
+            List<Cargo>[] lists = { all.listCargo, all.listCargoToOrbit, all.listCargoGravityAssists };
+            for (int i = 0; i < lists.Length; i++)
+            {
+                if (lists[i] == null) continue;
+                foreach (Cargo c in lists[i])
+                {
+                    if (c == null || c.resourceTypeType != EResourceTypeType.modules) continue;
+                    if (i == 2 && c.sendOnOrbitWhenAtoBtoC) continue;      // as CargoAll.CargoCurrent counts them
+                    double m = c.cargoMass;
+                    if (!(m > limit) || m <= mass) continue;
+                    SpaceModuleDescriptor d = CyclicalCargo.DescriptorOf(c);
+                    mass = m;
+                    name = d != null ? d.Name : "Module";
+                }
+            }
+            return name != null;
+        }
+
+        /// <summary>Tooltip line for OversizedPiece; empty when everything fits.</summary>
+        internal static string OversizedLine(PMMissionParameter p, string format, string start, string end)
+        {
+            string name;
+            double mass, perRocket;
+            if (!LvPayloadCheck || !OversizedPiece(p, out name, out mass, out perRocket)) return "";
+            return start + "Too large for one rocket: " + name + " " + Mass(mass, format) + " / " +
+                Mass(perRocket, format) + " per rocket" + end;
+        }
+
         // LvFullTanks: what the last launch-fuel calculation found, for the tooltip.
         internal static bool FullTanksApplied;
         internal static double FullTanksLoad, FullTanksFloor;
@@ -733,7 +787,10 @@ namespace RealisticSpacecraft
             if (stage == PlanMissionWindow.EStageWindow.SelectLaunchVehicle ||
                 stage == PlanMissionWindow.EStageWindow.SelectLaunchVehicleB) return;
             if (__instance.LV == null) return;
-            if (LaunchRules.LvPayload(__instance) > LaunchRules.LvCapacity(__instance)) __result = false;
+            if (LaunchRules.LvPayload(__instance) > LaunchRules.LvCapacity(__instance)) { __result = false; return; }
+            string name;
+            double mass, perRocket;
+            if (LaunchRules.OversizedPiece(__instance, out name, out mass, out perRocket)) __result = false;
         }
     }
 
@@ -1052,7 +1109,8 @@ namespace RealisticSpacecraft
                     "\nLV-carried propellant: " + LaunchRules.Mass(LaunchRules.LvCarriedFuel(p), f) +
                     DryLine("\nLV dry mass: ", p, f, "") +
                     "\nLV payload: " + LaunchRules.Mass(LaunchRules.LvPayload(p), f) + " / " + LaunchRules.Mass(capacity, f) +
-                    string.Format(" ({0} SC, {1} LV)</color>", p.SCCount, p.LVCount);
+                    string.Format(" ({0} SC, {1} LV)", p.SCCount, p.LVCount) +
+                    LaunchRules.OversizedLine(p, f, "\n", "") + "</color>";
             }
             catch { return ""; }
         }
@@ -1099,7 +1157,8 @@ namespace RealisticSpacecraft
                     text += Grey + "Payload: " + LaunchRules.Mass(LaunchRules.LvPayload(p), f) + " / " +
                         LaunchRules.Mass(LaunchRules.LvCapacity(p), f) + " capacity" + End +
                         Grey + "LV-carried propellant: " + LaunchRules.Mass(LaunchRules.LvCarriedFuel(p), f) + End +
-                        SelectLvTooltipPatch.DryLine(Grey + "LV dry mass: ", p, f, End);
+                        SelectLvTooltipPatch.DryLine(Grey + "LV dry mass: ", p, f, End) +
+                        LaunchRules.OversizedLine(p, f, Grey, End);
                 }
                 catch { }
             }
