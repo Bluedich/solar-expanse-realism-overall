@@ -109,7 +109,7 @@ test company, the [Debug Agency](#debug-agency).
    and extractor** (metal, ice, rare metal, carbon, silicon, O₂, H₂, N₂, CO₂, noble gas, fuel) and the
    **vehicle assembly**, as in vanilla. **Construction Equipment** is free too: it was locked behind
    Planetary Habitats for a while, but the game needs one on a body to build anything there, Earth
-   included, so nobody could build at all. It is in `KeepFree`, every company starts with one on Earth,
+   included, so nobody could build at all. It is in `KeepFree`, every company starts with ten on Earth,
    and what slows building on other bodies is its 50 t mass and 30-person crew (Realistic Rockets
    README, "Construction crews"). They were locked behind Regolith Sifting and On-Site 3D Printing for
    a while; that was reverted (the user's decision) because Realistic Rockets' staff numbers and build

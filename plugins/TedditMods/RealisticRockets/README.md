@@ -362,6 +362,14 @@ on Earth, which now need about 1,170 people against 30-45 in vanilla. `starting_
 player has to recruit the staff (about 1,100 people), and the company has to have a Construction Equipment
 already.
 
+### Starting Construction Equipment
+
+**Every company starts with ten Construction Equipment on Earth** (the user's decision), so it can build ten
+things at once there from day one. A space agency and its contractors work on many sites at a time, and with
+a single slot a company that starts with 11 to 15 assembly lines could add one facility at a time. Each one
+costs its upkeep ($20,000 a day before purchasing power, $73M a year for the ten) and 30 staff;
+`starting_resources.yaml` adds 270 people for the nine beyond the first.
+
 ### Starting Vehicle Assemblies
 
 One Vehicle Assembly builds one launch vehicle or spacecraft at a time, and the game's start saves give
@@ -451,8 +459,8 @@ Two things to know about how the game treats them:
   vanilla staff, so its 1,600 on Earth and 100 in Earth orbit are set here.
 - `facility_placements.yaml` (new games): Solex starts with 2 communication satellite units in Earth orbit,
   the two Starlink launches flown before 1 January 2020 (60 satellites each, May and November 2019). Also: every company starts with one launch pad on Earth (Launch Pad
-  research is removed from everyone's starting tech by the Starting Tech Rules plugin) and one Construction
-  Equipment (one build slot; see Construction crews), and NASA,
+  research is removed from everyone's starting tech by the Starting Tech Rules plugin) and 10 Construction
+  Equipment (ten build slots; see Construction crews), and NASA,
   Roscosmos and CNSA start with a finished modular station core in Earth orbit (named ISS (Unity),
   ISS (Zvezda) and Tiangong by that plugin). ESA has no station; it starts with one Crew Compartment Type-S
   on Earth (its share of Orion) because it no longer starts with Crewed Flight. The Debug Agency is not in

@@ -122,7 +122,7 @@ look for in the logs:
   `research.yaml` and the SolexOnlyReusables README. Modular Microgravity Infrastructure is the Colonization
   root. The agencies start with it and with a station core in Earth orbit; Solex does not. Ground mines,
   extractors, the vehicle assembly and Construction Equipment are **not** gated (the user reverted that):
-  their realistic staff and costs are the early-game brake. Every company starts with one Construction
+  their realistic staff and costs are the early-game brake. Every company starts with ten Construction
   Equipment on Earth; nothing can be built on a body without one.
 - **Falcon and Eagle are separate research:** Reusable Launch Vehicles (Falcon), then Superheavy Launch
   (`research_lv_main2`, Eagle). Solex starts with the first only. Superheavy Launch gates the rest of the

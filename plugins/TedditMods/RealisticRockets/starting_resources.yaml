@@ -21,26 +21,27 @@ EARTH:
   # On top of that, 1,050 for each Vehicle Assembly added in facility_placements.yaml (Solex and ESA 11, NASA 10,
   # CNSA 14, Roscosmos 10): 1,000 to run it, 1 for its share of a solar array, and a 5 % reserve, because the
   # player's staff above habitat capacity shrinks by up to 1 % a year.
+  # And 270 for the nine extra Construction Equipment every company starts with (30 each; facility_placements.yaml).
   - company: Solex
     mode: add
     resources:
-      id_resource_human: 12780
+      id_resource_human: 13050
   - company: NASA
     mode: add
     resources:
-      id_resource_human: 11730
+      id_resource_human: 12000
   - company: ESA
     mode: add
     resources:
-      id_resource_human: 12780
+      id_resource_human: 13050
   - company: CNSA
     mode: add
     resources:
-      id_resource_human: 15930
+      id_resource_human: 16200
   - company: Roscosmos
     mode: add
     resources:
-      id_resource_human: 11730
+      id_resource_human: 12000
 
   # The Debug Agency (Starting Tech Rules plugin) has no vanilla starting staff to add to, so its whole staff
   # is set here: enough for the base facility_placements.yaml gives it (about 1,140 people) and its 10
