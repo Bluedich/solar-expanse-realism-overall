@@ -33,7 +33,8 @@ In reality, propellant is a tiny part of what a launch costs:
 1. **Goods at real prices.** Fuel is $400/t, aluminium $2,000/t, electronics $300,000/t, and so on (table
    below). These are set in Realistic Rockets' `resources.yaml`.
 2. **Rockets at real prices.** A Sparrow (Soyuz/Atlas V class) costs $40M, a Falcon 9 $50M to build plus
-   $15M per reflight.
+   $15M per reflight. These are the prices of an efficient builder; everyone starts at four times that
+   (see "Who pays the listed price" below).
 3. **x = MoneyScale = 2000.** That is how much more a Sparrow launch now costs per tonne than in vanilla
    ($2,050 → $4.0M per tonne).
 4. **Everything else that costs or earns money is multiplied by 2000**, so your starting money still buys
@@ -43,8 +44,10 @@ At ×2000 many values land on realistic figures:
 
 - facility upkeep: about $7M a year;
 - HQ: about $73M a year;
-- research: about $220M a year;
-- starting money: $8–12B.
+- starting money (World Government): $200B.
+
+Two amounts are set in real dollars instead: research (each company's R&D budget) and the starting money of the five
+funded companies (one month of funding). See "Research" and "Funding" below.
 
 Contract rewards end up higher than real ones, because vanilla is generous.
 
@@ -98,6 +101,9 @@ $20M/t (vanilla price × MoneyScale) it is still by far the most valuable resour
 Build cost is the TOTAL hardware cost: materials at market price plus money. Reusable rockets also pay a
 per-flight fee on every launch, for refurbishment, expended parts and operations.
 
+The "Build" column is the reference price. What a company really pays is in "Who pays the listed price"
+below; the $/t columns use the reference price.
+
 | Rocket | Build | Fee per flight | Propellant, full launch | $/t to orbit | Vanilla $/t | Change | Propellant share |
 |---|---|---|---|---|---|---|---|
 | Sparrow | $40M | — | $112k (280 t) | 4.0M | 2,050 | x1,955 | 0.3 % |
@@ -130,15 +136,58 @@ How these were set:
   that is cheaper to turn around, but not by a token amount. At $14.7k/t it is about 40 % cheaper per
   tonne than Eagle, but now dearer than the Magpie ($11k/t). In vanilla it was the cheapest rocket of all.
 
+### Who pays the listed price (`VehicleBuildCostScale`)
+
+The user's rule: every launch vehicle and spacecraft costs **4 × its listed total** to build
+(`VehicleBuildCostScale` = 4). Two things divide that back out, both applied by the Realistic Spacecraft
+plugin ("Build rules" in its README), which also makes the same vehicles four times slower to build:
+
+- **Improved Stack Assembly** halves the build cost.
+- **Solex** pays half of what anyone else would.
+
+| Builder | Sparrow | Hawk | Falcon | Eagle | Iris | Stratos |
+|---|---|---|---|---|---|---|
+| Without Improved Stack Assembly (NASA and ESA at the start) | $160M | $600M | $200M | $360M | $48M | $672M |
+| With it (Roscosmos and CNSA at the start) | $80M | $300M | $100M | $180M | $24M | $336M |
+| Solex without it | $80M | $300M | $100M | $180M | $24M | $336M |
+| Solex with it (as at the start) | **$40M** | $150M | **$50M** | $90M | $12M | $168M |
+
+So the listed, real-world prices are what the efficient builder with the efficient production line pays.
+The gap has a real basis: NASA's own cost model put the development of Falcon 9 at about $4B under
+traditional contracting, against about $400M actually spent, and the expendables of the old contractors
+(Delta IV Heavy ~$350M, Ariane 5 ~$170M, SLS over $2B) cost several times what a comparable Falcon does.
+
+Materials and money both grow: Realistic Spacecraft multiplies the build materials by 4
+(`[Production] BuildMaterialScale`), and this plugin sets the money part so that materials + money is
+4 × the listed total. The game applies research and company discounts to the whole price, materials
+included.
+
+**Per-flight fees follow the same rule** (`FeesFollowBuildCost`): the listed fee × 4, then × the company's
+build-cost factor for that rocket. A reflight is mostly a new upper stage and refurbishment work, which
+come off the same production line as the rocket.
+
+| Builder | Falcon fee | Eagle fee | Condor fee |
+|---|---|---|---|
+| Without Improved Stack Assembly | $60M | $72M | $40M |
+| With it, or Solex without it | $30M | $36M | $20M |
+| Solex with it | **$15M** | **$18M** | $10M |
+
+Any build-cost research for the rocket counts: Improved Reusable Rockets (−25 % on Falcon and Eagle) adds
+to Improved Stack Assembly, which brings Solex's Falcon reflight to $7.5M.
+
+The fee is shown where it matters: every rocket tooltip has a "Fee per flight" row with the amount the
+player would pay, and in the mission planner the fuel estimate's tooltip has a "Launch fee" line for the
+rockets of that launch (`src\FeeUi.cs`).
+
 ## What is multiplied by 2000
 
 | What | Vanilla | Now |
 |---|---|---|
-| Starting money (new games) | Solex $5M, ESA $4M, NASA $6M, World Government $100M | $10B, $8B, $12B, $200B |
+| Starting money (new games) | World Government $100M | $200B (the five funded companies start with one month of funding instead, see "Funding") |
 | Contract money rewards | $15k – $1.5B | $30M – $3T |
 | Facility upkeep (typical) | $10/day | $20,000/day (about $7M a year) |
 | HQ upkeep | $100/day | $200,000/day |
-| Research | $300/day | $600,000/day |
+| Research | $300/day | not scaled: each company's real R&D budget, see "Research" |
 | Colonist income | $0.50 per person per day | $1,000 |
 | Commsat income | income curve | not scaled: real Starlink figures, see below |
 | Price of humans | $200 | $400,000 |
@@ -194,34 +243,202 @@ periodic scaling pass on the first load after launching the game, so a prefix on
 The player's company receives a yearly budget, paid a little every day. Space agencies live on public
 budgets, not on contracts alone, and those budgets differ a lot and move over time.
 
-Billions of 2020 dollars a year, **space-relevant spending only**: science, exploration, human spaceflight,
-launcher and technology R&D, communications satellites.
+The amounts come from the user's tables of 2020 space budgets, stored with their reading notes in
+[`BUDGETS.md`](BUDGETS.md). Only what the game models is funded:
 
-| Company | 2020 | 2026 | Real change | Basis |
-|---|---|---|---|---|
-| NASA | 18.5 | 16 | −14 % | published budgets |
-| CNSA (China) | 5 | 8.5 | +70 % | rough estimate |
-| Solex (SpaceX) | 4 | 7 | +75 % | non-Starlink revenue plus investment in Starship development |
-| ESA | 4 | 3.6 | −10 % | published budgets |
-| Roscosmos | 3.5 | 2.5 | −30 % | rough estimate |
+| $B a year | Research | Exploration | Infrastructure | Stations | Launch | Satellites | **2020** | 2026 |
+|---|---|---|---|---|---|---|---|---|
+| NASA | 5.7 | 5.2 | 1.0 | 2.0 | 1.8 | 0 | **15.7** | 13.5 |
+| CNSA (China) | 2.1 | 0.8 | 0.5 | 1.25 | 0.85 | 0 | **5.5** | 9.35 |
+| Roscosmos | 2.25 | 0.25 | 0.7 | 0.7 | 0.6 | 0 | **4.5** | 3.15 |
+| ESA | 1.7 | 1.0 | 0.55 | 0.5 | 0.2 | 0 | **3.95** | 3.55 |
+| Solex (SpaceX) | 0.95 | 0 | 0.45 | 0 | 0.5 | 0.3 | **2.2** | 3.85 |
 
-- **Agencies:** the midpoint of the nominal and PPP budgets, with navigation, Earth observation, military,
-  aeronautics and overhead removed.
+- **Research is funded at what it costs the company** (see "Research"), so running research is neutral for
+  the budget and stopping it frees that money.
+- **Satellite production is funded for Solex only.** The other agencies' telecom satellites of 2020 are
+  treated as obsolete: no satellites at the start and no budget for new ones.
+- **The other rows are at market rates, not PPP:** the low end of each range in the table. What the money
+  buys locally is handled on the cost side (see "Purchasing power" below).
 - **Solex:** Starlink revenue is left out because communication satellites earn it in game.
 - **Over time:** the amount changes linearly between two years of the schedule. It stays flat before the
   first year and after the last (nobody knows the 2040 budgets; add years in the config to change that).
+  The table has 2020 only; the 2026 values keep each budget's real trend (NASA −14 %, CNSA +70 %, Solex
+  +75 %, ESA −10 %, Roscosmos −30 %).
 - **Not multiplied by MoneyScale.** These are real dollars, like rocket and satellite prices.
-  `[Funding] Scale` multiplies them all if they prove too generous: NASA's $18.5B a year is more than its
-  $12B starting money, and about 80 times the cost of running research.
+  `[Funding] Scale` multiplies them all.
+- **Starting money is one month of funding** (`[Funding] StartingMoneyMonths` = 1, so one twelfth of the
+  yearly amount at the start date): NASA $1.31B, CNSA $458M, Roscosmos $375M, ESA $329M, Solex $183M in
+  2020. ×2000 gave $8–12B, which for ESA was two years of budget in the bank on day one; an agency does not
+  hold reserves like that, it spends what it is given each year. The World Government keeps ×2000 (it is the
+  market's counterparty) and the Debug Agency keeps its own configured amount. 0 restores ×2000 for all.
 - **Player only.** AI companies have infinite money, and their income figure feeds their pricing decisions.
 - **In the UI:** the funding is part of the monthly balance and has its own "Funding" row in the balance
   tooltip (English only). Nothing is stored in the save: the amount is computed from the game date.
+
+## Purchasing power (`[PPP]`)
+
+A dollar of budget buys more engineers and concrete in Russia or China than in the United States. The
+table's ranges show it: the high end of each is the low end times the country's purchasing-power factor.
+The game models that on the cost side: **the player's company pays its money costs divided by its
+factor.**
+
+| Company | Economy-wide PPP factor | Factor used (half the effect) |
+|---|---|---|
+| NASA, Solex | 1 | 1 |
+| ESA | 1.2 | **1.1** |
+| CNSA | 1.7 | **1.35** |
+| Roscosmos | 2.5 | **1.75** |
+
+- **Half the effect** (the user's decision): the midpoint between 1 and the full factor. Wages and local
+  construction follow purchasing power, imported electronics and materials follow market rates, so the truth
+  sits between the two ends of the table's ranges. The full factors were tried first: with Improved Stack
+  Assembly on top, Roscosmos could buy more rockets than NASA.
+- **Reduced:** the money part of every build cost (rockets, ships, parts, facilities, laboratories,
+  satellites), upkeep and per-flight fees.
+- **Not reduced:** the research fee, which is already an amount in international dollars, and materials, fuel
+  and people bought on the market, which trade at world prices. A build's materials are counted at full
+  price, and only the rest of its total is divided.
+- **Not changed:** every income (funding, contracts, communication satellites, colonists, sales).
+- A Sparrow for Roscosmos with Improved Stack Assembly: $80M ÷ 1.75 = $46M. A $500M probe: $286M.
+- The prices and upkeep shown in the game are the reduced ones.
+- **Player only**, like funding: the factor applied is the played company's, and AI companies have infinite
+  money anyway. The values are set again when another company is played.
+
+## Probes and space telescopes (`[Facilities] BuildTotals`)
+
+| Build | 2000 × vanilla | Now |
+|---|---|---|
+| Probe (`module_space_probe`, and the hidden ground probe) | $9.5M ($30M) | **$500M** |
+| Space telescope (`module_hubel_telescope`, `build_space_telescope`) | $62M | **$500M** |
+
+A planetary probe is a programme, not a part: NASA's Discovery missions are capped near $500M (InSight
+about $830M with launch, Lucy about $560M), ESA's medium-class missions near €550M, and a small space
+telescope such as TESS or Kepler cost $300–700M. At $9.5M a probe was noise in a budget with $5.2B a year
+for exploration; at $500M that budget buys about ten missions a year before launch costs, and the launch is
+again the smaller part of a mission, as in reality. The ground observatory keeps 2000 × vanilla ($129M).
+
+## Infrastructure (analysis, nothing changed yet)
+
+The funding includes the table's infrastructure row, but the game charges little of it. Upkeep of what a
+company starts with, in dollars a year:
+
+| | Assemblies | Starting upkeep (before PPP) | After PPP | Infrastructure funding | Charged |
+|---|---|---|---|---|---|
+| NASA | 11 | ~$130M | $130M | $1.0B | 13 % |
+| Solex | 12 | ~$140M, plus $29M for 2 satellite units | $170M | $0.45B | 37 % |
+| ESA | 12 | ~$140M | $125M | $0.55B | 23 % |
+| CNSA | 15 | ~$160M | $120M | $0.5B | 24 % |
+| Roscosmos | 11 | ~$130M | $75M | $0.7B | 10 % |
+
+(About $50M for the starting base, measured in a game log, plus $7.3M per extra assembly and $2.2M per
+solar array.) So $0.3–0.9B a year of infrastructure money is free for rockets and probes. Ways to close
+the gap, from least to most intrusive:
+
+1. **Real upkeep for the big fixed assets.** A launch site with its range and ground systems costs
+   $100–500M a year (NASA's Exploration Ground Systems alone is about $500M); a rocket factory's standing
+   workforce costs about $150k a head. Launch pad $150M a year and Vehicle Assembly $40M a year would charge
+   NASA about $0.6B, Solex $0.65B, and, after PPP, ESA $0.57B, CNSA $0.58B and Roscosmos $0.35B. The
+   infrastructure budget then becomes a choice: an idle assembly line is worth scrapping.
+2. **Wages.** Charge each person on staff a salary. At $80k a year NASA's 11,900 people cost $0.95B and
+   Roscosmos's, after PPP, $0.54B. This is the closest to reality, but the labour is already inside the
+   rocket prices, so the 4 × build cost would have to come down with it.
+3. **A fixed institutional cost per company** (field centres, tracking networks) through the game's unused
+   `constCostsPerMonth`. It matches the table exactly and gives the player nothing to decide.
+
+## Research (`[Research]`, `src\Research.cs`)
+
+The user's design, from the second table in [`BUDGETS.md`](BUDGETS.md). Organisations differ in what they
+spend on R&D and in what a dollar of it produces; the game shows both.
+
+| | Research fee ($B a year) | Output per dollar | Research speed (NASA = 1) | Lab size |
+|---|---|---|---|---|
+| NASA | 5.7 | 1.0 | **1.0** | × 5 |
+| Solex | 0.95 | 5 | **0.85** | × 1 |
+| CNSA | 2.1 | 1.1 | **0.4** | × 4.5 |
+| ESA | 1.7 | 0.85 | **0.25** | × 5.9 |
+| Roscosmos | 2.25 | 0.5 | **0.2** | × 10 |
+
+### Home research
+
+- **Fee:** the company's real R&D budget, charged as a flat daily fee while any research is in progress,
+  whatever the research (the game's mechanism; nothing is charged while the slot is empty). It is in
+  international dollars, so the purchasing-power factor does not divide it. The funding includes the same
+  amount. The difficulty's upkeep multiplier applies on top. Companies not listed (Debug Agency) pay
+  `[General] ResearchCostPerMonth` ($80M a month).
+- **Speed:** the game's speed times the research factor, which is the fee times the output per dollar,
+  relative to NASA. NASA keeps the game's speed as the reference (about 57 points an hour at the start; the
+  user may move it later). Improved Stack Assembly (1,200,000 work-hours) then takes NASA about 2.4 years,
+  Solex 2.9, CNSA 6, ESA 10 and Roscosmos 12, before laboratories. AI companies get the factor too.
+- **Why SpaceX is 5:** it developed Falcon 9 for about a tenth of what NASA's cost model predicted, with a
+  fraction of the staff. Why Roscosmos is 0.5: a large, old institutional base and little that was new in
+  the 2010s.
+
+### Laboratories
+
+Every laboratory adds **+3 research points an hour** for everyone (the vanilla value; the station
+Laboratory Module adds 1), and a body takes one lab. That is small for NASA (+5 %) and large for a slow
+agency (+26 % for Roscosmos), so **laboratories on more bodies and stations are how the slower agencies
+reach parity.**
+
+What differs is the lab each company needs for those 3 points. Its size is Solex's output per dollar
+divided by the company's, and it multiplies staff, power, build cost and materials. Its upkeep is what 3
+points cost in the company's own research:
+
+| | Size | Staff | Build cost (after PPP) | Own research | Upkeep a year | Speed gain from one lab |
+|---|---|---|---|---|---|---|
+| Solex | × 1 | 18 | $149M | $0.95B for 48.5 points | $59M | +6 % |
+| CNSA | × 4.5 | 81 | $670M ($497M) | $2.1B for 22.8 | $276M | +13 % |
+| NASA | × 5 | 90 | $745M | $5.7B for 57 | $300M | +5 % |
+| ESA | × 5.9 | 106 | $879M ($799M) | $1.7B for 14.3 | $358M | +21 % |
+| Roscosmos | × 10 | 180 | $1.49B ($851M) | $2.25B for 11.4 | $592M | +26 % |
+
+- **Solex runs small, efficient outposts; Roscosmos runs large facilities** with ten times the people, who
+  off Earth need ten times the housing and supplies. Nothing extra is needed for that: the game already makes
+  staff need habitats and life support.
+- **Upkeep = research fee × 3 ÷ the company's own points an hour** (the user's rule): a lab's 3 points cost
+  exactly what 3 points of the company's home research cost. Like the research fee it comes from, it is not
+  divided by the purchasing-power factor; the lab's build cost is, since the lab is a building. It is charged
+  all the time (a lab that is not needed can be switched off or scrapped), while the fee stops when no
+  research runs. The own points are `ReferencePointsPerHour` (57, measured from saves) × the research factor.
+  The station module, with 1 point, costs a third.
+- **Nobody starts with a laboratory.** In the game's start saves only ESA has one; it is removed in new
+  games (`RemoveStartingLabs`), so the first lab is an early investment for every company. The research lab
+  is buildable from the start. Building one costs about two and a half years of its upkeep (less with a
+  purchasing-power factor), so both the build and the running cost weigh on the decision.
+- **Research makes the big labs leaner.** The game's own techs reduce crew requirements (five techs, 35 % in
+  total) and upkeep (four techs), assuming they apply to labs as to other facilities (not verified).
+- **The lab's data is shared by all companies**, so the sizes are the played company's. AI companies get the
+  same +3 a lab and their costs do not matter (infinite money).
+
+Decisions on the way (the user's): one lab per body stays, to keep the reason to go elsewhere; +3 a lab
+stays, to keep the game's balance; no specialisation of labs by location; the observatory research boost in
+the game's code (a 30-day doubling that nothing triggers) is left alone.
+
+## Company screen (`[CompanyScreen]`, `src\CompanyScreen.cs`)
+
+The new-game screen lists each company's traits. The game's lists describe vanilla and are partly wrong with
+these mods (ESA no longer starts with a research lab, Solex no longer has Improved Reusable Rockets), so the
+plugin replaces them, in English, for the five funded companies:
+
+- **Computed from this plugin's config:** funding in 2020, research fee and speed, laboratory size and
+  upkeep, and the purchasing-power factor (when it is not 1).
+- **Written in the config, one entry per company:** what the other mods give it. Solex's half-price,
+  half-time vehicle builds (Realistic Spacecraft), who starts with Improved Stack Assembly and what that means
+  for vehicle prices, starting research and stations (Starting Tech Rules), and the starting Vehicle
+  Assemblies and satellites (Realistic Rockets). **These lines are text: edit them when those mods change.**
+
+The Debug Agency keeps the text its own plugin gives it.
 
 ## Build costs (facilities, ships, ship parts)
 
 **Total cost = 2000 × the vanilla cost** (vanilla materials at vanilla prices). The materials, which now
 follow realistic recipes from Realistic Rockets, are paid at real market prices. Everything else is a
 money cost for labour, equipment and overheads.
+
+Spacecraft are then multiplied by `VehicleBuildCostScale` (4) like the rockets: the ship totals below are
+the reference prices, paid by Solex with Improved Stack Assembly ("Who pays the listed price" above).
+Facilities and ship parts are not multiplied.
 
 | Build | Vanilla materials | Total now | Of which real-price materials |
 |---|---|---|---|
@@ -265,7 +482,9 @@ custom designs are priced consistently, and the hull carries the rest of the shi
 3. **Build costs include money even when you mined the materials yourself.** That money stands for labour
    and equipment. Set `BuildCostScale` to `0` to go back to vanilla totals.
 4. **Humans are priced like a service.** Colonist income is scaled, so their price is too.
-5. **The AI is unaffected.** Every AI company gets infinite money from the game.
+5. **The AI is unaffected by costs.** Every AI company gets infinite money from the game. What does reach
+   the AI: each company's research speed factor ("Research"), and the longer vehicle build times and the
+   starting Vehicle Assemblies set by the other mods.
 
 ## Saves
 
@@ -284,16 +503,31 @@ existing values when defaults change, so the file was updated by hand for the ×
 | `Enabled` | true | Turns the plugin on or off. |
 | `MoneyScale` | 2000 | x. |
 | `BuildCostScale` | 1 | Build total = (1 + (x − 1) × this) × vanilla cost. 0 = vanilla totals. |
+| `VehicleBuildCostScale` | 4 | Multiplies the total build cost (materials + money) of every launch vehicle and spacecraft. 1 = everyone pays the listed prices. The materials have their own factor in Realistic Spacecraft. |
 | `ScaleHumanPrice` | true | Scale the price of humans. |
 | `ScaleMoneyOfNextLoadedSave` | true | One-shot conversion of an old save, described above. |
 | `LogLaunchFees` | true | Log each per-flight fee. |
-| `[LaunchVehicles] <id>` | see table | `totalBuildCost, perFlightFee`. `auto` = MoneyScale × vanilla build cost. |
+| `FeesFollowBuildCost` | true | Fees are multiplied by `VehicleBuildCostScale` and by the company's build-cost bonuses. false = the listed fees for everyone. |
+| `[LaunchVehicles] <id>` | see table | `totalBuildCost, perFlightFee`, before `VehicleBuildCostScale`. `auto` = MoneyScale × vanilla build cost. |
 | `[CommSats] Enabled` | true | Real prices for communication satellites. false = 2000 × vanilla, as before. |
 | `[CommSats] BuildCost` | 25000000 | Total build cost of one unit (module or satellite facility). |
 | `[CommSats] Capacity` | 25000 | People one unit serves. |
 | `[CommSats] IncomePerHumanPerMonth` | 100 | Monthly income per person served. |
 | `[CommSats] MarketSize` | 100000000 | People served at the full price, per company and body. Income stops growing at 5× this. |
 | `[CommSats] UpkeepPerDay` | 40000 | Upkeep of one unit in orbit. |
+| `[Facilities] BuildTotals` | probes and space telescopes at 500000000 | `id: dollars, ...` Total build cost of a facility or module instead of MoneyScale × vanilla. |
+| `[PPP] Enabled` | true | Divide the player's money costs by its company's factor. |
+| `[PPP] Factors` | `Roscosmos: 1.75, CNSA: 1.35, ESA: 1.1` | `company: factor, ...` Companies not listed pay full price. |
+| `[Research] Enabled` | true | Per-company research cost, speed and lab size. false = one fee, vanilla speed and labs. |
+| `[Research] CostPerYear` | `NASA: 5.7, Roscosmos: 2.25, CNSA: 2.1, ESA: 1.7, Solex: 0.95` | Billions a year while researching. Keep `[Funding]` in step. |
+| `[Research] SpeedFactor` | `NASA: 1, Solex: 0.85, CNSA: 0.4, ESA: 0.25, Roscosmos: 0.2` | Multiplies the company's own research speed, not its labs' points. |
+| `[Research] LabSize` | `Solex: 1, CNSA: 4.5, NASA: 5, ESA: 5.9, Roscosmos: 10` | Multiplies a lab's staff, power, build cost and materials. |
+| `[Research] LabPoints` | `build_lab: 3, module_station_lab: 1` | Which facilities are labs, and the points used to price their upkeep. |
+| `[Research] ReferencePointsPerHour` | 57 | The game's starting research speed without labs; a company's own points are this × its speed factor. |
+| `[Research] RemoveStartingLabs` | true | New games: nobody starts with a laboratory. |
+| `ResearchCostPerMonth` | 80000000 | Research fee of a company without a `[Research] CostPerYear` entry. |
+| `[CompanyScreen] Enabled` | true | Replace the trait lists on the new-game screen. |
+| `[CompanyScreen] <company>` | see the config | Extra trait lines for the company, separated by `\|`. |
 | `[Funding] Enabled` | true | Pay the player's company its yearly budget. |
 | `[Funding] Scale` | 1 | Multiplies every funding amount. |
 | `[Funding] <company id>` (`NASA` or `id_company_NASA`) | see table | `year: billions a year, year: billions a year, ...` Empty = no funding. |
@@ -314,7 +548,8 @@ existing values when defaults change, so the file was updated by hand for the ×
 
 ## Known limitations
 
-- **The mission planner doesn't show the per-flight fee.** It is charged at launch and logged.
+- **The per-flight fee is only in tooltips** (rocket tooltips and the planner's fuel tooltip), not in the
+  planner's cost rows. It is charged at launch and logged.
 - **A fee might be charged twice** if a save is loaded while a rocket is mid-launch (not verified).
 
 ## How it works (technical)
@@ -330,11 +565,20 @@ existing values when defaults change, so the file was updated by hand for the ×
 
 **Hooks.** Each patch is installed on its own, so one failing leaves the others working.
 
-- `GameManager.EndGameToStartLoadFromFileAndModifySaveGameData` prefix: starting money.
-- `CustomUpdate.LaunchVehicle.AfterLaunch` prefix: per-flight fee.
+- `GameManager.EndGameToStartLoadFromFileAndModifySaveGameData` prefix: starting money (×2000, or the
+  funding share for a funded company).
+- `CustomUpdate.LaunchVehicle.AfterLaunch` prefix: per-flight fee. Postfixes on
+  `LaunchVehicleType.GetTooltipStats` and `PMTabSchedule.SetTextTooltip` show it.
 - Transpilers on `Contract.GiveRewards`, `ContractWindowInfo.SetData`,
   `PopUpWindowYesNo.ForContractSetRewards` (rewards) and `ResourcePrice.ToStringTranslation` (cost text).
 - Prefix on `MyExtensions.ToPostfixString(float, ...)`: negative numbers.
+- Purchasing power has no hook: the periodic scaling pass writes the reduced values (build money, upkeep)
+  for the played company, and `Econ.LaunchFee` divides the fee. The same pass writes the research fee and the
+  laboratory sizes. A value is written again when its target changes (another company played).
+- Company screen: postfix on `CorporationSelectUI.SetSelectedCorporation` sets the trait text.
+- Research speed: postfix on `ResearchManager.GetResearchPointPerHour` (the lab points are taken out before
+  the factor and added back). Starting labs are removed from the start save in the same prefix as the
+  starting money.
 - Funding: postfix on `ObjectInfoManager.CalculateMaintenanceCostsAndIncomePerDay` adds it to the income the
   daily settlement (`EconomySystem.OnEachDayChange`) pays, so it arrives before the costs are charged.
   Postfixes on `UIManager.UpdateUpkeepAndIncome` and `UpdateUpkeepAndIncomeTooltip` put it in the monthly

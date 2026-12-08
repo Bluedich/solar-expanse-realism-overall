@@ -12,9 +12,14 @@
 //   ------------------------------------  ------------------------------------------------------------
 //   contract money rewards                transpiler at payout + in the two contract UIs (the stored
 //                                         value is an int and would overflow)
-//   starting money (incl. World Govt)     new games only (start save edited before it loads)
+//   starting money (incl. World Govt)     new games only (start save edited before it loads); a company with
+//                                         funding starts with one month of it instead ([Funding] StartingMoneyMonths)
 //   facility / ship / rocket upkeep       maintenanceCostPerDay fields
-//   research cost per day, fixed costs    Economic.researchCostPerDay, EconomySystem.constCostsPerMonth
+//   fixed costs                           EconomySystem.constCostsPerMonth
+//   (research has its own amount in real dollars per company, with a speed factor and laboratory sizes:
+//    Research.cs, [Research]; companies not listed pay [General] ResearchCostPerMonth)
+//   (the played company's money costs are divided by its purchasing-power factor: [PPP]; reference data and
+//    the decisions behind funding, purchasing power and research: BUDGETS.md)
 //   colonist income                       Economic.humanDailyMoneyProduction
 //   (communication satellites use real Starlink prices instead: Econ.ApplyCommSat, [CommSats] in the config)
 //   (funding is in real dollars too: a yearly budget per company that follows a schedule by date, [Funding])
@@ -56,6 +61,8 @@ namespace RealisticEconomy
         internal static ConfigEntry<bool> Enabled;
         internal static ConfigEntry<float> MoneyScale;
         internal static ConfigEntry<float> BuildCostScale;
+        internal static ConfigEntry<float> VehicleBuildCostScale;
+        internal static ConfigEntry<bool> FeesFollowBuildCost;
         internal static ConfigEntry<bool> ScaleHumanPrice;
         internal static ConfigEntry<bool> ScaleMoneyOfNextLoadedSave;
         internal static ConfigEntry<bool> LogLaunchFees;
@@ -63,7 +70,13 @@ namespace RealisticEconomy
         internal static ConfigEntry<float> CommSatBuildCost, CommSatUpkeep, CommSatIncome, CommSatMarket;
         internal static ConfigEntry<int> CommSatCapacity;
         internal static ConfigEntry<bool> FundingEnabled;
-        internal static ConfigEntry<float> FundingScale;
+        internal static ConfigEntry<float> FundingScale, FundingStartMonths;
+        internal static ConfigEntry<float> ResearchCostPerMonth;
+        internal static ConfigEntry<bool> PppEnabled;
+        internal static ConfigEntry<string> PppFactors, BuildTotals;
+        internal static ConfigEntry<bool> ResearchEnabled, RemoveStartingLabs;
+        internal static ConfigEntry<string> ResearchCost, ResearchSpeed, LabSizes, LabPoints;
+        internal static ConfigEntry<float> ResearchReferencePoints;
 
         // id -> (build cost or NaN for automatic, per-flight fee)
         internal static readonly Dictionary<string, double[]> LvCosts = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
@@ -112,6 +125,18 @@ namespace RealisticEconomy
             BuildCostScale = Config.Bind("General", "BuildCostScale", 1f,
                 "Share of MoneyScale applied to facility/spacecraft/part build costs: total = (1 + (MoneyScale - 1) x this) x " +
                 "vanilla cost. Materials are paid at market price and the rest is money. 0 = vanilla total.");
+            VehicleBuildCostScale = Config.Bind("General", "VehicleBuildCostScale", 4f,
+                "Multiplies the TOTAL build cost of every launch vehicle and spacecraft (the [LaunchVehicles] prices and the " +
+                "MoneyScale x vanilla totals). The money part is set so that materials + money reach it; Realistic Spacecraft " +
+                "multiplies the materials themselves ([Production] BuildMaterialScale). The prices below are what a " +
+                "company pays once research and company bonuses have divided this back out (Realistic Spacecraft, " +
+                "[Production]: Improved Stack Assembly halves it, Solex halves it again). Per-flight fees follow it too " +
+                "(FeesFollowBuildCost). " +
+                "1 = the listed prices for everyone.");
+            FeesFollowBuildCost = Config.Bind("General", "FeesFollowBuildCost", true,
+                "Per-flight fees follow the build cost rules: multiplied by VehicleBuildCostScale, then reduced by the " +
+                "company's build-cost bonuses for that rocket (research such as Improved Stack Assembly and Improved Reusable " +
+                "Rockets, and Realistic Spacecraft's company bonus). false = the fees listed in [LaunchVehicles] for everyone.");
             ScaleHumanPrice = Config.Bind("General", "ScaleHumanPrice", true,
                 "Multiply the market price of humans (crew/colonists) by MoneyScale. Humans are not a raw material, " +
                 "and colonist income is scaled, so this keeps colonies as profitable as in vanilla.");
@@ -120,6 +145,10 @@ namespace RealisticEconomy
                 "On by default so the first old save you load after installing is converted (otherwise its vanilla money " +
                 "meets scaled costs and goes bankrupt). New games are scaled automatically and never trigger this. " +
                 "Set it to true again before loading another save that was started before this plugin was installed.");
+            ResearchCostPerMonth = Config.Bind("General", "ResearchCostPerMonth", 80000000f,
+                "What running research costs per 30-day month, in dollars, whatever is being researched ($80M a month is " +
+                "about $1B a year). Charged only while a research is in progress; the difficulty's upkeep multiplier " +
+                "applies on top. 0 = MoneyScale x vanilla ($600,000 a day, $18M a month).");
             LogLaunchFees = Config.Bind("General", "LogLaunchFees", true, "Write a log line whenever a per-flight fee is charged.");
 
             // Communication satellites at real prices. One satellite unit = one Falcon 9 load of Starlink satellites
@@ -147,16 +176,72 @@ namespace RealisticEconomy
             {
                 ConfigEntry<string> e = Config.Bind("LaunchVehicles", d[0], d[1],
                     d[2] + "  Format: buildCost, perFlightFee (dollars). buildCost = TOTAL build cost (materials at market " +
-                    "price + money); 'auto' = MoneyScale x vanilla build cost. The fee is charged on every launch of a reusable rocket.");
+                    "price + money) before VehicleBuildCostScale; 'auto' = MoneyScale x vanilla build cost. The fee is charged on " +
+                    "every launch of a reusable rocket.");
                 double[] v = ParseLv(d[0], e.Value);
                 if (v != null) LvCosts[d[0]] = v;
             }
+
+            BuildTotals = Config.Bind("Facilities", "BuildTotals",
+                "module_space_probe: 500000000, module_ground_probe: 500000000, build_space_telescope: 500000000, " +
+                "module_hubel_telescope: 500000000",
+                "TOTAL build cost (materials at market price + money) of the facilities and modules listed, in dollars, " +
+                "instead of MoneyScale x vanilla. Format: id: dollars, id: dollars, ... A planetary probe or a space " +
+                "telescope is a $500M programme (Discovery-class missions are capped near $500M; MoneyScale x vanilla " +
+                "gave $9.5M for a probe and $62M for a telescope).");
+            Econ.ParseBuildTotals(BuildTotals.Value);
+
+            PppEnabled = Config.Bind("PPP", "Enabled", true,
+                "Purchasing power: the player's company pays every money cost divided by its factor below (the money part " +
+                "of build costs, upkeep, per-flight fees). Not reduced: the research fee ([Research] CostPerYear is already " +
+                "in international dollars) and materials, fuel and people bought on the market. Incomes (funding, " +
+                "contracts, satellites, colonists) are not changed.");
+            PppFactors = Config.Bind("PPP", "Factors", "Roscosmos: 1.75, CNSA: 1.35, ESA: 1.1",
+                "company id: factor, ... Half the effect of the economy-wide 2020 purchasing-power factors (Russia 2.5, " +
+                "China 1.7, euro area 1.2): the midpoint between 1 and the factor, because wages follow purchasing power " +
+                "but imported electronics and materials follow market rates. Companies not listed: 1.");
+            Ppp.Parse(PppFactors.Value);
+
+            ResearchEnabled = Config.Bind("Research", "Enabled", true,
+                "Per-company research: cost, speed and laboratory size below. false = one fee for everyone " +
+                "([General] ResearchCostPerMonth), vanilla speed and laboratories.");
+            ResearchCost = Config.Bind("Research", "CostPerYear", "NASA: 5.7, Roscosmos: 2.25, CNSA: 2.1, ESA: 1.7, Solex: 0.95",
+                "company: billions of international dollars a year, ... What running research costs the company (its real " +
+                "R&D budget), charged daily while a research is in progress. Not divided by the purchasing-power factor. " +
+                "[Funding] includes the same amount. Companies not listed pay [General] ResearchCostPerMonth.");
+            ResearchSpeed = Config.Bind("Research", "SpeedFactor", "NASA: 1, Solex: 0.85, CNSA: 0.4, ESA: 0.25, Roscosmos: 0.2",
+                "company: factor, ... Multiplies the company's own research speed (not the points its laboratories add). " +
+                "It is the R&D budget times the research output per dollar (NASA 1, Solex 5, CNSA 1.1, ESA 0.85, " +
+                "Roscosmos 0.5), relative to NASA, which keeps the game's speed. AI companies included. Not listed: 1.");
+            LabSizes = Config.Bind("Research", "LabSize", "Solex: 1, CNSA: 4.5, NASA: 5, ESA: 5.9, Roscosmos: 10",
+                "company: factor, ... Every laboratory adds the same research points, but a less efficient company needs a " +
+                "bigger one: staff, power, build cost and materials are multiplied by this (Solex's output per " +
+                "dollar, 5, divided by the company's). Applied for the played company. Not listed: 1.");
+            LabPoints = Config.Bind("Research", "LabPoints", "build_lab: 3, module_station_lab: 1",
+                "facility id: research points an hour it adds, ... The facilities that count as laboratories. Used for their " +
+                "upkeep: a laboratory costs what the same points cost in the company's own research, " +
+                "CostPerYear x points / (ReferencePointsPerHour x SpeedFactor). Not divided by the purchasing-power " +
+                "factor, like the research fee. The points themselves are the game's (Teddit can change them).");
+            ResearchReferencePoints = Config.Bind("Research", "ReferencePointsPerHour", 57f,
+                "The game's research speed at the start, in points an hour, without laboratories (measured from saves). " +
+                "A company's own research is this x its SpeedFactor.");
+            RemoveStartingLabs = Config.Bind("Research", "RemoveStartingLabs", true,
+                "New games: remove the laboratories companies start with (only ESA has one), so the first laboratory is an " +
+                "investment for everyone.");
+            ResearchRules.ParseMap("[Research] CostPerYear", ResearchCost.Value, ResearchRules.CostPerYear, 1e9, true);
+            ResearchRules.ParseMap("[Research] SpeedFactor", ResearchSpeed.Value, ResearchRules.SpeedFactor, 1.0, true);
+            ResearchRules.ParseMap("[Research] LabSize", LabSizes.Value, ResearchRules.LabSize, 1.0, true);
+            ResearchRules.ParseMap("[Research] LabPoints", LabPoints.Value, ResearchRules.LabPoints, 1.0, false);
 
             FundingEnabled = Config.Bind("Funding", "Enabled", true,
                 "Pay the player's company a yearly budget, a little every day. It appears as 'Funding' in the monthly balance. " +
                 "AI companies are not funded (the game gives them infinite money).");
             FundingScale = Config.Bind("Funding", "Scale", 1f,
                 "Multiplies every funding amount. 1 = the real budgets below; lower it if funding makes the game too easy.");
+            FundingStartMonths = Config.Bind("Funding", "StartingMoneyMonths", 1f,
+                "New games: a company with a funding schedule below starts with this many months of its yearly funding " +
+                "(1 = one twelfth) instead of MoneyScale x its vanilla starting money. The World Government and the " +
+                "Debug Agency are not affected. 0 = MoneyScale x vanilla for everyone.");
             foreach (string[] d in Funding.Defaults)
             {
                 ConfigEntry<string> e = Config.Bind("Funding", d[0], d[1],
@@ -164,6 +249,8 @@ namespace RealisticEconomy
                     "and stays flat before the first and after the last. Empty = no funding.");
                 Funding.Parse(d[0], e.Value);
             }
+
+            CompanyScreen.Bind(Config);
 
             if (!Enabled.Value)
             {
@@ -177,13 +264,17 @@ namespace RealisticEconomy
                                typeof(RewardPayoutPatch), typeof(RewardWindowPatch), typeof(RewardPopupPatch),
                                typeof(NegativeNumberFormatPatch), typeof(BuildCostTextPatch), typeof(UpkeepLogPatch),
                                typeof(CommSatLoadPatch), typeof(FundingIncomePatch), typeof(FundingBalancePatch),
-                               typeof(FundingTooltipPatch), typeof(OfferPriceTextPatch) };
+                               typeof(FundingTooltipPatch), typeof(OfferPriceTextPatch),
+                               typeof(LaunchFeeTooltipPatch), typeof(LaunchFeePlannerPatch), typeof(ResearchSpeedPatch),
+                               typeof(CompanyScreenPatch) };
             foreach (Type p in patches)
             {
                 try { h.PatchAll(p); }
                 catch (Exception e) { Log.LogError("Patch " + p.Name + " failed (that part of the economy stays vanilla): " + e); }
             }
-            Log.LogInfo(Name + " " + Version + " loaded, MoneyScale = " + MoneyScale.Value.ToString(CultureInfo.InvariantCulture));
+            Log.LogInfo(Name + " " + Version + " loaded, MoneyScale = " + MoneyScale.Value.ToString(CultureInfo.InvariantCulture) +
+                ", VehicleBuildCostScale = " + VehicleBuildCostScale.Value.ToString(CultureInfo.InvariantCulture) +
+                ", PPP " + (PppEnabled.Value ? PppFactors.Value : "off"));
         }
 
         private static double[] ParseLv(string id, string s)
@@ -222,7 +313,33 @@ namespace RealisticEconomy
 
         private static readonly Dictionary<object, Dictionary<string, double>> lastSet =
             new Dictionary<object, Dictionary<string, double>>(RefEq.I);
+        private static readonly Dictionary<object, Dictionary<string, double>> origSet =
+            new Dictionary<object, Dictionary<string, double>>(RefEq.I);
         private static readonly Dictionary<object, double> curveSig = new Dictionary<object, double>(RefEq.I);
+
+        // id -> total build cost in dollars ([Facilities] BuildTotals)
+        private static readonly Dictionary<string, double> buildTotals = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        internal static void ParseBuildTotals(string s)
+        {
+            buildTotals.Clear();
+            foreach (string part in (s ?? "").Split(','))
+            {
+                if (part.Trim().Length == 0) continue;
+                string[] kv = part.Split(':');
+                double v;
+                if (kv.Length == 2 && double.TryParse(kv[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v >= 0)
+                    buildTotals[kv[0].Trim()] = v;
+                else Plugin.Log.LogError("Bad [Facilities] BuildTotals entry '" + part.Trim() + "' (expected id: dollars).");
+            }
+        }
+
+        // The player's purchasing-power factor for this pass (1 = none). Money costs are divided by it.
+        private static double ppp = 1.0;
+        private static double loggedPpp = -1.0;
+        // The player's laboratory size for this pass (1 = the reference size).
+        private static double labSize = 1.0;
+        private static string loggedResearch;
         private static readonly HashSet<string> warned = new HashSet<string>();
 
         private static StringBuilder report;
@@ -231,7 +348,7 @@ namespace RealisticEconomy
 
         // reflection handles
         private static Type tFacility, tShip, tComponent, tLv, tEconomic, tEconomySystem, tMoney, tRes, tPrice, tPriceOne, tHull, tCommSat;
-        private static FieldInfo fFacPrice, fFacMaint, fFacCommSat, fCommSatCurve;
+        private static FieldInfo fFacPrice, fFacMaint, fFacCommSat, fCommSatCurve, fFacWorkers, fFacEnergy;
         private static FieldInfo fShipPrice, fShipMaint, fShipHull, fHullPrice;
         private static FieldInfo fCompPrice;
         private static FieldInfo fLvPrice, fLvMaint;
@@ -274,6 +391,7 @@ namespace RealisticEconomy
             tCommSat = T("Data.ScriptableObject.FacilityBaseDescriptor+CCommSatConfig");
 
             fFacPrice = F(tFacility, "price"); fFacMaint = F(tFacility, "maintenanceCostPerDay");
+            fFacWorkers = F(tFacility, "needWorkersToWork"); fFacEnergy = F(tFacility, "energyConsumption");
             fFacCommSat = F(tFacility, "commSatConfig"); fCommSatCurve = F(tCommSat, "monthlyIncomePerCapita");
             fShipPrice = F(tShip, "priceBase"); fShipMaint = F(tShip, "maintenanceCostPerDay"); fShipHull = F(tShip, "hull");
             fHullPrice = F(tHull, "priceBase");
@@ -321,11 +439,26 @@ namespace RealisticEconomy
                 d = new Dictionary<string, double>();
                 lastSet[owner] = d;
             }
-            double last;
-            if (d.TryGetValue(f.Name, out last) && Same(cur, last)) return;
-            if (double.IsInfinity(cur) || double.IsNaN(cur)) { d[f.Name] = cur; return; }
+            Dictionary<string, double> o;
+            if (!origSet.TryGetValue(owner, out o))
+            {
+                o = new Dictionary<string, double>();
+                origSet[owner] = o;
+            }
+            // Still the value we wrote: the original is known, and only a changed target (another purchasing-power
+            // factor) needs a new write. Anything else is a fresh original (first sight, Teddit, a reload).
+            double last, orig;
+            bool known = d.TryGetValue(f.Name, out last) && Same(cur, last) && o.TryGetValue(f.Name, out orig);
+            if (!known)
+            {
+                if (double.IsInfinity(cur) || double.IsNaN(cur)) { d[f.Name] = cur; o.Remove(f.Name); return; }
+                orig = cur;
+                o[f.Name] = orig;
+            }
+            else orig = o[f.Name];
 
-            double v = target(cur);
+            double v = target(orig);
+            if (known && Same(v, cur)) return;
             object boxed;
             if (f.FieldType == typeof(float)) boxed = (float)v;
             else if (f.FieldType == typeof(int)) boxed = (int)Math.Max(int.MinValue, Math.Min(int.MaxValue, Math.Round(v)));
@@ -343,6 +476,13 @@ namespace RealisticEconomy
         private static void ScaleBy(object owner, FieldInfo f, string label)
         {
             double x = X;
+            Scale(owner, f, delegate (double v) { return v * x; }, label);
+        }
+
+        // A money cost: x MoneyScale, then divided by the player's purchasing-power factor.
+        private static void ScaleCost(object owner, FieldInfo f, string label)
+        {
+            double x = X / ppp;
             Scale(owner, f, delegate (double v) { return v * x; }, label);
         }
 
@@ -369,9 +509,33 @@ namespace RealisticEconomy
             return sum;
         }
 
+        // ---- per-flight fee of a reusable rocket, for one company ----
+        // The listed fee, then (FeesFollowBuildCost) the same rules as the build cost: x VehicleBuildCostScale and
+        // x the company's build-cost factor for that rocket (research and company bonuses). Used by the charge at
+        // launch and by the UI.
+        private static FieldInfo fLvReuse;
+
+        internal static double LaunchFee(object lvType, Game.Company company)
+        {
+            if (lvType == null) return 0;
+            double[] cfg;
+            if (!Plugin.LvCosts.TryGetValue(IdOf(lvType), out cfg) || cfg[1] <= 0) return 0;
+            if (fLvReuse == null) fLvReuse = AccessTools.Field(typeof(Data.ScriptableObject.LaunchVehicleType), "reusability");
+            if (fLvReuse != null && Convert.ToSingle(fLvReuse.GetValue(lvType)) <= 0f) return 0; // expendable: cost is in its build price
+            double fee = cfg[1];
+            if (!Plugin.FeesFollowBuildCost.Value) return fee / Ppp.Factor(company);
+            fee *= VehicleFactor;
+            Data.ScriptableObject.MyIDScriptableObject so = lvType as Data.ScriptableObject.MyIDScriptableObject;
+            if (company != null && company.BonusController != null && so != null)
+                fee *= company.BonusController.GetBonus(ScriptableObjectScripts.EBonus.BuildCost, so, null);
+            return Math.Max(0.0, fee / Ppp.Factor(company));
+        }
+
         // ---- build costs: total = TotalFactor x vanilla cost; money = total - materials at current prices ----
 
         private static double TotalFactor { get { return 1.0 + Math.Max(0.0, (X - 1.0) * Plugin.BuildCostScale.Value); } }
+        // Launch vehicles and spacecraft only: their total is multiplied once more (see VehicleBuildCostScale).
+        private static double VehicleFactor { get { return Math.Max(0.0, Plugin.VehicleBuildCostScale.Value); } }
         private static readonly Dictionary<object, double> origMoney = new Dictionary<object, double>(RefEq.I);
         private static readonly Dictionary<object, double> vanillaCache = new Dictionary<object, double>(RefEq.I);
         private static MethodInfo mHullParts;
@@ -448,7 +612,7 @@ namespace RealisticEconomy
             }
             if (mats > total && warned.Add(label + "#over"))
                 Report(label + ": materials alone (" + Fmt(mats) + ") exceed the target total (" + Fmt(total) + "); no money cost added.");
-            SetMoney(price, Math.Max(0.0, total - mats), label);
+            SetMoney(price, Math.Max(0.0, total - mats) / ppp, label);
         }
 
         // Completed hull designs: price = parts + hull base. Put the money on the hull base so the whole ship
@@ -464,7 +628,7 @@ namespace RealisticEconomy
                 fPartComp = AccessTools.Field(tCount, "spaceComponent");
                 fPartCount = AccessTools.Field(tCount, "count");
             }
-            double parts = 0, partsVanilla = 0;
+            double parts = 0, partsMoney = 0, partsVanilla = 0;
             IEnumerable list = mHullParts != null ? mHullParts.Invoke(hull, null) as IEnumerable : null;
             if (list != null)
                 foreach (object pc in list)
@@ -474,19 +638,20 @@ namespace RealisticEconomy
                     double n = Convert.ToDouble(fPartCount.GetValue(pc));
                     object cp = fCompPrice.GetValue(comp);
                     if (cp == null) continue;
-                    parts += n * (MaterialsValue(cp) + ToD(fPriceMoney.GetValue(cp)));
+                    parts += n * MaterialsValue(cp);
+                    partsMoney += n * ToD(fPriceMoney.GetValue(cp)); // already divided by the purchasing-power factor
                     partsVanilla += n * VanillaValueOf(cp);
                 }
             double vanilla;
             if (!Vanilla.BuildValues.TryGetValue(shipId, out vanilla)) vanilla = VanillaValueOf(hullPrice) + partsVanilla;
-            double total = TotalFactor * vanilla;
+            double total = TotalFactor * vanilla * VehicleFactor;
             double mats = MaterialsValue(hullPrice);
             if (vanilla > SentinelMaterials || mats > SentinelMaterials)
             {
                 if (warned.Add(label)) Report(label + ": looks like a placeholder; build cost left alone.");
                 return;
             }
-            SetMoney(hullPrice, Math.Max(0.0, total - mats - parts), label);
+            SetMoney(hullPrice, Math.Max(0.0, (total - mats - parts) / ppp - partsMoney), label);
         }
 
         private static void ScaleCurve(AnimationCurve c, string label)
@@ -534,7 +699,7 @@ namespace RealisticEconomy
 
             BuildToTotal(fFacPrice.GetValue(o), Plugin.CommSatBuildCost.Value, id + ".buildCost");
             // The module is only a crate of satellites; the upkeep is paid once they are in orbit.
-            double upkeep = module ? 0.0 : Plugin.CommSatUpkeep.Value;
+            double upkeep = module ? 0.0 : Plugin.CommSatUpkeep.Value / ppp;
             Scale(o, fFacMaint, delegate (double v) { return upkeep; }, id);
 
             object cs = !module && fFacCommSat != null ? fFacCommSat.GetValue(o) : null;
@@ -593,6 +758,27 @@ namespace RealisticEconomy
             report = new StringBuilder();
             try
             {
+                Manager.GameManager gm = Manager.GameManager.Instance;
+                Game.Company player = gm != null ? gm.Player : null;
+                ppp = Ppp.Factor(player);
+                if (player != null && ppp != loggedPpp)
+                {
+                    loggedPpp = ppp;
+                    Plugin.Log.LogInfo("Purchasing power: " + player.ID + " pays money costs divided by " + Fmt(ppp) +
+                        (ppp == 1.0 ? " (no reduction)." : " (builds, upkeep, fees; not research or market purchases)."));
+                }
+                labSize = ResearchRules.Size(player);
+                double researchPerDay = ResearchRules.CostPerDay(player);
+                if (researchPerDay < 0) researchPerDay = Plugin.ResearchCostPerMonth.Value / 30.0;
+                double homePoints = Math.Max(0.01, Plugin.ResearchReferencePoints.Value * ResearchRules.Speed(player));
+                if (player != null)
+                {
+                    string line = "Research: " + player.ID + " pays $" + Fmt(researchPerDay * 365.25 / 1e9) + "B a year while researching, speed x" +
+                        Fmt(ResearchRules.Speed(player)) + " (" + Fmt(homePoints) + " points an hour), laboratory size x" + Fmt(labSize) +
+                        ", upkeep $" + Fmt(researchPerDay * 365.25 / homePoints / 1e6) + "M a year per point.";
+                    if (line != loggedResearch) { loggedResearch = line; Plugin.Log.LogInfo(line); }
+                }
+
                 if (Plugin.ScaleHumanPrice.Value)
                     foreach (UnityEngine.Object r in All(tRes))
                         if (fResType != null && Convert.ToString(fResType.GetValue(r)) == "Human")
@@ -603,8 +789,28 @@ namespace RealisticEconomy
                     string id = "Facility " + IdOf(o);
                     if (ApplyCommSat(o)) continue;
                     object fp = fFacPrice.GetValue(o);
-                    BuildToTotal(fp, TotalFactor * VanillaValue(IdOf(o), fp), id + ".buildCost");
-                    ScaleBy(o, fFacMaint, id);
+                    double facTotal;
+                    if (!buildTotals.TryGetValue(IdOf(o), out facTotal)) facTotal = TotalFactor * VanillaValue(IdOf(o), fp);
+                    double labPoints;
+                    if (Plugin.ResearchEnabled.Value && ResearchRules.LabPoints.TryGetValue(IdOf(o), out labPoints))
+                    {
+                        // A laboratory: everything it needs follows the played company's lab size.
+                        double size = labSize;
+                        IList mats = fp != null ? fPriceList.GetValue(fp) as IList : null;
+                        if (mats != null)
+                            foreach (object one in mats)
+                                if (one != null) Scale(one, fOneAmount, delegate (double v) { return v * size; }, id + ".materials");
+                        Scale(o, fFacWorkers, delegate (double v) { return v * size; }, id);
+                        Scale(o, fFacEnergy, delegate (double v) { return v * size; }, id);
+                        BuildToTotal(fp, facTotal * size, id + ".buildCost");
+                        // Upkeep: what the lab's points cost in the company's own research. Not divided by the
+                        // purchasing-power factor, like the research fee it is derived from.
+                        double perDay = researchPerDay * labPoints / homePoints;
+                        Scale(o, fFacMaint, delegate (double v) { return perDay; }, id);
+                        continue;
+                    }
+                    BuildToTotal(fp, facTotal, id + ".buildCost");
+                    ScaleCost(o, fFacMaint, id);
                     object cs = fFacCommSat != null ? fFacCommSat.GetValue(o) : null;
                     if (cs != null && fCommSatCurve != null) ScaleCurve(fCommSatCurve.GetValue(cs) as AnimationCurve, id + ".commSat");
                 }
@@ -623,9 +829,9 @@ namespace RealisticEconomy
                     else
                     {
                         object sp = fShipPrice.GetValue(o);
-                        BuildToTotal(sp, TotalFactor * VanillaValue(IdOf(o), sp), id + ".buildCost");
+                        BuildToTotal(sp, TotalFactor * VanillaValue(IdOf(o), sp) * VehicleFactor, id + ".buildCost");
                     }
-                    ScaleBy(o, fShipMaint, id);
+                    ScaleCost(o, fShipMaint, id);
                 }
 
                 foreach (UnityEngine.Object o in All(tLv))
@@ -636,16 +842,19 @@ namespace RealisticEconomy
                     object price = fLvPrice.GetValue(o);
                     double total = (Plugin.LvCosts.TryGetValue(lvId, out cfg) && !double.IsNaN(cfg[0]))
                         ? cfg[0] : TotalFactor * VanillaValue(lvId, price);
-                    BuildToTotal(price, total, id + ".buildCost");
-                    ScaleBy(o, fLvMaint, id);
+                    BuildToTotal(price, total * VehicleFactor, id + ".buildCost");
+                    ScaleCost(o, fLvMaint, id);
                 }
 
                 foreach (UnityEngine.Object o in All(tEconomic))
                 {
-                    ScaleBy(o, fResearchCost, "Economic");
+                    // Not divided by the purchasing-power factor: the amounts are in international dollars.
+                    double research = researchPerDay;
+                    if (research > 0) Scale(o, fResearchCost, delegate (double v) { return research; }, "Economic");
+                    else ScaleBy(o, fResearchCost, "Economic");
                     ScaleBy(o, fHumanIncome, "Economic");
                 }
-                foreach (UnityEngine.Object o in All(tEconomySystem)) ScaleBy(o, fConstCosts, "EconomySystem");
+                foreach (UnityEngine.Object o in All(tEconomySystem)) ScaleCost(o, fConstCosts, "EconomySystem");
                 foreach (UnityEngine.Object o in All(tMoney)) ScaleBy(o, fMaxDebit, "MoneyController " + CompanyIdOf(o));
             }
             catch (Exception e)
@@ -697,7 +906,7 @@ namespace RealisticEconomy
                 UnityEngine.Object u = k as UnityEngine.Object;
                 if (!ReferenceEquals(u, null) && u == null) dead.Add(k);
             }
-            foreach (object k in dead) lastSet.Remove(k);
+            foreach (object k in dead) { lastSet.Remove(k); origSet.Remove(k); }
         }
 
         private static void Report(string line) { if (report != null) report.AppendLine(line); }
@@ -819,6 +1028,8 @@ namespace RealisticEconomy
         private static void Prefix(Manager.SaveGameData saveGameData)
         {
             LastNewGameTime = Time.unscaledTime;
+            try { ResearchRules.RemoveStartingLabs(saveGameData); }
+            catch (Exception e) { Plugin.Log.LogError("Could not remove the starting laboratories: " + e); }
             try
             {
                 if (saveGameData == null || saveGameData.companyDataSave == null) return;
@@ -830,6 +1041,10 @@ namespace RealisticEconomy
                     if (double.IsInfinity(c.money) || double.IsNaN(c.money)) continue;
                     double before = c.money;
                     c.money = before * Econ.X;
+                    // A funded company starts with a share of its yearly budget instead.
+                    double perYear = Funding.PerYear(Funding.ShortId(id), (DateTime)saveGameData.currentTime);
+                    if (Plugin.FundingEnabled.Value && Plugin.FundingStartMonths.Value > 0 && perYear > 0)
+                        c.money = perYear * Plugin.FundingStartMonths.Value / 12.0;
                     Plugin.Log.LogInfo("New game: " + id + " starting money " + Econ.Fmt(before) + " -> " + Econ.Fmt(c.money));
                 }
             }
@@ -862,11 +1077,9 @@ namespace RealisticEconomy
                 object lvType = fType.GetValue(__instance);
                 Game.Company company = fCompany.GetValue(__instance) as Game.Company;
                 if (lvType == null || company == null) return;
-                if (Convert.ToSingle(fReuse.GetValue(lvType)) <= 0f) return; // expendable: cost is in its build price
                 string id = Econ.IdOf(lvType);
-                double[] cfg;
-                if (!Plugin.LvCosts.TryGetValue(id, out cfg) || cfg[1] <= 0) return;
-                double fee = cfg[1];
+                double fee = Econ.LaunchFee(lvType, company);
+                if (fee <= 0) return;
                 Game.CompanyScripts.MoneyController mc = company.MoneyController;
                 if (mc == null) return;
                 if (!mc.RemoveMoney(fee)) mc.AddMoney(-fee, false); // never let a launch skip its fee
@@ -989,19 +1202,53 @@ namespace RealisticEconomy
         }
     }
 
+    // ---- purchasing power: a company's money costs are divided by its factor ([PPP]) ----
+
+    internal static class Ppp
+    {
+        private static readonly Dictionary<string, double> factors = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        internal static void Parse(string s)
+        {
+            factors.Clear();
+            foreach (string part in (s ?? "").Split(','))
+            {
+                if (part.Trim().Length == 0) continue;
+                string[] kv = part.Split(':');
+                double v;
+                if (kv.Length == 2 && double.TryParse(kv[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && v > 0)
+                    factors[Funding.ShortId(kv[0].Trim())] = v;
+                else Plugin.Log.LogError("Bad [PPP] Factors entry '" + part.Trim() + "' (expected company: factor).");
+            }
+        }
+
+        internal static bool TryGet(string companyId, out double factor)
+        {
+            return factors.TryGetValue(companyId ?? "", out factor);
+        }
+
+        internal static double Factor(Game.Company company)
+        {
+            double v;
+            if (company == null || !Plugin.PppEnabled.Value || !factors.TryGetValue(company.ID ?? "", out v)) return 1.0;
+            return v;
+        }
+    }
+
     // ---- funding: a yearly budget per company, paid daily, following a schedule by date ----
 
     internal static class Funding
     {
-        // Billions of 2020 dollars a year, space-relevant spending only (science, exploration, human spaceflight,
-        // launcher and technology R&D, communications satellites). See the README for how they were derived.
+        // Billions of 2020 dollars a year, only for what the game models: the research fee ([Research] CostPerYear),
+        // then at market exchange rates exploration, infrastructure, space stations, launch, and Solex's satellite production. Derived in
+        // plugins\RealisticEconomy\BUDGETS.md; the 2026 values keep each budget's real trend.
         internal static readonly string[][] Defaults =
         {
-            new[] { "id_company_NASA", "2020: 18.5, 2026: 16", "NASA, from published budgets." },
-            new[] { "id_company_CNSA", "2020: 5, 2026: 8.5", "China, rough estimate." },
-            new[] { "id_company_Solex", "2020: 4, 2026: 7", "SpaceX: non-Starlink revenue plus investment in Starship development." },
-            new[] { "id_company_ESA", "2020: 4, 2026: 3.6", "ESA, from published budgets." },
-            new[] { "id_company_Roscosmos", "2020: 3.5, 2026: 2.5", "Roscosmos, rough estimate." },
+            new[] { "id_company_NASA", "2020: 15.7, 2026: 13.5", "NASA: research 5.7 + exploration 5.2 + infrastructure 1.0 + stations 2.0 + launch 1.8." },
+            new[] { "id_company_CNSA", "2020: 5.5, 2026: 9.35", "China: research 2.1 + at market rates exploration 0.8 + infrastructure 0.5 + stations 1.25 + launch 0.85." },
+            new[] { "id_company_Solex", "2020: 2.2, 2026: 3.85", "SpaceX: research 0.95 + infrastructure 0.45 + launch 0.5 + satellite production 0.3." },
+            new[] { "id_company_ESA", "2020: 3.95, 2026: 3.55", "ESA: research 1.7 + at market rates exploration 1.0 + infrastructure 0.55 + stations 0.5 + launch 0.2." },
+            new[] { "id_company_Roscosmos", "2020: 4.5, 2026: 3.15", "Roscosmos: research 2.25 + at market rates exploration 0.25 + infrastructure 0.7 + stations 0.7 + launch 0.6." },
         };
 
         // company id -> points (year, dollars a year), sorted by year
@@ -1033,10 +1280,15 @@ namespace RealisticEconomy
                 return;
             }
             pts.Sort(delegate (KeyValuePair<double, double> a, KeyValuePair<double, double> b) { return a.Key.CompareTo(b.Key); });
-            // Company.ID is the short name ("NASA"); "id_company_NASA" is only the asset's name. Accept both.
-            const string prefix = "id_company_";
-            if (id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) id = id.Substring(prefix.Length);
+            id = ShortId(id);
             if (pts.Count > 0) schedules[id] = pts;
+        }
+
+        // Company.ID is the short name ("NASA"); "id_company_NASA" is only the asset's name. Accept both.
+        internal static string ShortId(string id)
+        {
+            const string prefix = "id_company_";
+            return id != null && id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? id.Substring(prefix.Length) : id;
         }
 
         // Dollars a year at a date: linear between the points, flat before the first and after the last.
