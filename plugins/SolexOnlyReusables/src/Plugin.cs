@@ -63,6 +63,8 @@ namespace SolexOnlyReusables
         internal static ConfigEntry<string> TreeSwapRoot;
         internal static ConfigEntry<string> TreeMoveUnlocks;
         internal static ConfigEntry<string> LockKeepFree;
+        internal static ConfigEntry<string> LockUnlock;
+        internal static ConfigEntry<int> StartSupplyDays;
         internal static ConfigEntry<bool> DebugEnabled;
         internal static ConfigEntry<double> DebugStartMoney;
         internal static ConfigEntry<bool> DebugHiddenResearch;
@@ -118,6 +120,10 @@ namespace SolexOnlyReusables
                 "Comma-separated facility IDs that are never locked here, even if some research unlocks them: the ground " +
                 "mines and extractors, the vehicle assembly and Construction Equipment (nothing can be built without it, " +
                 "on Earth either). Their realistic staff and build costs already make them hard to use early.");
+            LockUnlock = Config.Bind("FacilityLocks", "Unlock", FacilityLocks.DefaultUnlock,
+                "Comma-separated facility IDs that vanilla locks behind research and that everyone can build here without " +
+                "any research. Default: the Carbon Power Plant (Carbon Release in vanilla): burning fuel for power is the " +
+                "oldest power technology there is. Remove its unlock from research.yaml as well, or it is locked again.");
             TreeRequirements = Config.Bind("TechTree", "Requirements",
                 "research_station_modular=research_category_lifesup;research_lifesup_9=research_station_modular;research_lifesup_8=research_station_modular;" +
                 "research_lv_alice=research_lv_main1;research_lv_main3=research_lv_main1;research_lv_main2=research_lv_main3;" +
@@ -148,6 +154,10 @@ namespace SolexOnlyReusables
             StartStationNames = Config.Bind("StartAssets", "StationNames", "NASA=ISS (Unity);Roscosmos=ISS (Zvezda);CNSA=Tiangong",
                 "Names of the stations the companies start a new game with (placed by Realistic Rockets' " +
                 "facility_placements.yaml). Format Company=name, separated by ';'. The game shows names in capitals. Empty = off.");
+
+            StartSupplyDays = Config.Bind("StartAssets", "SupplyDays", 365,
+                "The player starts a new game with the supplies its staff on Earth eat in this many days (only the player's " +
+                "staff eat). 0 = off.");
 
             StationFreeConstruction = Config.Bind("Stations", "FreeConstruction", false,
                 "Vanilla gives every space station a hidden, free Orbital Construction facility, so modules can be built on " +
@@ -227,6 +237,7 @@ namespace SolexOnlyReusables
                 if (year > 0) Plugin.Log.LogInfo("New game starting in " + year + ".");
             }
             StartAssets.Begin();
+            EarthStart.Begin();
 
             HashSet<string> researchIds = ToSet(Plugin.ResearchIds.Value);
             HashSet<string> vehicleIds = ToSet(Plugin.VehicleIds.Value);
@@ -800,6 +811,7 @@ namespace SolexOnlyReusables
             try { AllCompaniesRule.StripLive(__instance, "after load"); AllCompaniesRule.GrantLive(__instance); }
             catch (Exception e) { Plugin.Log.LogError("Post-load unlock removal failed: " + e); }
             StartAssets.OnCompanyLoaded();
+            EarthStart.OnCompanyLoaded();
             try { FacilityLocks.OnCompanyLoaded(__instance); }
             catch (Exception e) { Plugin.Log.LogError("Post-load facility unlock check failed: " + e); }
         }
@@ -1247,6 +1259,9 @@ namespace SolexOnlyReusables
             "build_metalmine,build_icemine,build_raremine,build_carbonmine,build_siliconmine,build_co2mine,build_fuelmine," +
             "build_hydrogenmine,build_nitrogenmine,build_noblegasmine,build_oxygenmine,build_veh_assembly,module_construction";
 
+        // Locked in vanilla, free here: see [FacilityLocks] Unlock.
+        internal const string DefaultUnlock = "build_power_carbon";
+
         internal static float GrantUntil;
         private static float nextScan;
         private static Dictionary<string, Data.ScriptableObject.FacilityBaseDescriptor> facilities;
@@ -1312,6 +1327,15 @@ namespace SolexOnlyReusables
             HashSet<string> want = StartingTechStripper.ToSet(Plugin.LockFacilities.Value);
             foreach (string id in ResearchUnlockable()) want.Add(id);
             want.ExceptWith(StartingTechStripper.ToSet(Plugin.LockKeepFree.Value));
+            HashSet<string> unlock = StartingTechStripper.ToSet(Plugin.LockUnlock.Value);
+            want.ExceptWith(unlock);
+            foreach (string id in unlock)
+            {
+                Data.ScriptableObject.FacilityBaseDescriptor f;
+                if (!facilities.TryGetValue(id, out f) || !(bool)fLocked.GetValue(f)) continue;
+                fLocked.SetValue(f, false);
+                Plugin.Log.LogInfo("Facility locks: " + id + " is locked in vanilla and is unlocked for everyone.");
+            }
 
             int newly = 0;
             List<string> missing = new List<string>();
@@ -1592,6 +1616,7 @@ namespace SolexOnlyReusables
                 TreeUi.TryFix();
             }
             StartAssets.Tick(now);
+            EarthStart.Tick(now);
             if (!Plugin.LockEnabled.Value) return;
             try
             {

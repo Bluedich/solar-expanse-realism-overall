@@ -2,8 +2,9 @@
 
 A BepInEx 5 plugin for Solar Expanse that edits each company's starting tech on a new game, puts the
 facilities and modules that vanilla gives everyone for free behind research, and reshapes the start of the
-Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply to every game. It also adds a
-test company, the [Debug Agency](#debug-agency).
+Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply to every game. It also gives the
+player a year of supplies ([Earth start](#earth-start)) and adds a test company, the
+[Debug Agency](#debug-agency).
 
 1. **Reusable rockets for Solex only, and only Falcon.** It removes **Reusable Launch Vehicles**
    (`research_lv_main3`) from every company except Solex. In 2020 only SpaceX (the game's Solex) flew
@@ -105,6 +106,13 @@ test company, the [Debug Agency](#debug-agency).
    `[FacilityLocks] KeepFree`. Vanilla forgets the lock on several of them (the mining module, the outpost,
    the alloy smelter...), so in vanilla they were buildable without their research.
 
+   **The Carbon Power Plant is free** (the user's decision). Vanilla locks it behind Carbon Release, a
+   terraforming research; burning fuel for power is the oldest power technology there is and needs none.
+   `[FacilityLocks] Unlock` clears the game's lock for everyone, and research.yaml takes it off Carbon
+   Release (which keeps the CO₂ splitter and the Hydrogen Power Plant), because the plugin locks whatever a
+   research unlocks. It is the only power plant a company can build before Solar Cell Arrays. It burns
+   3.9 t of volatiles and 10.4 t of oxygen a day, whatever the load, and produces nothing without them.
+
    **Still free:** research lab, observatory, probe, space telescope module, and also **every ground mine
    and extractor** (metal, ice, rare metal, carbon, silicon, O₂, H₂, N₂, CO₂, noble gas, fuel) and the
    **vehicle assembly**, as in vanilla. **Construction Equipment** is free too: it was locked behind
@@ -144,6 +152,26 @@ test company, the [Debug Agency](#debug-agency).
    **Consequence:** NASA, Roscosmos and CNSA start with one station in Earth orbit and can add modules to it (solar,
    battery, habitat, lab) by launching them from Earth. Building anything new in orbit, including more
    station cores, needs Spin-Grav Habitation; building on the Moon or another body needs Planetary Habitats.
+
+## Earth start
+
+New games only (`src\EarthStart.cs`).
+
+**Supplies for a year** (the user's decision). Only the player's staff eat
+(`ObjectInfoData.UpdateLifeSupport` returns for every other company), and with the realistic worker
+counts the player starts with over 11,000 people on Earth. The player gets what they eat in 365 days, by
+the game's own figure (`ObjectInfoData.GetSupplyDemandPerDay`, which includes the company's life-support
+bonuses, the difficulty setting and Earth's habitability). Teddit adds the starting staff slightly after
+the companies load, so for the first two minutes the amount follows the demand upward. The log line
+`Earth start: <company> (player): staff on Earth eat ...` gives the daily rate and the total. AI
+companies get nothing: they would only sell it.
+
+**Starting power stays solar.** Replacing each company's Solar Arrays on Earth with one Carbon Power
+Plant was tried and reverted (the user's decision). The plant burns its full fuel rate every day at any
+load, every company would need a fuel stock, and the game's AI never deals with power-plant fuel (when it
+needs power it only picks plants without a fuel input, `EnergySupplyPriorityGate`), so the plugin would
+have had to keep the AI's plants fuelled for free. The Solar Arrays of the start saves need none of that.
+The Carbon Power Plant is still free to build (rule 5).
 
 ## Debug Agency
 
@@ -320,11 +348,13 @@ unlock grants above, Realistic Spacecraft's ship unlock grants.
 | `[TechTree] SwapRoot` | research_lifesup_9>research_station_modular | `old>new` branch root swap. Empty = off. |
 | `[StartAssets] LaunchVehicles` | NASA:id_Rocket_RocketType3 | Launch vehicles owned on Earth at the start of a new game. `Company:launchVehicleId` or `Company:launchVehicleId*count`, comma-separated. |
 | `[StartAssets] StationNames` | NASA=ISS (Unity);Roscosmos=ISS (Zvezda);CNSA=Tiangong | Names of the starting stations. `Company=name`, separated by `;`. |
+| `[StartAssets] SupplyDays` | 365 | The player starts with the supplies its staff on Earth eat in this many days. 0 = off. |
 | `[Stations] FreeConstruction` | false | `true` gives stations back vanilla's hidden, free Orbital Construction facility. Applies to saves; switching back takes effect within seconds. |
 | `[TechTree] DisplayParents` | the branch order of the Launch Vehicles layout above | `child>parent`, separated by `;`: where a research is drawn, without changing what it needs. Optional `@n` sets its order among the parent's branches. Same sub-branch only. Empty = off. |
 | `[FacilityLocks] Enabled` | true | Turns rule 5 on or off (every game). |
 | `[FacilityLocks] Facilities` | the list in rule 5 | Facilities to lock besides those some research unlocks. |
 | `[FacilityLocks] KeepFree` | the ground mines and extractors, vehicle assembly | Facilities the plugin never locks. |
+| `[FacilityLocks] Unlock` | build_power_carbon | Facilities vanilla locks behind research that everyone can build here. Take the unlock off the research in research.yaml too. |
 | `[DebugAgency] Enabled` | true | Show the Debug Agency on the new-game screen. Saves made with it load either way. |
 | `[DebugAgency] StartMoney` | 100000000000 | Its starting money in dollars, used as written. |
 | `[DebugAgency] IncludeHiddenResearch` | false | Also finish the research the game hides. |
@@ -332,5 +362,5 @@ unlock grants above, Realistic Spacecraft's ship unlock grants.
 
 ## Build
 
-`src\build.ps1` uses the .NET Framework C# compiler (C# 5) that ships with Windows. It compiles `Plugin.cs`
-and `DebugAgency.cs` into one DLL.
+`src\build.ps1` uses the .NET Framework C# compiler (C# 5) that ships with Windows. It compiles `Plugin.cs`,
+`DebugAgency.cs`, `StationRules.cs` and `EarthStart.cs` into one DLL.

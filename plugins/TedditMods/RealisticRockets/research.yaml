@@ -163,6 +163,18 @@ research_power_solar1:     # SOLAR CELL ARRAYS: solar array and grid-scale batte
     - action: UnlockFacility
       id: build_power_battery
 
+# The Carbon Power Plant needs no research: burning fuel for power is the oldest power technology there is.
+# Vanilla locks it behind Carbon Release; the Starting Tech Rules plugin unlocks it for everyone
+# ([FacilityLocks] Unlock) and it is taken off this research, or the plugin would lock it again as "something a
+# research unlocks".
+research_terraforming_2:   # CARBON RELEASE (was: also the Carbon Power Plant)
+  replaceUnlocks: true
+  unlocks:
+    - action: UnlockFacility
+      id: build_co2_splitting
+    - action: UnlockFacility
+      id: build_power_hydrogen
+
 research_category_nukepower:  # NUCLEAR POWER: the (industrial-size) RTG
   replaceUnlocks: false
   unlocks:

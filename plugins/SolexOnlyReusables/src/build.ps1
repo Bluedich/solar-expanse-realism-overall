@@ -23,6 +23,7 @@ $csc     = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     "/reference:$core\0Harmony.dll" `
     "$src\Plugin.cs" `
     "$src\DebugAgency.cs" `
-    "$src\StationRules.cs"
+    "$src\StationRules.cs" `
+    "$src\EarthStart.cs"
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 Write-Host "Built $out"

@@ -21,6 +21,8 @@ EARTH:
   # On top of that, 1,050 for each Vehicle Assembly added in facility_placements.yaml (Solex and ESA 11, NASA 10,
   # CNSA 14, Roscosmos 10): 1,000 to run it, 1 for its share of a solar array, and a 5 % reserve, because the
   # player's staff above habitat capacity shrinks by up to 1 % a year.
+  # Supplies are not listed here: the Starting Tech Rules plugin gives the player what this staff eats in a year
+  # (its [StartAssets] SupplyDays), from the game's own consumption figure.
   # And 270 for the nine extra Construction Equipment every company starts with (30 each; facility_placements.yaml).
   - company: Solex
     mode: add
