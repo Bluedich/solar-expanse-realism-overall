@@ -3,8 +3,8 @@
 A BepInEx 5 plugin for Solar Expanse. It works together with the Teddit mod **Realistic Rockets**, which
 sets ship masses, tanks and cargo; the full ship table is in that mod's README. This plugin does what
 Teddit cannot: sections 1 to 4 change data, section 5 changes the mission planner's launch rules, section 6
-changes what a crew member weighs, section 7 changes how long vehicles take to build and who builds them
-faster and cheaper.
+changes what a crew member weighs and how much supplies people consume, section 7 changes how long vehicles
+take to build and who builds them faster and cheaper.
 
 ## 1. Engine parts: exhaust velocity and thrust
 
@@ -182,8 +182,41 @@ supplies cargo, so neither belongs in the per-person figure. At 1 t each, a full
 The plugin multiplies the crew term in that getter, so payload checks, free cargo space and fuel
 calculations all follow. The planner's cargo row computes its own text, so it is patched separately and
 shows crew modules with one decimal (vanilla truncates to whole tonnes). Setting the value to 1 leaves the
-game unpatched. Only mass changes: crew counts, life support and supply needs are untouched.
+game unpatched. Only mass changes: crew counts are untouched.
 
+### Supplies
+
+A person living in a habitat on a body consumes **10 kg of supplies a day** (`[Crew] ColonistSupplyKgPerDay`,
+the user's figure), and every other consumption rate is scaled by the same factor (the user's decision): people
+without habitat room, and crews aboard ships.
+
+The game counts life support in units. A person consumes, per day:
+
+| Where | Units a day | Field of the `Economic` asset |
+|---|---|---|
+| In a habitat on a body | `crewInHabitats` ÷ `lifeSupportMultiplayer` | code defaults 0.5 and 5 |
+| On a body without habitat room | (`crewInHabitats` + 1) ÷ `lifeSupportMultiplayer` | |
+| Aboard a ship | 1 ÷ `lifeSupportMultiplayerShip` | code default 5 |
+
+`supplyToLifeSupportMultiplayer` (code default 365) is the number of units in a tonne of supplies, and every
+conversion between the two reads it: colony consumption (`ObjectInfoData.GetSupplyDemandPerDay`), the supplies
+a mission loads for its crew, the planner's supply mass, what a ship unloads on arrival. The plugin sets that
+one value so that the habitat rate is 10 kg, which multiplies all three rates alike. The asset's real values
+differ from the code defaults: the game's habitat rate was logged as 0.446 kg a day, so the factor is 22.4.
+The log line gives all the figures:
+
+`Supplies: 1 t = ... life-support units (was ...), every rate x ... Per person per day: in a habitat 10 kg
+(was ...), without habitat room ... kg (was ...), aboard a ship ... kg (was ...).`
+
+- Research bonuses, the difficulty setting and the body's habitability still apply on top, as in vanilla.
+- **Crewed missions carry 22 × the supply mass** for the same crew and duration. With `SupplyMassInFuel`
+  (section 5) that mass counts against the rocket's payload and in the fuel calculation. A ship's life-support
+  capacity is in units, so the longest mission it can fly is unchanged, and ships already in flight keep
+  their days.
+- Only the player's staff on a body consume supplies (`UpdateLifeSupport` returns for other companies), but
+  every company's crewed missions load them.
+- The year of starting supplies given by Starting Tech Rules reads the game's demand figure, so it follows
+  (22 × more).
 ## 7. Build rules (build time, Improved Stack Assembly, Solex)
 
 The user's rule, in three parts. The code is in `src\BuildRules.cs`; the price half of part 1 is in
@@ -293,6 +326,7 @@ after editing.
 | `[ShipRecipes] StripFromParts` | resource names | Default `hel3`. |
 | `[LaunchRules]` | `true`/`false` per rule, plus the atmosphere penalty list | `Enabled` is the master switch. See section 5. |
 | `[Crew] MassPerPersonTonnes` | tonnes | Default 0.1. Vanilla is 1. See section 6. |
+| `[Crew] ColonistSupplyKgPerDay` | kg | Default 10. 0 = vanilla (0.45). Ship crews scale with it. See section 6. |
 | `[CyclicalMissions] ModuleDelivery` | `true`/`false` | Default true. false = vanilla (crew compartments only). See section 8. |
 | `[Production] BuildTimeScale` | number | Default 4. 1 = vanilla build times. See section 7. |
 | `[Production] BuildMaterialScale` | number | Default 4. 1 = the recipes as written. |

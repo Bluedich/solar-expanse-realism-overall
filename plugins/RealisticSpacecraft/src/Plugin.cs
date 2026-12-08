@@ -14,6 +14,8 @@
 //   4. Launch rules: mission-planner fixes for the player's launches (payload and fuel checks, fuel from
 //      orbit, no-rocket launches, tooltips). They live in LaunchRules.cs.
 //   5. Crew mass: a person aboard a crew module counts 0.1 t of payload instead of vanilla's 1 t.
+//      Supplies: a person housed on a body consumes 10 kg of supplies a day (vanilla 0.45 kg); the rates of
+//      people without habitat room and of ship crews are scaled by the same factor.
 //   6. Build rules: build times x4, Improved Stack Assembly's build bonus, Solex's company bonus. They live
 //      in BuildRules.cs.
 // All values are absolute, so re-applying is harmless. Written for C# 5 (.NET Framework csc.exe).
@@ -47,6 +49,7 @@ namespace RealisticSpacecraft
         internal static readonly Dictionary<string, Dictionary<string, double>> ShipRecipes = new Dictionary<string, Dictionary<string, double>>();
         internal static readonly HashSet<string> StripFromParts = new HashSet<string>();
         public static double CrewMass = 0.1; // tonnes per person; read by the CrewMassPatch transpiler
+        internal static double ColonistSupplyKg = 10; // kg of supplies a housed person consumes a day; 0 = vanilla
 
         // Total build materials per completed ship design (~2x dry mass: typical aerospace buy-to-fly ratio),
         // split by what the ship is really made of. Vanilla piled 20 t of steel into a 1 t probe bus.
@@ -156,6 +159,11 @@ namespace RealisticSpacecraft
                 "Payload mass of one person aboard a crew module, in tonnes. Vanilla counts 1 t per person. " +
                 "0.1 t is a person with suit, seat and personal effects; supplies are separate cargo. 1 leaves the game unpatched.").Value;
             if (CrewMass < 0) CrewMass = 0;
+
+            ColonistSupplyKg = Config.Bind("Crew", "ColonistSupplyKgPerDay", 10.0,
+                "Supplies one person living in a habitat on a body consumes a day, in kg, before research bonuses, the " +
+                "difficulty setting and the body's habitability. Vanilla is 0.45 kg. The consumption of people without " +
+                "habitat room and of crews aboard ships is scaled by the same factor. 0 = vanilla.").Value;
 
             bool launchRules = LaunchRules.Bind(Config);
             BuildRules.Bind(Config);
@@ -493,6 +501,7 @@ namespace RealisticSpacecraft
                 int id = __instance.GetInstanceID();
                 if (id != lastInstance) { lastInstance = id; since = now; next = now; }
                 if (now < next) return;
+                SupplyScale.Run();
                 Apply.Run();
                 next = now + (now - since < 30f ? 1f : 15f);
             }
@@ -557,6 +566,40 @@ namespace RealisticSpacecraft
         }
     }
 
+    // Supplies. The game counts life support in units: a person consumes 1 / lifeSupportMultiplayer units a day
+    // aboard a ship (lifeSupportMultiplayerShip) and crewInHabitats / lifeSupportMultiplayer in a habitat on a
+    // body (people without habitat room: + 1 / lifeSupportMultiplayer). Economic.supplyToLifeSupportMultiplayer
+    // is the number of units in a tonne of supplies, and every conversion reads it: colony consumption
+    // (ObjectInfoData.GetSupplyDemandPerDay), the supplies a mission loads, what a ship unloads on arrival.
+    // Setting it so that a housed person consumes Plugin.ColonistSupplyKg a day scales every rate by the same
+    // factor. Life support stored on ships is in units, so ships already in flight keep their days.
+    internal static class SupplyScale
+    {
+        private static readonly FieldInfo Housed = AccessTools.Field(typeof(Economic), "crewInHabitatsLifeSupportConsumptionMultiplayer");
+        private static readonly FieldInfo LifeSupport = AccessTools.Field(typeof(Economic), "lifeSupportMultiplayer");
+        private static readonly FieldInfo LifeSupportShip = AccessTools.Field(typeof(Economic), "lifeSupportMultiplayerShip");
+        private static readonly FieldInfo SupplyToLife = AccessTools.Field(typeof(Economic), "supplyToLifeSupportMultiplayer");
+
+        internal static void Run()
+        {
+            if (!(Plugin.ColonistSupplyKg > 0)) return;
+            Manager.GameManager gm = Manager.GameManager.Instance;
+            Economic eco = gm == null ? null : gm.Economic;
+            if (eco == null) return;
+            float housed = (float)Housed.GetValue(eco), ls = (float)LifeSupport.GetValue(eco), ship = (float)LifeSupportShip.GetValue(eco);
+            float was = (float)SupplyToLife.GetValue(eco);
+            float want = (float)(1000.0 * housed / ls / Plugin.ColonistSupplyKg);
+            if (!(want > 0) || float.IsInfinity(want) || want == was) return;
+            SupplyToLife.SetValue(eco, want);
+            CultureInfo inv = CultureInfo.InvariantCulture;
+            Plugin.Log.LogInfo("Supplies: 1 t = " + want.ToString("0.###", inv) + " life-support units (was " + was.ToString("0.###", inv) +
+                "), every rate x " + (was / want).ToString("0.##", inv) + ". Per person per day: in a habitat " +
+                (1000.0 * housed / ls / want).ToString("0.##", inv) + " kg (was " + (1000.0 * housed / ls / was).ToString("0.###", inv) +
+                "), without habitat room " + (1000.0 * (housed + 1) / ls / want).ToString("0.##", inv) + " kg (was " +
+                (1000.0 * (housed + 1) / ls / was).ToString("0.###", inv) + "), aboard a ship " +
+                (1000.0 / ship / want).ToString("0.##", inv) + " kg (was " + (1000.0 / ship / was).ToString("0.###", inv) + ").");
+        }
+    }
     // After a company is loaded (new game or save), grant unlocks its completed research should have given.
     [HarmonyPatch]
     internal static class UnlockReconcilePatch

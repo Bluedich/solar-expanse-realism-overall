@@ -138,6 +138,8 @@ look for in the logs:
   the start saves' Solar Arrays: a carbon plant for every company was tried and reverted (the user's
   decision; it burns fuel every day, which the AI does not manage). The player starts with a year of
   supplies for its staff on Earth (`SolexOnlyReusables/src/EarthStart.cs`).
+- **Supplies:** a person in a habitat consumes 10 kg a day (vanilla 0.45); people without habitat room and
+  ship crews are scaled by the same factor (RealisticSpacecraft `[Crew] ColonistSupplyKgPerDay`).
 - **Falcon and Eagle are separate research:** Reusable Launch Vehicles (Falcon), then Superheavy Launch
   (`research_lv_main2`, Eagle). Solex starts with the first only. Superheavy Launch gates the rest of the
   reusable line (Improved Reusable Rockets, Modular Rocket Construction, and so Condor).
