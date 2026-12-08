@@ -245,6 +245,39 @@ stage every few days, while an Ariane 5, an Atlas V or an SLS core takes one to 
 - **The discounts apply to the whole price**, materials included: that is how the game applies a build-cost
   bonus. Solex with the research therefore needs the real amounts (a Sparrow: 40 t of metal).
 
+## 8. Cyclical missions deliver modules
+
+`src\CyclicalCargo.cs`, `[CyclicalMissions] ModuleDelivery` (the user's request: a repeating route should be
+able to carry comsat batches to orbit, the way real constellations are launched).
+
+**Vanilla.** A cyclical mission can carry one kind of module, the crew compartment, and treats it as part of
+the route, not as freight: the cargo dropdown lists nothing else; scheduling takes the compartment out of the
+base and remembers only its type; every trip gets a stand-in copy filled with crew; arrival skips modules of
+a cyclical mission (only self-installing ones get through); a ship without life support may carry none.
+Cyclical missions were built as resource pipelines, and the compartment was added so they could move crew.
+
+**Here.** Every module that can be cargo can be put on a cyclical route. Crew compartments keep the vanilla
+behaviour. Any other module is freight on the outbound leg (first body to second):
+
+| Step | What happens |
+|---|---|
+| Planning | The dropdown lists every cargo module. Add one row per unit wanted on each trip. |
+| Scheduling | The route remembers the module types; the units stay in the base. |
+| Each departure | One unit per row is taken from the first body's stock. Modules come first: resources are cut back to what still fits (vanilla sizes resources against the whole cargo capacity). |
+| Unit missing | "Wait for cargo to fill" routes wait; "fly with what is available" routes leave without it. |
+| Arrival | Unloaded like any delivered module: a comsat batch installs itself, others go to the destination's stock. |
+| Cancelled flight | The unit goes back to the base (the game's normal cancel code). |
+
+How: a trip's module cargo is bound to a real unit (`Cargo.SourceModule`), so the game's own launch code
+removes it from stock, as for a hand-planned mission. Nothing new is saved: the route already stores its
+module types, and "crew compartment or not" tells the two kinds apart. Only the player makes cyclical
+missions; the AI has no code for them.
+
+Limits: freight travels on the outbound leg only (vanilla ignores return-leg modules altogether), and a
+module heavier than the trip's limit is left behind. The log says what each trip does:
+`Cyclical cargo: EARTH -> EARTH [ORBIT]: loads 2 x module_commsat; not in stock: ... (waiting).` (written
+when it changes, not on every retry).
+
 ## Config
 
 `BepInEx\config\local.solarexpanse.realisticspacecraft.cfg` (created on the first launch). Restart the game
@@ -260,6 +293,7 @@ after editing.
 | `[ShipRecipes] StripFromParts` | resource names | Default `hel3`. |
 | `[LaunchRules]` | `true`/`false` per rule, plus the atmosphere penalty list | `Enabled` is the master switch. See section 5. |
 | `[Crew] MassPerPersonTonnes` | tonnes | Default 0.1. Vanilla is 1. See section 6. |
+| `[CyclicalMissions] ModuleDelivery` | `true`/`false` | Default true. false = vanilla (crew compartments only). See section 8. |
 | `[Production] BuildTimeScale` | number | Default 4. 1 = vanilla build times. See section 7. |
 | `[Production] BuildMaterialScale` | number | Default 4. 1 = the recipes as written. |
 | `[Production] ScaleTurnaround` | `true`/`false` | Default true: turnaround is 4 × longer too. false = turnaround keeps its vanilla length. |

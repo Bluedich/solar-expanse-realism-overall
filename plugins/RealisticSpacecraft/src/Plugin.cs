@@ -159,6 +159,7 @@ namespace RealisticSpacecraft
 
             bool launchRules = LaunchRules.Bind(Config);
             BuildRules.Bind(Config);
+            CyclicalCargo.Bind(Config);
 
             if (!enabled.Value) { Log.LogInfo(Name + " disabled in config."); return; }
             Harmony h = new Harmony(Guid);
@@ -167,6 +168,8 @@ namespace RealisticSpacecraft
             if (launchRules) { patches.AddRange(LaunchRules.PatchTypes); LaunchRules.LogApplied(); }
             patches.AddRange(BuildRules.PatchTypes());
             BuildRules.LogApplied();
+            patches.AddRange(CyclicalCargo.PatchTypes());
+            CyclicalCargo.LogApplied();
             foreach (Type t in patches)
             {
                 try { h.PatchAll(t); }
