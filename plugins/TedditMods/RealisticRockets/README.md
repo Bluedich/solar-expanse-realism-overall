@@ -322,7 +322,9 @@ facility.
 Unchanged:
 
 - **Nuclear Reactor (200):** the on-site minimum of a 500 MW plant is what vanilla already asks.
-- **Research Laboratory and Laboratory Module (18), Helium-3 Extractor (20):** the user's decisions. A
+- **Research Laboratory and Laboratory Module (18), Helium-3 Extractor (20):** the user's decisions. (18 is
+  Solex's lab; Realistic Economy multiplies a lab's staff, power and cost by the played company's lab size,
+  up to 10 for Roscosmos, and removes ESA's starting lab: its README, "Research".) A
   realistic figure for the He-3 extractor at the game's output would be thousands, for the same reason its
   price is capped.
 - **Free-standing orbital facilities** (Orbital Shipyard, Orbital Fuel Refinery, orbital power stations)
@@ -360,6 +362,37 @@ on Earth, which now need about 1,170 people against 30-45 in vanilla. `starting_
 player has to recruit the staff (about 1,100 people), and the company has to have a Construction Equipment
 already.
 
+### Starting Vehicle Assemblies
+
+One Vehicle Assembly builds one launch vehicle or spacecraft at a time, and the game's start saves give
+every company one. In 2020 the real organisations had many rockets in production at once, so new games
+start with as many assemblies as each had in parallel production, taking the middle of the range. The
+figures are the user's (`plugins\RealisticEconomy\BUDGETS.md`):
+
+| Organisation | Launched in 2020 | In parallel production | Assemblies at start | Staff added |
+|---|---|---|---|---|
+| SpaceX (Solex) | ~22 | ~10–14 | **12** | 12,780 |
+| NASA | 0 (8 bought) | ~2, ~9–12 with contractors | **11** | 11,730 |
+| Roscosmos | ~10 | ~10–12 | **11** | 11,730 |
+| China (CNSA) | ~15–18 | ~12–18 | **15** | 15,930 |
+| ESA (ArianeGroup, Avio) | 5 | ~10–14 | **12** | 12,780 |
+
+- **NASA's count includes its contractors.** NASA builds almost nothing itself (two SLS in flow) and bought
+  8 launches in 2020 from United Launch Alliance and Northrop Grumman. In the game a company can only launch
+  what it builds, so their production lines are NASA's.
+- `facility_placements.yaml` adds the assemblies beyond the first (Teddit adds to what the start save
+  holds) and solar arrays to power them: 0.5 power per assembly, covered twice over (Solex, ESA and CNSA 3
+  arrays, NASA and Roscosmos 2).
+- `starting_resources.yaml` adds 1,050 people per added assembly on top of the 1,230: the 1,000 it needs
+  and a 5 % reserve.
+- Each assembly costs its normal upkeep ($20,000 a day, $7.3M a year, less for a company with a
+  purchasing-power factor).
+- The game's build times are shorter than the real ones, so a company that kept every assembly busy would
+  out-build 2020: 11 assemblies give Roscosmos 40 Sparrows a year against about 10 real launches. Money is
+  the limit (Realistic Economy, "Funding").
+- The staff has no housing beyond the two starting habitats, so it earns no colonist income, and the
+  player's shrinks by up to 1 % a year (see below): up to about 350 people a year for CNSA.
+
 Two things to know about how the game treats them:
 
 - Habitat capacity does not limit who can work. It caps colonist income (income counts the smaller of
@@ -377,7 +410,8 @@ Two things to know about how the game treats them:
 - **Launch Vehicles prerequisites.** Aluminium-Ice Rockets and Reusable Launch Vehicles both need only
   **Early Launch Systems**; Condor needs Improved Reusable Rockets (and Polynitrogen Fuel); Modular Rocket
   Construction needs Superheavy Launch (and On-Site 3D Printing), as does Improved Reusable Rockets. Improved Stack Assembly, which now
-  gates nothing, costs 1,200,000 work-hours instead of 4,080,000. Reusable Launch Vehicles unlocks only
+  gates nothing, costs 1,200,000 work-hours instead of 4,080,000 (its bonus, half the build cost and twice the build
+  speed for every launch vehicle and spacecraft, is set by the Realistic Spacecraft plugin). Reusable Launch Vehicles unlocks only
   **Falcon**; **Eagle** moves to **Superheavy Launch** (`research_lv_main2`, hidden and unused in vanilla),
   which follows it: a Super Heavy is a second programme, years after the first booster landing. The reasons and the resulting
   tree are in the Starting Tech Rules plugin's README, which applies the same prerequisites early.
@@ -412,7 +446,8 @@ Two things to know about how the game treats them:
   8 million. One human resource is one person, and this is the market communication satellites around Earth
   serve. Only the player's population uses life support or grows, so the larger stock has no upkeep.
   It also gives each of the five companies 1,230 more humans on Earth, the staff their starting facilities
-  now need (see Workers). The Debug Agency (a test company added by the Starting Tech Rules plugin) has no
+  now need (see Workers), plus 1,050 for each extra Vehicle Assembly they start with (see Starting Vehicle
+  Assemblies). The Debug Agency (a test company added by the Starting Tech Rules plugin) has no
   vanilla staff, so its 1,600 on Earth and 100 in Earth orbit are set here.
 - `facility_placements.yaml` (new games): Solex starts with 2 communication satellite units in Earth orbit,
   the two Starlink launches flown before 1 January 2020 (60 satellites each, May and November 2019). Also: every company starts with one launch pad on Earth (Launch Pad
