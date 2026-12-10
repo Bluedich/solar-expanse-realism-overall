@@ -83,7 +83,7 @@ spacecraft_chem_crewcapsule:   # HESTIA = crew capsule: heat shield + service mo
   reusability: 0.5           # the capsule flies again (Crew Dragon); the service module does not
   timeToBuildInDays: 90
   availableDeltaV: 100
-  maintenanceCostPerDay: 20000
+  maintenanceCostPerDay: 10  # vanilla scale, like every ship: Realistic Economy multiplies it by MoneyScale (-> 20,000/day)
   buildCost: 0               # the money part is set by Realistic Economy
   buildResources:            # ~2x dry mass
     id_resource_metal: 3.5       # aluminium pressure shell and service module
@@ -122,7 +122,7 @@ spacecraft_chem_lander:        # PERSEUS = robotic lander: hydrolox transfer sta
   reusability: 0             # expendable
   timeToBuildInDays: 90
   availableDeltaV: 100
-  maintenanceCostPerDay: 20000
+  maintenanceCostPerDay: 10  # vanilla scale (see Hestia)
   buildCost: 0
   buildResources:            # ~2x dry mass
     id_resource_steel: 3.5       # stainless balloon tanks
@@ -162,7 +162,7 @@ spacecraft_chem_heavylander:   # ARTEMIS = crewed lunar lander, hydrolox, single
   reusability: 0.5           # refuellable and reflown, as Blue Moon is meant to be
   timeToBuildInDays: 240
   availableDeltaV: 100
-  maintenanceCostPerDay: 20000
+  maintenanceCostPerDay: 10  # vanilla scale (see Hestia)
   buildCost: 0
   buildResources:            # ~2x dry mass
     id_resource_metal: 20        # aluminium-lithium hydrogen and oxygen tanks, structure

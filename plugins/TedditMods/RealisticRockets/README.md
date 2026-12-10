@@ -180,6 +180,9 @@ Units: tonnes (dry, propellant, cargo); "/" separates full cargo from no cargo.
     can only return to low Earth orbit, where the crew changes to a Hestia. The empty ship fits one Hawk and
     its propellant two more, or everything on one Eagle. No crewed Mars lander before Stratos (the user's
     decision): nobody was near one in 2020.
+  - **Upkeep is written at vanilla scale** (`maintenanceCostPerDay: 10`, as every vanilla ship), because Realistic
+    Economy multiplies every ship's upkeep by MoneyScale. The first version wrote the already-scaled 20,000, which
+    the plugin scaled again to $40M a day per ship ($1.2B a month for one Hestia).
 - **Electric ships** keep vanilla-level thrust. The game checks that burns fit inside the mission time, so
   real-world milli-newton thrust would make them unusable. Selene's 40 N needs about 600 kW of advanced
   solar arrays, which is why its dry mass went from 2 to 6 t.
