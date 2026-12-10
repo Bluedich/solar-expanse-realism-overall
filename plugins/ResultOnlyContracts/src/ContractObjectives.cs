@@ -33,7 +33,7 @@ using Data.ScriptableObject;
 using Game.ContractsObjectives;
 using HarmonyLib;
 
-namespace SolexOnlyReusables
+namespace ResultOnlyContracts
 {
     internal static class ContractObjectives
     {
@@ -72,6 +72,18 @@ namespace SolexOnlyReusables
             { "contract_general_spaceelevator",     new Rule(3, 0, 1) },          // research, asteroid to Earth orbit
         };
 
+        // Deliveries that named their starting point: any origin counts (fromID -1, which vanilla already uses
+        // for most deliveries: "deliver X to Y", by any route and from any base). Positions in vanilla's list.
+        // Not here on purpose: the return leg of Lunar Landing (Luna -> Earth), the Lutetia samples and the
+        // asteroid pull, where the origin is the point of the objective.
+        private static readonly Dictionary<string, Rule> AnyOrigin = new Dictionary<string, Rule>
+        {
+            { "contract_tutorial_firstorbit",       new Rule(2, 0) },             // telescope to Earth orbit
+            { "contract_tutorial_moonorbit",        new Rule(3, 2) },             // probe to Luna
+            { "contract_tutorial_moonlanding",      new Rule(5, 3) },             // crew to Luna
+            { "contract_tutorial_marsorbit",        new Rule(4, 3) },             // probe to Mars
+        };
+
         // contract ID -> new position of each vanilla position (-1 = removed); only for trimmed contracts
         private static readonly Dictionary<string, int[]> Maps = new Dictionary<string, int[]>();
         private static readonly HashSet<string> Seen = new HashSet<string>();
@@ -84,12 +96,25 @@ namespace SolexOnlyReusables
 
         internal static void Trim(ContractDefinition def)
         {
-            if (def == null || !Plugin.ResultObjectivesOnly.Value) return;
+            if (def == null || !Plugin.Enabled.Value) return;
             string id = def.ID;
             if (id == null || !Seen.Add(id)) return;
-            Rule rule;
-            if (!Rules.TryGetValue(id, out rule)) return;
             List<Objective> list = def.Objectives;
+            Rule rule;
+            if (AnyOrigin.TryGetValue(id, out rule) && list != null && list.Count == rule.Count)
+            {
+                List<string> freed = new List<string>();
+                foreach (int i in rule.Remove)
+                {
+                    Objective o = list[i];
+                    if (o == null || o.objectiveType != EObjectiveType.Deliver || o.fromID == -1) continue;
+                    o.fromID = -1;
+                    freed.Add(Describe(o));
+                }
+                if (freed.Count > 0)
+                    Plugin.Log.LogInfo("Contract objectives: " + id + " accepts any origin for " + string.Join(", ", freed.ToArray()) + ".");
+            }
+            if (!Rules.TryGetValue(id, out rule)) return;
             if (list == null || list.Count != rule.Count)
             {
                 Plugin.Log.LogWarning("Contract objectives: " + id + " has " + (list == null ? 0 : list.Count) +

@@ -10,11 +10,13 @@
 !/config/local.solarexpanse.realisticeconomy.cfg
 !/config/local.solarexpanse.realisticspacecraft.cfg
 !/config/hugos.solarexpanse.solexonlyreusables.cfg
+!/config/hugos.solarexpanse.resultonlycontracts.cfg
 
 !/plugins/
 /plugins/*
 !/plugins/RealisticEconomy/
 !/plugins/RealisticSpacecraft/
+!/plugins/ResultOnlyContracts/
 !/plugins/SolexOnlyReusables/
 !/plugins/SpacecraftStatsDump/
 !/plugins/TedditMods/

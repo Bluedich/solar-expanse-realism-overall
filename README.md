@@ -9,6 +9,7 @@ itself, the Workshop mods (Teddit, Planetary Resource Fix) and logs are not trac
 | `plugins/RealisticEconomy` | Plugin: real rocket prices, per-flight fees for reusables, MoneyScale (x2000) applied to the rest of the economy, per-company funding, purchasing power and research (reference data in `BUDGETS.md`), UI number fixes |
 | `plugins/RealisticSpacecraft` | Plugin: engine exhaust velocity and thrust, research bonus caps, ship recipes, unlock reconciliation, mission-planner launch rules (replaces the Launch Fix mod), vehicle build rules (x4 cost and time, Improved Stack Assembly, Solex bonus) |
 | `plugins/SolexOnlyReusables` | Plugin "Starting Tech Rules": reusable rockets for Solex only, techs nobody starts with, per-company changes, the Debug Agency (test company with all research and $100B) |
+| `plugins/ResultOnlyContracts` | Plugin: contracts keep only their end-result objectives (stands alone) |
 | `plugins/SpacecraftStatsDump` | Temporary diagnostic plugin: writes `BepInEx\SpacecraftStats.txt` |
 | `config/*.cfg` | Our plugins' settings |
 | `tools/` | Helper scripts (below) |

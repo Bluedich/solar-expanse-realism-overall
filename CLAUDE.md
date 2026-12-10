@@ -14,6 +14,7 @@ mod, and update it (with the real-world reasoning) in the same change.
 | `plugins/RealisticEconomy/` | Plugin: rocket prices, per-flight fees, MoneyScale, funding, purchasing power (`BUDGETS.md` holds the reference budget table) |
 | `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation, launch rules (`LaunchRules.cs`, our rewrite of the Launch Fix mod), crew mass, build rules (`BuildRules.cs`), module delivery on cyclical missions (`CyclicalCargo.cs`) |
 | `plugins/SolexOnlyReusables/` | Plugin "Starting Tech Rules": starting tech, facility locks, tech-tree changes, the Debug Agency test company (`DebugAgency.cs`) |
+| `plugins/ResultOnlyContracts/` | Plugin: contracts keep only their end-result objectives (`ContractObjectives.cs`); stands alone |
 | `plugins/SpacecraftStatsDump/` | Temporary diagnostic plugin |
 | `config/*.cfg` | Our plugins' configs (tracked) |
 | `tools/` | `gen_recipes.py`, `patch_economy_cfg.py`, `inspect_il.ps1` (usage in README.md) |
@@ -146,7 +147,7 @@ look for in the logs:
 
 - **Contracts ask for the end result, not the way:** objectives that prescribe research, a vehicle to build or
   equipment to deliver first are removed (Lunar Landing keeps "crew to Luna" and "crew back to Earth"). Table
-  and exceptions in the SolexOnlyReusables README; `src/ContractObjectives.cs`.
+  and exceptions in the ResultOnlyContracts README; its own plugin (the user's decision), `src/ContractObjectives.cs`.
 
 ## Git
 
