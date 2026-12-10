@@ -51,11 +51,16 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
      in vanilla), so the agencies can add crew quarters to their station from the start.
    - **Solex loses Improved Reusable Rockets** (`research_lv_upgr3`): −25 % build cost and +25 % build speed
      for Falcon and Eagle. Nothing it starts with depends on it.
+   - **Solex loses Space Telescopes** (`research_observation_3`, the user's decision). It is the
+     satellite-applications tech of the 2020 agencies: the space telescope module, and the observation and
+     navigation satellites (Realistic Rockets). SpaceX built none of them in 2020. Solex still receives the
+     telescope the First Orbit contract hands out (with a Hawk, see "First Orbit hands out a Hawk"). Exoplanet
+     Detection, which needs it, goes with it if Solex had it.
    - **NASA and ESA lose Improved Stack Assembly** (`research_lv_upgr1`): half the build cost and twice the
      build speed for every launch vehicle and spacecraft (Realistic Spacecraft, "Build rules"; −20 % cost for
      rockets only in vanilla). The game takes the discount off the prices Realistic Economy sets, which are
-     four times the real ones: with it a Sparrow costs $80M and a Hawk $300M, without it $160M and $600M.
-     Solex has it and a company bonus of its own, and pays the real $40M. Roscosmos, CNSA and Solex built the cheap rockets of 2020
+     four times the real ones: with it a Sparrow costs $150M and a Hawk $300M, without it $300M and $600M.
+     Solex has it and a company bonus of its own, and pays the listed $75M. Roscosmos, CNSA and Solex built the cheap rockets of 2020
      (Soyuz ~$35–50M, Proton ~$65M, Long March, Falcon 9); Atlas V ($110–150M), Delta IV Heavy (~$350M) and
      Ariane 5 (~$170M) were the expensive ones. It no longer gates Reusable Launch Vehicles (see
      "Launch Vehicles branch" below), so this costs them money, not years of research.
@@ -69,7 +74,9 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
    - **Solex gains Communication Satellites** (`research_commsats`), which unlocks the commsat facility and
      the Communication Satellite Batch cargo module (`module_commsat`, added by Realistic Rockets): Starlink.
      Realistic Rockets also starts it with 2 satellite units in Earth orbit.
-     It already has the prerequisite, Space Telescopes. Teddit creates that module only when it applies its
+     Its prerequisite is now the Observation root instead of Space Telescopes (`[TechTree] Requirements`
+     and research.yaml): communication satellites owe nothing to space telescopes (Telstar flew in 1962,
+     Hubble in 1990), and Solex no longer has Space Telescopes. Teddit creates that module only when it applies its
      YAML, so the plugin rescans the facility list for 90 seconds after each load before locking and granting.
 
    A tech is only given if the company has all its prerequisites; otherwise it is skipped, with a warning
@@ -101,6 +108,8 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
    | Electrolysis plant, fuel refinery (ground) | Hydrolox | Solex |
    | Batteries (ground) | Solar Cell Arrays | nobody |
    | Radioisotope generator (an industrial-size RTG, not a rover's) | Nuclear Power | NASA |
+   | Space telescope module, observation and navigation satellites (modules and orbit facilities) | Space Telescopes | agencies |
+   | Orbital data centre (module and orbit facility) | Orbital Data Centres (new research after Communication Satellites) | nobody |
 
    On top of this list, **every facility that some research unlocks is locked**, except those in
    `[FacilityLocks] KeepFree`. Vanilla forgets the lock on several of them (the mining module, the outpost,
@@ -113,7 +122,7 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
    research unlocks. It is the only power plant a company can build before Solar Cell Arrays. It burns
    3.9 t of volatiles and 10.4 t of oxygen a day, whatever the load, and produces nothing without them.
 
-   **Still free:** research lab, observatory, probe, space telescope module, and also **every ground mine
+   **Still free:** research lab, observatory, probe, and also **every ground mine
    and extractor** (metal, ice, rare metal, carbon, silicon, O₂, H₂, N₂, CO₂, noble gas, fuel) and the
    **vehicle assembly**, as in vanilla. **Construction Equipment** is free too: it was locked behind
    Planetary Habitats for a while, but the game needs one on a body to build anything there, Earth
@@ -125,7 +134,7 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
    lists them any more, and `KeepFree` makes sure the plugin never locks them: vanilla's ISRU lists four of
    the mines until Teddit has patched it, and a lock set in that window would stay. The station lab
    module needs a station first. Crew compartment S and the orbital telescope come from techs
-   everyone starts with.
+   the agencies start with; the space telescope module, free in vanilla, now needs Space Telescopes too.
 
    **The station Construction Module** (`module_station_construction`) is free in vanilla: no research
    lists it. It is now locked and comes with In-Orbit Production (the user's decision), next to the
@@ -219,6 +228,20 @@ Log lines: `Contract rules: Space Dock removed from the contract chain. contract
 opens: contract_moon_moonbase, contract_mars_marslanding (part).` once per game session, and
 `Contract rules: <company> had Space Dock active; cancelled it and opened what it led to.` per company.
 Turning the setting off needs a game restart and does not bring back a cancelled contract.
+
+## First Orbit hands out a Hawk
+
+`src\ContractRules.cs`, `[Contracts] FirstOrbitLaunchVehicle`. First Orbit, the first contract, gives a company a
+Sparrow and a space telescope when it accepts the contract, and asks for the telescope in Earth orbit. The
+telescope is now a 25 t module (Realistic Rockets: a Hubble-class observatory needed a 15–20 t-to-LEO launcher),
+which a Sparrow (10 t) cannot lift, so the contract hands out a Hawk (25 t) instead. This matters most for
+Solex, which no longer has Space Telescopes: the contract's telescope is the only one it gets without the
+research.
+
+The gift is written into the contract definition on the first frames of every game session, before anyone can
+accept the contract. A company that accepted it earlier keeps the Sparrow it was given. Log line:
+`Contract rules: First Orbit now hands out id_Rocket_RocketType7 instead of id_Rocket_RocketType1 (the space
+telescope is a 25 t module).`
 
 ## Debug Agency
 
@@ -388,9 +411,9 @@ unlock grants above, Realistic Spacecraft's ship unlock grants.
 | `MaxStartYear` | 2030 | Later start dates keep vanilla tech (rules 1–3). 0 = apply to every start. |
 | `[AllCompanies] RemoveResearch` | research_power_solar1, research_mine_1, research_lifesup_9, research_agriculture_1, SubBranch_Material, research_launch_pad | Removed from everyone. Research IDs, or a sub-branch name for the whole branch. |
 | `[AllCompanies] RemoveDependents` | true | Also remove starting techs that require a removed one. If false, those companies are skipped. |
-| `[PerCompany] RemoveResearch` | Solex:research_lv_upgr3, NASA:research_lv_upgr1, ESA:research_lv_upgr1, ESA:research_lifesup_1 | `Company:researchId`, comma-separated. `*` = every company, `!Name` = every company except Name (never the World Government). |
+| `[PerCompany] RemoveResearch` | Solex:research_lv_upgr3, Solex:research_observation_3, NASA:research_lv_upgr1, ESA:research_lv_upgr1, ESA:research_lifesup_1 | `Company:researchId`, comma-separated. `*` = every company, `!Name` = every company except Name (never the World Government). |
 | `[PerCompany] AddResearch` | Solex:research_commsats, !Solex:research_station_modular | Same format; prerequisites required. |
-| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Spin-Grav Habitation → station tech; Aluminium-Ice Rockets and Reusable Launch Vehicles → Early Launch Systems; Superheavy Launch → Reusable Launch Vehicles; Improved Reusable Rockets → Superheavy Launch; Condor → Polynitrogen Fuel + Improved Reusable Rockets; Modular Rocket Construction → Superheavy Launch + On-Site 3D Printing | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
+| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Spin-Grav Habitation → station tech; Aluminium-Ice Rockets and Reusable Launch Vehicles → Early Launch Systems; Superheavy Launch → Reusable Launch Vehicles; Improved Reusable Rockets → Superheavy Launch; Condor → Polynitrogen Fuel + Improved Reusable Rockets; Modular Rocket Construction → Superheavy Launch + On-Site 3D Printing; Communication Satellites → Observation (root) | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
 | `[TechTree] MoveUnlocks` | id_Rocket_RocketType4:research_lv_main3>research_lv_main2 | `unlockedId:fromResearch>toResearch`, separated by `;`. Moves an unlock and un-hides the target research. Keep in step with research.yaml. |
 | `[TechTree] SwapRoot` | research_lifesup_9>research_station_modular | `old>new` branch root swap. Empty = off. |
 | `[StartAssets] LaunchVehicles` | NASA:id_Rocket_RocketType3 | Launch vehicles owned on Earth at the start of a new game. `Company:launchVehicleId` or `Company:launchVehicleId*count`, comma-separated. |
@@ -399,6 +422,8 @@ unlock grants above, Realistic Spacecraft's ship unlock grants.
 | `[Stations] FreeConstruction` | false | `true` gives stations back vanilla's hidden, free Orbital Construction facility. Applies to saves; switching back takes effect within seconds. |
 | `[Missions] CyclicalFromStart` | true | Cyclical missions for every company from the first day. `false` = vanilla (reward of the Space Dock contract); it does not take the unlock back from a game that already has it. |
 | `[Contracts] RemoveSpaceDock` | true | Takes the Space Dock contract out of the chain (Lunar Landing opens Moonbase Alpha directly). `false` = vanilla chain, after a restart. Keep `CyclicalFromStart` on while this is on. |
+| `[Contracts] FirstOrbitLaunchVehicle` | id_Rocket_RocketType7 | The rocket First Orbit hands out with its space telescope (vanilla: a Sparrow). Empty = vanilla. |
+| `[TechTree] BorrowIcons` | research_orbital_datacenters=research_commsats | `research=iconSource`, separated by `;`: a research without an icon (Teddit gives one it creates an icon only from an image file) shows another one's. Its sprite, landscape sprite and sprite id are copied once the research exists; log line `Tech tree: <research> uses the icon of <source>.` |
 | `[TechTree] DisplayParents` | the branch order of the Launch Vehicles layout above | `child>parent`, separated by `;`: where a research is drawn, without changing what it needs. Optional `@n` sets its order among the parent's branches. Same sub-branch only. Empty = off. |
 | `[FacilityLocks] Enabled` | true | Turns rule 5 on or off (every game). |
 | `[FacilityLocks] Facilities` | the list in rule 5 | Facilities to lock besides those some research unlocks. |

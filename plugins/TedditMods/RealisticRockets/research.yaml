@@ -15,8 +15,9 @@ research_lv_main1:         # EARLY LAUNCH SYSTEMS: also the Centaur, the Hawk's 
     - action: UnlockSpacecraftType
       id: spacecraft_chem_lander
 
-# The three landers added in spacecraft.yaml each come from a different research. Teddit cannot add a research,
-# so they sit on the existing one that fits. The Realistic Spacecraft plugin grants the same unlocks to
+# The three landers added in spacecraft.yaml each come from a different research. They sit on the existing one that
+# fits (Teddit can add a research, see Orbital Data Centres below, but a lander is part of an existing programme).
+# The Realistic Spacecraft plugin grants the same unlocks to
 # companies that already have the research ([Unlocks] ExtraUnlocks): keep the two in step.
 research_lifesup_1:        # CREWED FLIGHT: the Crew Compartment Type-S (vanilla) and Hestia, the capsule that
   replaceUnlocks: false    # carries it. ESA starts without this research, as Europe has no crew vehicle.
@@ -95,7 +96,7 @@ research_lv_moduleconstruction:   # MODULAR ROCKET CONSTRUCTION (was: Aluminium-
 # ---------------------------------------------------------------- tech-gated facilities and modules
 # In 2020 nobody had off-world mining modules, construction or habitats, orbital shipyards or refineries, or
 # industrial-scale RTGs and batteries, so these need research. Free from the start: research lab,
-# observatory, probe, space telescope module, and (as in vanilla) every ground mine and extractor, the vehicle
+# observatory, probe, and (as in vanilla) every ground mine and extractor, the vehicle
 # assembly and Construction Equipment: their realistic staff and build costs (facilities.yaml) already make them
 # hard to use early, and without the equipment nothing can be built on Earth either. The Starting
 # Tech Rules plugin keeps those unlocked ([FacilityLocks] KeepFree), so no research may list them here.
@@ -198,8 +199,58 @@ research_category_nukepower:  # NUCLEAR POWER: the (industrial-size) RTG
     - action: UnlockFacility
       id: module_power
 
+# Communication satellites owe nothing to space telescopes (Telstar flew in 1962, Hubble in 1990): they hang off the
+# Observation root instead of Space Telescopes, so Solex can keep them without that research. The Starting Tech
+# Rules plugin sets the same prerequisite itself ([TechTree] Requirements).
 research_commsats:         # COMMUNICATION SATELLITES: also the cargo module that deploys them (facilities.yaml)
+  requirementsResearch:
+    - research_category_observation
   replaceUnlocks: false
   unlocks:
     - action: UnlockFacility
       id: module_commsat
+
+# Space Telescopes is the satellite-applications tech of the 2020 space agencies: the telescope module (free in vanilla,
+# now locked behind it), and the observation and navigation satellites (facilities.yaml). The four agencies start
+# with it; Solex does not (the Starting Tech Rules plugin removes it), but still receives the telescope that the First
+# Orbit contract hands out.
+research_observation_3:    # SPACE TELESCOPES
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: module_hubel_telescope
+    - action: UnlockFacility
+      id: module_obssat
+    - action: UnlockFacility
+      id: build_obssat_orbit
+    - action: UnlockFacility
+      id: module_navsat
+    - action: UnlockFacility
+      id: build_navsat_orbit
+
+# Orbital data centres: a new research after Communication Satellites (the user's decision). A data centre in orbit is
+# a satellite network that sells computing instead of bandwidth: SpaceX's plans build on Starlink, and Starcloud flew
+# the first data-centre GPU in 2025. 4,080,000 work-hours, the cost of Superheavy Launch, whose Eagle it needs anyway
+# (one unit is a full Eagle load, 300 t). Nobody starts with it.
+# Teddit creates it and appends it to the research tree under newViewResearchTreeParent, which must be a node the tree
+# shows. Teddit takes a new research's icon only from an image file, so it has none here: the Starting Tech Rules
+# plugin gives it the Communication Satellites icon ([TechTree] BorrowIcons).
+research_orbital_datacenters:  # ORBITAL DATA CENTRES (new)
+  name: Orbital Data Centres
+  description: AI computing in orbit, powered by sunlight and cooled by radiators. One data centre fills an Eagle launch. Unlocks the Orbital Data Centre module and its orbit facility.
+  researchType: Physics
+  researchSubType: SubBranch_Exploration
+  isLocked: false
+  isLockedForUI: false
+  workHourToComplete: 4080000
+  stage: 0
+  subStage: -1
+  showInTree: false
+  newViewResearchTreeParent: research_commsats
+  requirementsResearch:
+    - research_commsats
+  unlocks:
+    - action: UnlockFacility
+      id: module_datacenter
+    - action: UnlockFacility
+      id: build_datacenter_orbit

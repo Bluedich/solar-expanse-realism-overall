@@ -17,6 +17,26 @@
 # Solex starts with 2 communication satellite units in Earth orbit: the two Starlink launches flown before
 # 1 January 2020 (60 satellites in May 2019 and 60 in November 2019). One unit is one Falcon 9 load.
 #
+# Satellites in Earth orbit at the start (January 2020; the user's request). Each agency stands for its country's
+# government programmes, as its funding does. Units as defined in facilities.yaml: a navigation unit is a pair of
+# medium-orbit satellites, an observation unit about 25 t of imaging satellites (one KH-11-class satellite).
+#
+#   Company     Navigation (pairs)                          Observation (units of ~25 t)                         Comm  Data
+#   NASA        15: GPS, 31 operational                     4: ~110 t: 4 KH-11, radar imagers, Maxar, Landsat     0     0
+#                                                              and NASA/NOAA Earth science
+#   ESA         11: Galileo, 22 usable of 26 launched       2: ~40 t: Sentinels, Helios 2, CSO-1, SAR-Lupe,       0     0
+#                                                              COSMO-SkyMed, Pleiades, TerraSAR-X/TanDEM-X
+#   CNSA        14: BeiDou-3, 28 (24 MEO, 3 IGSO, 1 GEO);   3: ~80 t: Yaogan, Gaofen, Jilin-1                     0     0
+#                   the regional BeiDou-2 is left out
+#   Roscosmos   12: GLONASS, 24 operational                 1: ~25 t: Persona, Bars-M, Resurs-P, Kanopus-V        0     0
+#   Solex       0                                           0                                                     2     0
+#
+# The agencies' telecom satellites stay out (BUDGETS.md: treated as obsolete, no broadband constellation), and
+# nobody had an orbital data centre before 2025. GPS (31) and BeiDou (28) are above the best fleet of about 12 pairs
+# that the Realistic Economy plugin's income model gives: their spares earn less than their upkeep, which a player
+# can scrap. With the default income settings these satellites add, net of upkeep, about $1.5B a year to NASA (9 %
+# of its funding), $1.1B to ESA (28 %), $1.0B to CNSA (19 %) and $0.6B to Roscosmos (13 %), after purchasing power.
+#
 # The Debug Agency (a test company added by the Starting Tech Rules plugin, see its README) is not in the
 # game's start saves, so it owns nothing. It gets the base every agency starts with: headquarters, habitats
 # for its whole staff (16), an observatory with the space telescope, seven solar plants (NASA's four and three
@@ -177,6 +197,31 @@ EARTH:
   - company: Solex
     facility: build_commsat_orbit
     count: 2
+  # Navigation and observation satellites (table above)
+  - company: NASA
+    facility: build_navsat_orbit
+    count: 15
+  - company: NASA
+    facility: build_obssat_orbit
+    count: 4
+  - company: ESA
+    facility: build_navsat_orbit
+    count: 11
+  - company: ESA
+    facility: build_obssat_orbit
+    count: 2
+  - company: CNSA
+    facility: build_navsat_orbit
+    count: 14
+  - company: CNSA
+    facility: build_obssat_orbit
+    count: 3
+  - company: Roscosmos
+    facility: build_navsat_orbit
+    count: 12
+  - company: Roscosmos
+    facility: build_obssat_orbit
+    count: 1
   - company: NASA
     facility: station_modular_construction
     count: 1

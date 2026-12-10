@@ -2,7 +2,7 @@ import io, re, sys
 path = sys.argv[1]
 new = {
     'MoneyScale': '2000',
-    'id_Rocket_RocketType1': '40000000, 0',
+    'id_Rocket_RocketType1': '75000000, 0',
     'id_Rocket_RocketType7': '150000000, 0',
     'id_Rocket_RocketType3': '50000000, 15000000',
     'id_Rocket_RocketType4': '90000000, 18000000',

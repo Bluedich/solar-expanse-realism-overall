@@ -65,6 +65,9 @@ look for in the logs:
 - **Research unlocks apply only when a research completes.** Companies that finished it earlier (start
   saves, old saves) never get new unlocks, so plugins grant them on load: RealisticSpacecraft for ships,
   SolexOnlyReusables for facilities.
+- **Teddit creates new facilities in file order** and resolves `facilityOrModuleToInstall` while creating the
+  module: list a new orbit facility before the module that installs it, or the module deploys nothing (Teddit
+  logs "unknown facility ... in facilityOrModuleToInstall").
 - **Teddit's facility `isLocked` only works on facilities Teddit creates.** SolexOnlyReusables sets the flag
   at runtime for existing ones.
 - **New-game start dates are pre-built saves.** Edits to them hook
@@ -109,7 +112,19 @@ look for in the logs:
   Solex only (NASA 15.7, CNSA 5.5, Roscosmos 4.5, ESA 3.95, Solex 2.2 $B a year). Probes and space telescopes cost $500M.
 - **Purchasing power, half effect:** the non-American agencies pay their money costs divided by the midpoint
   between 1 and their PPP factor (Roscosmos 1.75, CNSA 1.35, ESA 1.1; RealisticEconomy `[PPP]`). Not reduced: the
-  research fee and market purchases. Incomes are unchanged.
+  research fee and market purchases. Contract rewards and satellite, data-centre and colonist income are divided
+  by the same factor (a company works for its own country first); funding and market sales are unchanged.
+- **Service satellites:** each unit is one full launch of one rocket: navigation 10 t (Sparrow), Earth observation
+  and the space telescope 25 t (Hawk), communication 20 t (Falcon), orbital data centre 300 t (Eagle). Observation
+  and navigation come with Space Telescopes, which the agencies start with and Solex does not (it still gets First
+  Orbit's telescope, now with a Hawk); data centres with Orbital Data Centres, a new research after Communication
+  Satellites (created by Teddit, icon borrowed by SolexOnlyReusables `[TechTree] BorrowIcons`). They earn around
+  Earth and every body of 400 km radius or more (not asteroids or small moons), with diminishing returns towards a
+  ceiling tied to the people there: 3 units of each kind pay where nobody lives, one more per 2,000 people, capped at
+  Earth's market; communication satellites add relay fees away from Earth (RealisticEconomy `[SatelliteMarkets]`,
+  `[ObservationSats]`, `[NavigationSats]`, `[DataCenters]`). The
+  agencies start with their countries' 2020 navigation and observation satellites (GPS, Galileo, BeiDou-3, GLONASS
+  and imaging fleets; `facility_placements.yaml`), Solex with 2 Starlink units; nobody with a data centre.
 - **Research:** two inputs per company, its real R&D budget (the research fee) and its research output per
   dollar; Solex is the reference. Speed = fee × efficiency relative to Solex (Solex 100 % = the game's speed, NASA
   120 %, CNSA 49 %, ESA 30 %, Roscosmos 24 %). A lab adds +3 points for everyone, one per body, none at the start;

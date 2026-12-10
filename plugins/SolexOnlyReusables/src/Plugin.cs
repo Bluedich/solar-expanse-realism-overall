@@ -57,6 +57,7 @@ namespace SolexOnlyReusables
         internal static ConfigEntry<string> LockFacilities;
         internal static ConfigEntry<string> TreeRequirements;
         internal static ConfigEntry<string> TreeDisplayParents;
+        internal static ConfigEntry<string> TreeBorrowIcons;
         internal static ConfigEntry<string> StartLaunchVehicles;
         internal static ConfigEntry<string> StartStationNames;
         internal static ConfigEntry<bool> StationFreeConstruction;
@@ -67,6 +68,7 @@ namespace SolexOnlyReusables
         internal static ConfigEntry<int> StartSupplyDays;
         internal static ConfigEntry<bool> CyclicalFromStart;
         internal static ConfigEntry<bool> RemoveSpaceDock;
+        internal static ConfigEntry<string> FirstOrbitLaunchVehicle;
         internal static ConfigEntry<bool> DebugEnabled;
         internal static ConfigEntry<double> DebugStartMoney;
         internal static ConfigEntry<bool> DebugHiddenResearch;
@@ -96,10 +98,12 @@ namespace SolexOnlyReusables
                 "bonuses etc. it unlocked. Comma-separated research IDs, or a research sub-branch name for the whole branch. " +
                 "Defaults: Solar Cell Arrays, In-Situ Resource Utilization, Planetary Habitats, Space Farming, every Materials tech, Launch Pad.");
             PerCompanyRemove = Config.Bind("PerCompany", "RemoveResearch",
-                "Solex:research_lv_upgr3,NASA:research_lv_upgr1,ESA:research_lv_upgr1,ESA:research_lifesup_1",
+                "Solex:research_lv_upgr3,Solex:research_observation_3,NASA:research_lv_upgr1,ESA:research_lv_upgr1,ESA:research_lifesup_1",
                 "Starting research removed from one company, with its unlocks (and dependents if RemoveDependents). " +
                 "Format Company:researchId, comma-separated. Company can also be * (every company) or !Name (every company " +
-                "except Name); the World Government is never included. Default: Solex loses Improved Reusable Rockets; NASA and ESA lose Improved Stack Assembly " +
+                "except Name); the World Government is never included. Default: Solex loses Improved Reusable Rockets and " +
+                "Space Telescopes (telescopes, observation and navigation satellites: agency work; it still gets the telescope " +
+                "First Orbit hands out); NASA and ESA lose Improved Stack Assembly " +
                 "(-20 % rocket build cost: their rockets were the expensive ones); ESA loses Crewed Flight (it has never flown " +
                 "its own crew vehicle).");
             PerCompanyAdd = Config.Bind("PerCompany", "AddResearch",
@@ -130,7 +134,7 @@ namespace SolexOnlyReusables
                 "research_station_modular=research_category_lifesup;research_lifesup_9=research_station_modular;research_lifesup_8=research_station_modular;" +
                 "research_lv_alice=research_lv_main1;research_lv_main3=research_lv_main1;research_lv_main2=research_lv_main3;" +
                 "research_lv_upgr3=research_lv_main2;research_lv2_chemadvanced=research_chem_main6+research_lv_upgr3;" +
-                "research_lv_moduleconstruction=research_lv_main2+research_lifesup_12",
+                "research_lv_moduleconstruction=research_lv_main2+research_lifesup_12;research_commsats=research_category_observation",
                 "Research prerequisites set by the plugin, so they are already in place when a new game's starting tech is " +
                 "edited (Teddit applies research.yaml later). Format research=req1+req2, separated by ';'. Keep in step " +
                 "with research.yaml, which sets the same prerequisites for the tree display.");
@@ -148,6 +152,10 @@ namespace SolexOnlyReusables
                 "prerequisites (the tech panel still lists those). Optional @n sets the child's order among the parent's " +
                 "branches (the game's subStage; lower is higher up, most research has -1). Both must be in the same " +
                 "sub-branch. Default: only orders the Launch Vehicles branch (every parent listed is a real prerequisite). Empty = off.");
+            TreeBorrowIcons = Config.Bind("TechTree", "BorrowIcons", "research_orbital_datacenters=research_commsats",
+                "A research without an icon takes another one's. Format research=iconSource, separated by ';'. Teddit gives a " +
+                "research it creates an icon only from an image file. Default: Orbital Data Centres (created by Realistic " +
+                "Rockets) shows the Communication Satellites icon. Empty = off.");
 
             StartLaunchVehicles = Config.Bind("StartAssets", "LaunchVehicles", "NASA:id_Rocket_RocketType3",
                 "Launch vehicles a company owns on Earth at the start of a new game, whether or not it can build them. " +
@@ -177,6 +185,10 @@ namespace SolexOnlyReusables
                 "moves on; one that completed it is not touched. Its money reward is dropped. false = vanilla chain (restart " +
                 "the game after changing it); keep [Missions] CyclicalFromStart on while this is on, since Space Dock was the " +
                 "only source of cyclical missions.");
+            FirstOrbitLaunchVehicle = Config.Bind("Contracts", "FirstOrbitLaunchVehicle", "id_Rocket_RocketType7",
+                "The rocket the First Orbit contract hands out with its space telescope, when a company accepts it. Vanilla " +
+                "gives a Sparrow (10 t); the telescope is a 25 t module here (Realistic Rockets), so the default is the Hawk " +
+                "(id_Rocket_RocketType7, 25 t). Empty = vanilla. Contracts already accepted keep what they handed out.");
 
             DebugEnabled = Config.Bind("DebugAgency", "Enabled", true,
                 "Show the Debug Agency on the new-game screen: a sixth, player-only company for testing, with every research " +
@@ -192,7 +204,7 @@ namespace SolexOnlyReusables
                 "(ship designs, interface unlocks). Ships, rockets, missions and research in progress are not copied.");
 
             Harmony h = new Harmony(Guid);
-            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay), typeof(StationConstructionPass), typeof(CyclicalMissionPass), typeof(SpaceDockContractPass), typeof(SpaceDockFinishPatch),
+            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay), typeof(StationConstructionPass), typeof(CyclicalMissionPass), typeof(SpaceDockContractPass), typeof(SpaceDockFinishPatch), typeof(FirstOrbitGiftPass), typeof(ResearchIconPass),
                 typeof(DebugAgencyMenuPatch), typeof(DebugAgencyScenePatch), typeof(DebugAgencyStartSavePatch),
                 typeof(DebugAgencyReferencePatch), typeof(DebugAgencyTextPatch) })
             {
@@ -1152,6 +1164,68 @@ namespace SolexOnlyReusables
             if (cur.Length != want.Count) return false;
             foreach (ResearchDefinition r in cur) if (!want.Contains(r)) return false;
             return true;
+        }
+    }
+
+    // A research Teddit creates has an icon only if its YAML points to an image file. [TechTree] BorrowIcons gives
+    // such a research another one's icon instead: the sprite, the landscape sprite and the sprite id that rich text
+    // uses. The fields are copied (the getters are one-liners the JIT may inline), every second until done, as the
+    // research appears only once Teddit has applied research.yaml. Research created later in the session keep theirs.
+    [HarmonyPatch(typeof(ObjectInfoManager), "Update")]
+    internal static class ResearchIconPass
+    {
+        private static FieldInfo fSprite, fLandscape, fSpriteId;
+        private static readonly HashSet<string> done = new HashSet<string>(StringComparer.Ordinal);
+        private static float next;
+        private static bool failed;
+
+        [HarmonyPriority(Priority.Last)]
+        private static void Postfix()
+        {
+            if (failed) return;
+            float now = UnityEngine.Time.unscaledTime;
+            if (now < next) return;
+            next = now + 1f;
+            try
+            {
+                string cfg = (Plugin.TreeBorrowIcons.Value ?? "").Trim();
+                if (cfg.Length == 0) return;
+                List<string[]> todo = new List<string[]>();
+                foreach (string entry in cfg.Split(';'))
+                {
+                    string[] kv = entry.Split('=');
+                    if (kv.Length == 2 && !done.Contains(kv[0].Trim())) todo.Add(new[] { kv[0].Trim(), kv[1].Trim() });
+                }
+                if (todo.Count == 0) return;
+                if (fSprite == null)
+                {
+                    fSprite = AccessTools.Field(typeof(ResearchDefinition), "sprite");
+                    fLandscape = AccessTools.Field(typeof(ResearchDefinition), "landscapeSprite");
+                    fSpriteId = AccessTools.Field(typeof(ResearchDefinition), "spriteId");
+                }
+                Dictionary<string, ResearchDefinition> all = new Dictionary<string, ResearchDefinition>(StringComparer.Ordinal);
+                foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(ResearchDefinition)))
+                {
+                    ResearchDefinition r = o as ResearchDefinition;
+                    if (r != null && r.ID != null && !all.ContainsKey(r.ID)) all[r.ID] = r;
+                }
+                foreach (string[] t in todo)
+                {
+                    ResearchDefinition target, source;
+                    if (!all.TryGetValue(t[0], out target) || !all.TryGetValue(t[1], out source)) continue;
+                    done.Add(t[0]);
+                    if ((UnityEngine.Object)(fSprite.GetValue(target) as UnityEngine.Sprite) != null) continue;   // it has its own
+                    fSprite.SetValue(target, fSprite.GetValue(source));
+                    if (fLandscape != null) fLandscape.SetValue(target, fLandscape.GetValue(source));
+                    if (fSpriteId != null) fSpriteId.SetValue(target, fSpriteId.GetValue(source));
+                    Plugin.Log.LogInfo("Tech tree: " + t[0] + " uses the icon of " + t[1] + ".");
+                }
+            }
+            catch (Exception e)
+            {
+                failed = true;
+                Plugin.Log.LogError("Tech tree: borrowing research icons failed: " + e);
+            }
         }
     }
 

@@ -251,6 +251,10 @@ The Al-Ice rockets keep their vanilla recipe (aluminium and water).
   lower. 50 t is also the mass of the Orbital Construction cargo module. A Falcon can no longer carry
   it, so building on another body needs a heavy lifter. Its money cost does not change (the Realistic
   Economy plugin keeps the total at MoneyScale × the vanilla cost).
+- **The Space Telescope module** weighs 25 t instead of 2 t (the user's decision), so it takes 50 t of
+  materials. Hubble is 11 t, but reaching its 540 km orbit took the Shuttle, a 15–20 t-to-low-orbit launcher;
+  25 t makes it exactly a Hawk load. The First Orbit contract hands out a Hawk with it instead of a Sparrow
+  (Starting Tech Rules plugin, "First Orbit hands out a Hawk"). Its price stays $500M (Realistic Economy).
 
 **Composition** follows a template for the facility type (mass fractions):
 
@@ -300,6 +304,37 @@ orbit. In vanilla the satellites had to be built in the orbit itself.
   (real Starlink figures; see its README).
 
 The module is hand-written, not generated: `tools/gen_recipes.py` keeps it in its `EXTRA` block.
+
+### Observation, navigation and data-centre satellites (new modules and facilities)
+
+Three more satellite types, built the same way: a cargo module (built on the ground, deployed on delivery to
+an orbit) and the orbit facility it becomes (which can also be built in orbit directly). Each module is one
+full launch of one rocket, so every rocket has a job (the user's request):
+
+| Module → facility | Mass | Rocket | What it stands for | Unlocked by |
+|---|---|---|---|---|
+| `module_navsat` → `build_navsat_orbit` | 10 t | Sparrow | two medium-orbit navigation satellites (Galileo, GPS, GLONASS, BeiDou) with the stage that takes them up | Space Telescopes |
+| `module_obssat` → `build_obssat_orbit` | 25 t | Hawk | a KH-11-class imaging satellite (17–20 t, a Hubble-sized mirror) | Space Telescopes |
+| `module_datacenter` → `build_datacenter_orbit` | 300 t | Eagle | about 10 MW of AI computing with its solar arrays and radiators | Orbital Data Centres (new) |
+
+- **Recipes:** 2× mass (the space-module rule). Satellites: mostly aluminium, with electronics, solar
+  silicon, composites, mirror glass (observation) and clock metals (navigation). Data centre: 180 t of
+  electronics, 180 t of aluminium (radiators and structure), 120 t of solar silicon.
+- **Build times:** modules 30, 60 and 90 days; the orbit facilities 90, 120 and 180 days.
+- **Icons:** the communication satellite's for navigation and the data centre (a data centre in orbit is a
+  satellite network that sells computing), the space telescope's for observation.
+- **Money, upkeep and income** come from the Realistic Economy plugin (real figures; its README, "Service
+  satellites"). They earn around Earth and around every planet or moon of 400 km radius or more, with a market
+  that grows with the people living there; not around asteroids or small moons.
+- **Research:** Space Telescopes is the satellite-applications tech of the 2020 agencies, which all start with
+  it; Solex does not (Starting Tech Rules). Orbital data centres have their own research, **Orbital Data
+  Centres**, after Communication Satellites (the user's decision): nobody starts with it. See Research.
+
+All six are hand-written in the `EXTRA` block too. **Each orbit facility is listed before its module:** Teddit
+creates new entries in file order and resolves `facilityOrModuleToInstall` when it creates the module, so a
+module listed first would deploy nothing (a first version did this; Teddit logged "unknown facility" and the
+build list showed those modules with the plain module badge). The descriptions say what each unit is; the Realistic
+Economy plugin appends the income figures and the best fleet size.
 
 ## Workers
 
@@ -507,7 +542,17 @@ What housing does in the game (read from `ObjectInfoData`):
   **Falcon**; **Eagle** moves to **Superheavy Launch** (`research_lv_main2`, hidden and unused in vanilla),
   which follows it: a Super Heavy is a second programme, years after the first booster landing. The reasons and the resulting
   tree are in the Starting Tech Rules plugin's README, which applies the same prerequisites early.
-- **Communication Satellites** (`research_commsats`) also unlocks the Communication Satellite Batch module.
+- **Communication Satellites** (`research_commsats`) also unlocks the Communication Satellite Batch module, and
+  needs the Observation root instead of Space Telescopes (comm satellites predate space telescopes by decades;
+  Solex keeps them without Space Telescopes).
+- **Space Telescopes** (`research_observation_3`) also unlocks the space telescope module (free in vanilla) and
+  the observation and navigation satellites.
+- **Orbital Data Centres** (`research_orbital_datacenters`) is a new research, created by Teddit (which can
+  add research: it appends the node to the tree under its `newViewResearchTreeParent`, here Communication
+  Satellites, its prerequisite). It costs 4,080,000 work-hours, like Superheavy Launch, whose Eagle it needs
+  anyway, and unlocks the orbital data centre (module and orbit facility). Teddit takes a new research's icon
+  only from an image file, so the Starting Tech Rules plugin gives it the Communication Satellites icon
+  (`[TechTree] BorrowIcons`).
 - **Tech-gated facilities.** It says which research unlocks the facilities and modules that vanilla lets
   everyone build without research: mining module → ISRU,
   station Habitat Module → Modular Microgravity Infrastructure, station Construction Module → In-Orbit
@@ -530,7 +575,8 @@ What housing does in the game (read from `ObjectInfoData`):
 
 - `teddit.json`: mod manifest.
 - `resources.yaml`: real-world resource prices.
-- `facilities.yaml`: facility and module recipes and worker counts (generated), and the Communication Satellite Batch module.
+- `facilities.yaml`: facility and module recipes and worker counts (generated), and the hand-written satellite
+  modules and facilities (communication, navigation, observation, data centre).
 - `launch_vehicles.yaml`: rocket propellant and recipes.
 - `spacecraft.yaml`: ship masses, tanks and cargo; the Centaur's full definition; the three added landers.
 - `research.yaml`: Centaur and lander unlocks; Aluminium-Ice Rockets prerequisite; which research unlocks each tech-gated facility; Life Support tree changes.
@@ -542,7 +588,12 @@ What housing does in the game (read from `ObjectInfoData`):
   Assemblies). The Debug Agency (a test company added by the Starting Tech Rules plugin) has no
   vanilla staff, so its 1,600 on Earth and 100 in Earth orbit are set here.
 - `facility_placements.yaml` (new games): Solex starts with 2 communication satellite units in Earth orbit,
-  the two Starlink launches flown before 1 January 2020 (60 satellites each, May and November 2019). Also: every company starts with one launch pad on Earth (Launch Pad
+  the two Starlink launches flown before 1 January 2020 (60 satellites each, May and November 2019). The
+  agencies start with their countries' navigation and observation satellites of January 2020 (the user's
+  request; the reasoning is in the file's header): navigation pairs NASA 15 (GPS, 31 satellites), ESA 11
+  (Galileo, 22 usable), CNSA 14 (BeiDou-3, 28), Roscosmos 12 (GLONASS, 24); observation units of about 25 t
+  NASA 4, ESA 2, CNSA 3, Roscosmos 1. Nobody starts with an orbital data centre, and the agencies' telecom
+  satellites stay out. Also: every company starts with one launch pad on Earth (Launch Pad
   research is removed from everyone's starting tech by the Starting Tech Rules plugin) and 10 Construction
   Equipment (ten build slots; see Construction crews), and NASA,
   Roscosmos and CNSA start with a finished modular station core in Earth orbit (named ISS (Unity),

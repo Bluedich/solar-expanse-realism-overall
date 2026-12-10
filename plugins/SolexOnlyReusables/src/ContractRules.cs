@@ -1,4 +1,5 @@
-// Contract rules: the Space Dock contract is taken out of the contract chain.
+// Contract rules: the Space Dock contract is taken out of the contract chain, and First Orbit hands out a rocket
+// that can lift the 25 t space telescope (FirstOrbitGiftPass, below).
 //
 // Vanilla chain: Lunar Landing -> Space Dock -> Moonbase Alpha, and Space Dock is also one of the two parts
 // that open Humans on Mars (the other is Preparation for Human Landing on Mars 2). Space Dock asks for an
@@ -143,6 +144,67 @@ namespace SolexOnlyReusables
                 data.CleanUpEvents();   // its objectives stop listening
                 foreach (Reward r in followers) c.UnlockFeature(r.unlockData, false);
                 Plugin.Log.LogInfo("Contract rules: " + c.ID + " had Space Dock active; cancelled it and opened what it led to.");
+            }
+        }
+    }
+
+    // First Orbit hands out a Sparrow and a space telescope when a company accepts it (Contract.StartContract ->
+    // GiveRewards with the definition's rewardsStartContract), and asks for the telescope in Earth orbit. The telescope
+    // is a 25 t module here (Realistic Rockets), which a Sparrow (10 t) cannot lift, so the gift becomes the rocket in
+    // [Contracts] FirstOrbitLaunchVehicle (default the Hawk, 25 t). Contract definitions live for the whole game
+    // session, so this is done once; contracts already accepted keep what they handed out.
+    [HarmonyPatch(typeof(ObjectInfoManager), "Update")]
+    internal static class FirstOrbitGiftPass
+    {
+        internal const string ContractId = "contract_tutorial_firstorbit";
+        private static bool done;
+        private static float next;
+
+        private static void Postfix()
+        {
+            if (done) return;
+            float now = UnityEngine.Time.unscaledTime;
+            if (now < next) return;
+            next = now + 2f;
+            Apply();
+        }
+
+        internal static void Apply()
+        {
+            if (done) return;
+            try
+            {
+                string want = (Plugin.FirstOrbitLaunchVehicle.Value ?? "").Trim();
+                if (want.Length == 0) { done = true; return; }
+                AllScriptableObjectManager som = SerializedMonoBehaviourSingleton<AllScriptableObjectManager>.Instance;
+                if (som == null || som.AllContract == null || som.AllContract.List == null || som.AllLaunchVehicleType == null) return;
+                List<ContractDefinition> all = som.AllContract.List;
+                if (all.Count == 0) return;
+                LaunchVehicleType lv = null;
+                foreach (LaunchVehicleType t in som.AllLaunchVehicleType.List)
+                    if (t != null && t.ID == want) { lv = t; break; }
+                done = true;
+                if (lv == null) { Plugin.Log.LogWarning("Contract rules: launch vehicle " + want + " not found; First Orbit keeps its gift."); return; }
+                foreach (ContractDefinition d in all)
+                {
+                    if (d == null || d.ID != ContractId || d.RewardsStartContract == null) continue;
+                    foreach (Reward r in d.RewardsStartContract)
+                    {
+                        if (r == null || r.rewardType != EReward.GiveObject || r.launchVehicleType == null) continue;
+                        string old = r.launchVehicleType.ID;
+                        if (old == want) continue;
+                        r.launchVehicleType = lv;
+                        Plugin.Log.LogInfo("Contract rules: First Orbit now hands out " + want + " instead of " + old +
+                            " (the space telescope is a 25 t module).");
+                    }
+                    return;
+                }
+                Plugin.Log.LogWarning("Contract rules: " + ContractId + " not found; nothing to change.");
+            }
+            catch (Exception e)
+            {
+                done = true;
+                Plugin.Log.LogError("Contract rules: changing First Orbit's gift failed: " + e);
             }
         }
     }

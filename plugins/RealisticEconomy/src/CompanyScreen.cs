@@ -25,20 +25,21 @@ namespace RealisticEconomy
         {
             new[] { "Solex",
                 "Launch vehicles and spacecraft: -50 % build cost and time | " +
-                "Research: Reusable Launch Vehicles (Falcon), Improved Stack Assembly, Communication Satellites | " +
-                "12 Vehicle Assemblies, 2 satellite units in orbit" },
+                "Research: Reusable Launch Vehicles (Falcon), Improved Stack Assembly, Communication Satellites; " +
+                "no Space Telescopes (observation and navigation satellites) | " +
+                "12 Vehicle Assemblies, 2 communication satellite units in orbit (Starlink)" },
             new[] { "NASA",
                 "Research: Nuclear Power and Propulsion, Modular Microgravity Infrastructure; no Improved Stack Assembly | " +
-                "11 Vehicle Assemblies, one Falcon, a station core in orbit (ISS)" },
+                "11 Vehicle Assemblies, one Falcon, a station core in orbit (ISS), 15 navigation satellite pairs (GPS), 4 observation satellites" },
             new[] { "ESA",
                 "Research: electric engines, computing, Modular Microgravity Infrastructure; no Improved Stack Assembly, no Crewed Flight | " +
-                "12 Vehicle Assemblies, one Crew Compartment" },
+                "12 Vehicle Assemblies, one Crew Compartment, 11 navigation satellite pairs (Galileo), 2 observation satellites" },
             new[] { "CNSA",
                 "Research: Improved Stack Assembly, Modular Microgravity Infrastructure | " +
-                "15 Vehicle Assemblies, a station core in orbit (Tiangong)" },
+                "15 Vehicle Assemblies, a station core in orbit (Tiangong), 14 navigation satellite pairs (BeiDou), 3 observation satellites" },
             new[] { "Roscosmos",
                 "Research: Improved Stack Assembly, Modular Microgravity Infrastructure | " +
-                "11 Vehicle Assemblies, a station core in orbit (ISS, Zvezda)" },
+                "11 Vehicle Assemblies, a station core in orbit (ISS, Zvezda), 12 navigation satellite pairs (GLONASS), 1 observation satellite" },
         };
 
         internal static void Bind(ConfigFile cfg)
@@ -71,10 +72,10 @@ namespace RealisticEconomy
             if (Plugin.FundingEnabled.Value && perYear > 0)
             {
                 sb.Append(Bullet).Append("Funding: ").Append(B(perYear)).Append(" a year");
-                if (hasPpp) sb.Append(", build costs, upkeep and fees -").Append(Pct(1.0 - 1.0 / ppp));
+                if (hasPpp) sb.Append(", costs, contract rewards and satellite and colonist income -").Append(Pct(1.0 - 1.0 / ppp));
                 sb.Append('\n');
             }
-            else if (hasPpp) sb.Append(Bullet).Append("Build costs, upkeep and fees -").Append(Pct(1.0 - 1.0 / ppp)).Append('\n');
+            else if (hasPpp) sb.Append(Bullet).Append("Costs, contract rewards and satellite and colonist income -").Append(Pct(1.0 - 1.0 / ppp)).Append('\n');
             if (Plugin.ResearchEnabled.Value)
             {
                 double fee = ResearchRules.CostPerYearOf(id);

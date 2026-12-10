@@ -185,6 +185,8 @@ def classify(fid):
         'build_interstellar_structure': 'structure', 'build_interstellar_structure2': 'structure',
         'build_asteroid_engine_module': 'drive', 'build_asteroid_engine_facility': 'drive',
         'module_commsat': None,   # ours: defined in EXTRA below
+        'module_obssat': None, 'build_obssat_orbit': None, 'module_navsat': None, 'build_navsat_orbit': None,
+        'module_datacenter': None, 'build_datacenter_orbit': None,
     }
     return table.get(fid, 'UNMAPPED')
 
@@ -228,7 +230,9 @@ WORKERS = {
 # Cargo mass overrides for space modules: id -> (new mass in t, vanilla mass). The recipe follows the new mass.
 # Construction Equipment: the plant of a 30-person site crew (crane, excavator, telehandler, power and welding
 # sets, tooling); the same mass as the Orbital Construction cargo module.
-MASS = {'module_construction': (50, 5)}
+# Space Telescope: a Hubble-class observatory (11 t, a 2.4 m mirror) needed a 15-20 t-to-LEO launcher to reach its
+# 540 km orbit (the Shuttle); 25 t makes it exactly a Hawk load (the user's decision).
+MASS = {'module_construction': (50, 5), 'module_hubel_telescope': (25, 2)}
 
 def rnd(v):
     if v >= 100: return int(round(v))
@@ -298,6 +302,214 @@ module_commsat:
   isLockedCreate: false
   isSpaceConstructionOnOrbit: false
   facilityOrModuleToInstall: build_commsat_orbit
+
+# Service satellites and orbital data centres, built like the communication satellite batch: a cargo module built on
+# the ground and deployed as the orbit facility when it is delivered to an orbit (the facility can also be built in
+# orbit directly). Each module is one full launch of one rocket: navigation 10 t (Sparrow), observation 25 t (Hawk),
+# data centre 300 t (Eagle). Recipe = 2x mass.
+# Each facility is listed before its module: Teddit resolves facilityOrModuleToInstall when it creates the module,
+# so a module listed first would deploy nothing.
+# Money cost, upkeep and the income they earn (around Earth and every planet or moon of 400 km radius or more, growing
+# with the people living there) are set by the Realistic Economy plugin ([NavigationSats], [ObservationSats],
+# [DataCenters], [SatelliteMarkets] in its config), which also adds the income figures and the best fleet size to
+# these descriptions. Unlocked by Space Telescopes (observation, navigation) and Orbital Data
+# Centres, a new research after Communication Satellites (data centres): research.yaml. Data centres use the
+# communication satellite's icon.
+build_navsat_orbit:
+  facilityType: Other
+  possiblePlacement: Orbit
+  name: Navigation Satellites
+  description: Navigation satellites (GPS, Galileo, GLONASS, BeiDou class), paid by a government navigation programme. A global constellation needs about 24 satellites.
+  iconRef: build_comm_sats
+  isLocked: true
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 90
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 0
+  buildResources:
+    id_resource_metal: 8
+    id_resource_chips: 4
+    id_resource_silicon: 3
+    id_resource_plastic: 2
+    id_resource_glass: 1
+    id_resource_raremetal: 1
+    id_resource_alloy: 1
+  resourceExplorationBonus: 1
+module_navsat:
+  facilityType: Module
+  possiblePlacement: Surface
+  name: Navigation Satellite Pair
+  description: Two medium-orbit navigation satellites with the stage that takes them to their orbit (10 t, a Sparrow load). Deliver them to the orbit of Earth or of another planet or large moon.
+  iconRef: build_comm_sats
+  isLocked: true
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: InstallationModule
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 30
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 0
+  buildResources:
+    id_resource_metal: 8
+    id_resource_chips: 4
+    id_resource_silicon: 3
+    id_resource_plastic: 2
+    id_resource_glass: 1
+    id_resource_raremetal: 1
+    id_resource_alloy: 1
+  mass: 10
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: false
+  spaceModuleType: None
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+  facilityOrModuleToInstall: build_navsat_orbit
+build_obssat_orbit:
+  facilityType: Other
+  possiblePlacement: Orbit
+  name: Observation Satellites
+  description: Imaging satellites selling imagery and intelligence to governments, armed forces and businesses.
+  iconRef: build_space_telescope
+  isLocked: true
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 120
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 0
+  buildResources:
+    id_resource_metal: 22
+    id_resource_glass: 8
+    id_resource_chips: 7
+    id_resource_plastic: 6
+    id_resource_silicon: 3
+    id_resource_alloy: 2
+    id_resource_raremetal: 2
+  resourceExplorationBonus: 1
+module_obssat:
+  facilityType: Module
+  possiblePlacement: Surface
+  name: Observation Satellite
+  description: A large imaging satellite for intelligence and Earth observation (25 t, a Hawk load), the size of the reconnaissance satellites built on Hubble's design. Deliver it to the orbit of Earth or of another planet or large moon.
+  iconRef: build_space_telescope
+  isLocked: true
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: InstallationModule
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 60
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 0
+  buildResources:
+    id_resource_metal: 22
+    id_resource_glass: 8
+    id_resource_chips: 7
+    id_resource_plastic: 6
+    id_resource_silicon: 3
+    id_resource_alloy: 2
+    id_resource_raremetal: 2
+  mass: 25
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: false
+  spaceModuleType: None
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+  facilityOrModuleToInstall: build_obssat_orbit
+build_datacenter_orbit:
+  facilityType: Other
+  possiblePlacement: Orbit
+  name: Orbital Data Centres
+  description: Solar-powered AI computing in orbit, selling computing time.
+  iconRef: build_comm_sats
+  isLocked: true
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 180
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 0
+  buildResources:
+    id_resource_chips: 180
+    id_resource_metal: 180
+    id_resource_silicon: 120
+    id_resource_plastic: 60
+    id_resource_glass: 30
+    id_resource_raremetal: 15
+    id_resource_alloy: 15
+  resourceExplorationBonus: 1
+module_datacenter:
+  facilityType: Module
+  possiblePlacement: Surface
+  name: Orbital Data Centre
+  description: About 10 MW of AI computing with its solar arrays and radiators, a full Eagle load (300 t). Deliver it to the orbit of Earth or of another planet or large moon.
+  iconRef: build_comm_sats
+  isLocked: true
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: InstallationModule
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 90
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 0
+  buildResources:
+    id_resource_chips: 180
+    id_resource_metal: 180
+    id_resource_silicon: 120
+    id_resource_plastic: 60
+    id_resource_glass: 30
+    id_resource_raremetal: 15
+    id_resource_alloy: 15
+  mass: 300
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: false
+  spaceModuleType: None
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+  facilityOrModuleToInstall: build_datacenter_orbit
 '''
 
 # ---------- facilities.yaml ----------

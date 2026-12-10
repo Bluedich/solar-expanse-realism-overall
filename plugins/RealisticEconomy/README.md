@@ -32,13 +32,14 @@ In reality, propellant is a tiny part of what a launch costs:
 
 1. **Goods at real prices.** Fuel is $400/t, aluminium $2,000/t, electronics $300,000/t, and so on (table
    below). These are set in Realistic Rockets' `resources.yaml`.
-2. **Rockets at real prices.** A Sparrow (Soyuz/Atlas V class) costs $40M, a Falcon 9 $50M to build plus
+2. **Rockets at real prices.** A Sparrow (Atlas V 401 class) costs $75M, a Falcon 9 $50M to build plus
    $15M per reflight. These are the prices of an efficient builder; everyone starts at four times that
    (see "Who pays the listed price" below).
-3. **x = MoneyScale = 2000.** That is how much more a Sparrow launch now costs per tonne than in vanilla
-   ($2,050 → $4.0M per tonne).
-4. **Everything else that costs or earns money is multiplied by 2000**, so your starting money still buys
-   about as many Sparrow launches as in vanilla (about 250).
+3. **x = MoneyScale = 2000.** That is how much more a Sparrow launch cost per tonne than in vanilla when
+   the Sparrow was priced at $40M ($2,050 → $4.0M per tonne). The Sparrow is $75M now (x3,660) and the
+   user kept x at 2000: only the Sparrow got dearer, nothing else moved.
+4. **Everything else that costs or earns money is multiplied by 2000**, so your starting money buys
+   roughly half as many Sparrow launches as in vanilla (about 130 instead of 250).
 
 At ×2000 many values land on realistic figures:
 
@@ -175,7 +176,7 @@ below; the $/t columns use the reference price.
 
 | Rocket | Build | Fee per flight | Propellant, full launch | $/t to orbit | Vanilla $/t | Change | Propellant share |
 |---|---|---|---|---|---|---|---|
-| Sparrow | $40M | — | $112k (280 t) | 4.0M | 2,050 | x1,955 | 0.3 % |
+| Sparrow | $75M | — | $112k (280 t) | 7.5M | 2,050 | x3,660 | 0.15 % |
 | Hawk | $150M | — | $250k (625 t) | 6.0M | 295 | x20,400 | 0.2 % |
 | Falcon | $50M | $15M | $208k (520 t) | 0.76M | 667 | x1,136 | 1.4 % |
 | Eagle | $90M | $18M | $1.8M (4,600 t) | 66k | 263 | x251 | 9 % |
@@ -198,9 +199,15 @@ fuel of reusables.
 
 How these were set:
 
-- **Sparrow and Hawk:** real expendable prices. Soyuz-2 is about $35–80M, Atlas V 551 about $150M.
+- **Sparrow and Hawk:** Western expendable prices from one family. The Hawk is the Atlas V 551, about
+  $150M. The Sparrow is $75M: $7.5M per tonne against the Hawk's $6M, since a smaller rocket costs more
+  per tonne (the user's choice; rejected: $60M, the Hawk's cost per tonne, and $110M, the Atlas V 401's
+  own price). It was $40M, taken from Soyuz-2 ($35–80M). That was the wrong base: Roscosmos already gets
+  its cheap rockets from Improved Stack Assembly and purchasing power, so a Soyuz price as the base
+  counted the Russian discount twice. Roscosmos now pays $86M for a Sparrow and CNSA $111M (see
+  "Purchasing power").
 - **Falcon:** Falcon 9 costs about $50M to build. A reflight costs about $15M: a new upper stage,
-  refurbishment and recovery. Reused, it is about 5× cheaper per tonne than the Sparrow.
+  refurbishment and recovery. Reused, it is about 10× cheaper per tonne than the Sparrow.
 - **Eagle (Super Heavy):** about $90M to build, with an $18M fee per launch. The fee was set when one Eagle
   launch stood for a whole refuelling campaign (45,000 t, propellant half the marginal cost). The user kept
   $18M when Eagle became a single launch: cargo to low orbit costs about what it did, and a fully fuelled
@@ -224,10 +231,10 @@ plugin ("Build rules" in its README), which also makes the same vehicles four ti
 
 | Builder | Sparrow | Hawk | Falcon | Eagle | Iris | Stratos |
 |---|---|---|---|---|---|---|
-| Without Improved Stack Assembly (NASA and ESA at the start) | $160M | $600M | $200M | $360M | $48M | $672M |
-| With it (Roscosmos and CNSA at the start) | $80M | $300M | $100M | $180M | $24M | $336M |
-| Solex without it | $80M | $300M | $100M | $180M | $24M | $336M |
-| Solex with it (as at the start) | **$40M** | $150M | **$50M** | $90M | $12M | $168M |
+| Without Improved Stack Assembly (NASA and ESA at the start) | $300M | $600M | $200M | $360M | $48M | $672M |
+| With it (Roscosmos and CNSA at the start) | $150M | $300M | $100M | $180M | $24M | $336M |
+| Solex without it | $150M | $300M | $100M | $180M | $24M | $336M |
+| Solex with it (as at the start) | **$75M** | $150M | **$50M** | $90M | $12M | $168M |
 
 So the listed, real-world prices are what the efficient builder with the efficient production line pays.
 The gap has a real basis: NASA's own cost model put the development of Falcon 9 at about $4B under
@@ -261,12 +268,13 @@ rockets of that launch (`src\FeeUi.cs`).
 | What | Vanilla | Now |
 |---|---|---|
 | Starting money (new games) | World Government $100M | $200B (the five funded companies start with one month of funding instead, see "Funding") |
-| Contract money rewards | $15k – $1.5B | $30M – $3T |
+| Contract money rewards | $15k – $1.5B | $30M – $3T (÷ the purchasing-power factor) |
 | Facility upkeep (typical) | $10/day | $20,000/day (about $7M a year) |
 | HQ upkeep | $100/day | $200,000/day |
 | Research | $300/day | not scaled: each company's real R&D budget, see "Research" |
-| Colonist income | $0.50 per person per day | $1,000 |
+| Colonist income | $0.50 per person per day | $1,000 (÷ the purchasing-power factor) |
 | Commsat income | income curve | not scaled: real Starlink figures, see below |
+| Observation, navigation, data centres | none (new) | not scaled: real figures, see "Service satellites" |
 | Price of humans | $200 | $400,000 |
 | Fixed monthly costs, overdraft limit | 0 in this game version | scaled if a future version uses them |
 
@@ -284,11 +292,15 @@ One human resource is one person.
 | Build cost | $212M | **$25M** | About 24 satellites at about $1M each. The launch is paid separately. |
 | Capacity | 100 people | **25,000 people** | Starlink had about 9 million subscribers on about 9,000 satellites in 2025: about 1,000 per satellite. |
 | Income | curve, $200k a month for the first unit | **$100 per person per month** | What a subscriber pays (2025 revenue of about $10–12B over about 8 million subscribers, hardware and business customers included). |
-| Market | curve up to 1 million people | full price up to **100 million people**, ceiling of $25B a month at 500 million | Analysts put satellite broadband at 50–200 million subscribers. |
+| Market | curve up to 1 million people | full price up to **50 million people**, ceiling of $12.5B a month at 250 million | Analysts put satellite broadband at 50–200 million subscribers. It was 100 million; the user halved it, because communication satellites dwarfed every other income. |
 | Upkeep | $0 | **$40,000 a day** ($14.6M a year) | Satellites last about 5 years: replacing them and their launch is about $8M a year. Ground stations, network and support are about $6.6M a year. |
 
 A full unit earns $30M a year for $14.6M of upkeep. With a Falcon reflight ($15M) on top of the $25M build,
 it pays for itself in about 2.6 years. A unit with nobody to serve only costs upkeep.
+
+Around Earth every unit earns the full price up to 2,000 units ($30.8B a year after upkeep). After that each
+earns less, and from about 4,750 units ($120B a year, $50.7B after upkeep) one more earns less than its upkeep.
+Halving the market (it was 100 million people) halved these totals and left a unit's own economics unchanged.
 
 How the game uses these (unchanged game logic):
 
@@ -304,8 +316,9 @@ How the game uses these (unchanged game logic):
 - All of a company's satellites around one body are paid together, by people served. The income curve is
   linear up to the market size, so every unit earns the same until then.
 - People with coverage grow up to 10 % faster (vanilla value, unchanged). Only the player's population grows.
-- Off Earth a unit only pays where 25,000 people live: $100 a month is small next to colonist income
-  ($1,000 per person per day).
+- Off Earth subscribers alone only pay where 25,000 people live: $100 a month is small next to colonist income
+  ($1,000 per person per day). Around planets and large moons units also earn relay fees, so a few pay even
+  where nobody lives (see "Service satellites", `[SatelliteMarkets]`).
 
 The satellites come as a cargo module (`module_commsat`, defined by Realistic Rockets) that is built on the
 ground and deployed on delivery to an orbit; the satellite facility can still be built in orbit directly.
@@ -314,6 +327,123 @@ Both cost the same. Solex starts new games with 2 units in Earth orbit (`facilit
 A satellite registers its capacity with its body when it is loaded or placed. Both can happen before the
 periodic scaling pass on the first load after launching the game, so a prefix on
 `CommSatFacility.OnAfterLoadState` and `set_Enabled` sets the descriptor first.
+
+## Service satellites: observation, navigation, orbital data centres (`src\ServiceSats.cs`)
+
+Three more kinds of satellite earn money around Earth (the user's request: an Earth-observation satellite with
+the space telescope, a smaller navigation market, and data centres that fill an Eagle launch). Each unit is one
+full launch of one rocket, so every rocket has a job: navigation 10 t (Sparrow), observation 25 t (Hawk, like
+the 25 t space telescope), communication 20 t (Falcon), data centre 300 t (Eagle). The modules and research
+are in Realistic Rockets; prices, upkeep and income are here, in real dollars like communication satellites.
+
+| Kind (config section) | One unit | Build | Upkeep a year | First unit earns | Ceiling | Best fleet |
+|---|---|---|---|---|---|---|
+| Navigation (`[NavigationSats]`) | ~2 medium-orbit satellites with their stage | $200M | $40M | $200M | $1.5B | ~12 units (24 satellites), $1.2B a year |
+| Observation (`[ObservationSats]`) | a KH-11-class imaging satellite | $750M | $150M | $500M | $2.5B | ~6 units, $1.75B a year |
+| Data centre (`[DataCenters]`) | ~10 MW of AI computing | $500M | $118M | $200M | $200B | ~530 units, $82B a year ($20B after upkeep) |
+
+**Income model.** All of a company's units of one kind around one body are paid together, and each earns less
+than the one before: income(n) = ceiling × (1 − e^(−n × first / ceiling)). A unit is worth adding while the
+next one earns more than its upkeep, up to n = (ceiling / first) × ln(first / upkeep): the "best fleet"
+column (the Earth figures). Income is divided by the company's purchasing-power factor. The game has no income
+for a plain facility, so a postfix on `Facility.GetFinalIncomePerDay` pays it; the balance tooltip shows it as
+"Satellites and data centres".
+
+**Every large body is a market (`[SatelliteMarkets]`, the user's decision).** Satellites earn around Earth and
+around every body at least 400 km in radius: the planets, the large moons and the round mid-size moons (Tethys,
+531 km, and up). Asteroids and small moons (Phobos, Deimos, Enceladus, Mimas...) have no market: units there
+cost upkeep and earn nothing. The market around a body is tied to its population, with one rule for all bodies:
+
+- ceiling = (3 + people ÷ 2,000) × first ÷ ln(first ÷ upkeep), capped at the kind's `MaxIncomePerYear`. With
+  this ceiling the best fleet is exactly 3 units plus one per 2,000 people. "People" = everyone living on the
+  body and in its orbit, every company's. Earth's 8 billion put it at the cap, so Earth is unchanged.
+- **With nobody there, 3 units of each kind pay.** The customers are the agencies and companies exploring the
+  body, paying from Earth for relay, navigation, mapping and computing, as NASA pays for lunar relay and
+  navigation today (its Near Space Network contract with Intuitive Machines is worth up to $4.8B over 10 years;
+  ESA's Moonlight plans 4–5 satellites around the Moon).
+- **Communication satellites** keep the game's subscriber income everywhere (25,000 subscribers a unit). Away from
+  Earth they also earn relay fees on the same model (`[CommSats] RelayFirstUnitIncomePerYear` $30M, the income
+  of a full unit around Earth; `RelayMaxIncomePerYear` $1.5B), paid in the communication-satellite income. Around
+  Earth, subscribers are the market and no relay fee is paid. A postfix on `CommSatFacility.GetFinalIncomePerDay`
+  adds it.
+
+Around one body, before purchasing power and before the trip there (transport can cost more than the satellite):
+
+| Kind | Nobody | 1,000 people | 10,000 | 100,000 | First unit with nobody there: net a year, payback on its build |
+|---|---|---|---|---|---|
+| Navigation | 3 pairs, $0.18B net | 3, $0.21B | 8, $0.48B | 12 (cap), $0.72B | $115M, 1.7 years |
+| Observation | 3, $0.42B net | 3, $0.49B | 6 (cap), $0.85B | 6, $0.85B | $262M, 2.9 years |
+| Data centre | 3, $0.11B net | 3, $0.13B | 8, $0.30B | 53, $1.98B | $65M, 7.6 years |
+| Communication relay | 3, $0.02B net | 3, $0.02B | 8, $0.05B | 35, $0.24B | $12M, 2.1 years (plus subscribers) |
+
+Fully served, each extra person at a body is worth about $122k a year of satellite profit to a company
+(navigation $30k, observation $70k, data centres $19k, relay $3k), a third on top of the $365k a year a
+colonist earns. Each company has its own market around a body, as around Earth. Data centres pay back slowly
+everywhere: their thin margin is the user's earlier decision. Raise `PeoplePerExtraUnit` to make colonies
+matter less, lower it to make them matter more.
+
+**Starting satellites.** The agencies start with their countries' navigation and observation satellites of
+January 2020 (Realistic Rockets, `facility_placements.yaml`, which has the counts and their sources). With the
+defaults above, after purchasing power:
+
+| Company | Navigation pairs | Observation units | Income a year | Upkeep a year | Net | Share of funding |
+|---|---|---|---|---|---|---|
+| NASA | 15 (GPS) | 4 | $2.67B | $1.20B | $1.47B | 9 % |
+| ESA | 11 (Galileo) | 2 | $1.80B | $0.67B | $1.12B | 28 % |
+| CNSA | 14 (BeiDou-3) | 3 | $1.77B | $0.75B | $1.02B | 19 % |
+| Roscosmos | 12 (GLONASS) | 1 | $0.94B | $0.36B | $0.58B | 13 % |
+| Solex | 0 (2 communication units) | 0 | $0.06B | $0.03B | $0.03B | 1 % |
+
+This income stands for money outside the space budgets of the funding table (defence, intelligence, the EU's
+Galileo and Copernicus programmes), which is why it adds to funding instead of replacing part of it. GPS and
+BeiDou are above the best fleet of about 12 pairs: their spares earn less than their upkeep and can be scrapped.
+
+**Descriptions tell the player the best fleet size** (the user's request). A postfix on
+`FacilityBaseDescriptor.Description` adds a paragraph to every satellite's description (module and orbit
+facility), computed from this config and the played company, so it follows any rebalance:
+
+- Observation, navigation, data centres: what the first unit earns and costs in upkeep (after the player's
+  purchasing-power factor), the best fleet size and what it earns, and how many the player already has in Earth
+  orbit with what the next one would earn.
+- Communication satellites: people served per unit, the income and upkeep of a unit, the number of units at the
+  full price (MarketSize ÷ Capacity) and the number after which one more earns less than its upkeep.
+- Space telescope: no income; each studies one body at a time, so more only help to observe several targets.
+
+**Module link repair.** A module deploys the facility named in its `facilityOrModuleToInstall`. Teddit resolves
+that name when it creates the module, so a module listed before its (also new) facility would deploy nothing
+(the build list then shows it with the plain module badge instead of the orbital-facility one). Realistic
+Rockets lists the facilities first; the plugin also sets a missing link itself and logs
+`<kind>: <module> had no facility to install; linked to <facility>.`
+
+**Where the numbers come from** (estimates; the config descriptions carry the same reasoning):
+
+- **Navigation:** a Soyuz-Fregat carries two Galileo satellites (about 0.7 t and $45M each); a GPS III is about
+  4 t and $500M. Two satellites plus the stage to medium orbit fit 10 t to low orbit. Navigation is paid by
+  governments, not users: GPS costs the US about $1.5–2B a year, Galileo the EU about €1.2B. Upkeep: the pair
+  and its Sparrow replaced every 12 years (about $23M a year) plus the control segment (about $17M). With these
+  numbers the best constellation is 24 satellites, the size of a real one.
+- **Observation:** the KH-11 reconnaissance satellites are 17–20 t, carry a Hubble-sized 2.4 m mirror and flew
+  on the Delta IV Heavy; unit estimates start at $0.6–0.7B. The commercial Earth-observation market was about
+  $5.4B in 2024, mostly defence, and the US intelligence contract with Maxar alone is worth up to $3.24B over
+  10 years. Upkeep: replacement every 10 years with its Hawk (about $90M a year) plus ground stations and image
+  analysts (about $60M).
+- **Data centres:** 300 t carries about 10 MW of computing with its solar arrays and radiators (30 t per MW; the
+  EU's ASCEND study had 40 t per MW, Starcloud's first satellite far more). Computing hardware costs about $30M
+  per MW, power, radiators and bus about $20M. An H100-class GPU rents for about $2 an hour and draws about 1 kW
+  with its share of the facility: about $20M per MW a year. AI chips are outclassed within about 3 years (a new
+  generation every year or two), hence $100M a year to replace the computing hardware, plus $7M to relaunch and
+  $11M of operations: $118M, about 60 % of what a unit earns. The ceiling is the AI compute market, hundreds of
+  billions a year by the late 2020s.
+- **Data centres, the user's rebalance:** first ×10 the market (ceiling $20B → $200B) with a worse margin
+  (upkeep $75M → $118M: 5-year hardware life → 3). A first unit's margin falls from 62 % to 41 % and its
+  payback from 4.2 to 6.3 years; the best fleet grows from about 100 to 530 units, its income from $12.5B to
+  $82B a year and its profit from $5.2B to $20B (a 24 % margin instead of 41 %). That is the largest income in
+  the game after communication satellites ($51B at best), and about 9× Solex's funding, but it takes about $275B
+  of data centres and 530 Eagle launches to get there.
+
+**Balance.** Payback of a first unit, Solex prices, launch included: navigation about 2 years, observation 3,
+data centre 6. Agencies without Improved Stack Assembly pay 4× for the rocket, so a navigation pair on a
+$300M Sparrow takes about 3.5 years. AI companies do not build them (the AI only builds for contracts).
 
 ## Funding
 
@@ -376,9 +506,19 @@ factor.**
 - **Not reduced:** the research fee, which is already an amount in international dollars, and materials, fuel
   and people bought on the market, which trade at world prices. A build's materials are counted at full
   price, and only the rest of its total is divided.
-- **Not changed:** every income (funding, contracts, communication satellites, colonists, sales).
-- A Sparrow for Roscosmos with Improved Stack Assembly: $80M ÷ 1.75 = $46M. A $500M probe: $286M.
-- The prices and upkeep shown in the game are the reduced ones.
+- **Incomes reduced too:** communication-satellite income and colonist income are divided by the same factor
+  (the user's decision). A company's constellation serves its own country first, and its colonists are its
+  own nationals: a subscriber in Russia or China pays less in dollars than one in the United States. So a
+  full satellite unit earns $30M a year for NASA and Solex, $27.3M for ESA, $22.2M for CNSA and $17.1M for
+  Roscosmos. Its upkeep is divided as well, so the margin stays the same share of income (about 51 %); before
+  this, the cheaper upkeep alone made a unit earn Roscosmos more than Solex.
+- **Contract rewards and the other satellites are reduced too** (the user's decision, after the incomes
+  above): an agency's contracts are paid at home prices, and observation and navigation satellites and
+  orbital data centres sell to their own country first (see "Service satellites"). A $300M reward pays
+  Roscosmos $171M. The reward is divided at payout and in both contract windows, where it is scaled anyway.
+- **Not changed:** funding and sales on the market.
+- A Sparrow for Roscosmos with Improved Stack Assembly: $150M ÷ 1.75 = $86M. A $500M probe: $286M.
+- The prices, upkeep and incomes shown in the game are the reduced ones.
 - **Player only**, like funding: the factor applied is the played company's, and AI companies have infinite
   money anyway. The values are set again when another company is played.
 
@@ -579,7 +719,7 @@ custom designs are priced consistently, and the hull carries the rest of the shi
    vanilla, and about 20× with the nuclear launchers. That is the "Starship effect". If the late game
    feels too easy, raise the fees.
 2. **The Hawk goes up x20,400.** Its vanilla 200-tonne payload was the unrealistic part. It is now a real
-   heavy expendable at about 1.5× the Sparrow's cost per tonne (Atlas V 551 vs Soyuz).
+   heavy expendable at about 0.8× the Sparrow's cost per tonne (Atlas V 551 vs a 401-class rocket).
 3. **Build costs include money even when you mined the materials yourself.** That money stands for labour
    and equipment. Set `BuildCostScale` to `0` to go back to vanilla totals.
 4. **Humans are priced like a service.** Colonist income is scaled, so their price is too.
@@ -614,8 +754,16 @@ existing values when defaults change, so the file was updated by hand for the ×
 | `[CommSats] BuildCost` | 25000000 | Total build cost of one unit (module or satellite facility). |
 | `[CommSats] Capacity` | 25000 | People one unit serves. |
 | `[CommSats] IncomePerHumanPerMonth` | 100 | Monthly income per person served. |
-| `[CommSats] MarketSize` | 100000000 | People served at the full price, per company and body. Income stops growing at 5× this. |
+| `[CommSats] MarketSize` | 50000000 | People served at the full price, per company and body. Income stops growing at 5× this. |
 | `[CommSats] UpkeepPerDay` | 40000 | Upkeep of one unit in orbit. |
+| `[ObservationSats]`, `[NavigationSats]`, `[DataCenters]` `Enabled` | true | Real prices and an income around Earth for that kind ("Service satellites"). false = 2000 × the YAML values and no income. |
+| same sections: `BuildCost`, `UpkeepPerDay` | see "Service satellites" | Total build cost of one unit (module or orbit facility); upkeep of one unit in orbit. |
+| same sections: `FirstUnitIncomePerYear`, `MaxIncomePerYear` | see "Service satellites" | What the first unit earns a year, and the ceiling of a company's income from that kind around one body: Earth's market (0 = none). |
+| `[SatelliteMarkets] Enabled` | true | Satellites earn around every body of `MinBodyRadiusKm` or more, tied to its population. false = observation, navigation and data centres around Earth only, no relay fees. |
+| `[SatelliteMarkets] MinBodyRadiusKm` | 400 | Smallest body with a market. |
+| `[SatelliteMarkets] UnitsWithNobody` | 3 | Units of each kind worth having where nobody lives. |
+| `[SatelliteMarkets] PeoplePerExtraUnit` | 2000 | People on a body (and in its orbit) for each further unit worth having. 0 = no population effect. |
+| `[CommSats] RelayFirstUnitIncomePerYear`, `RelayMaxIncomePerYear` | 30000000, 1500000000 | Relay fees of communication satellites away from Earth. |
 | `[Facilities] BuildTotals` | probes and space telescopes at 500000000 | `id: dollars, ...` Total build cost of a facility or module instead of MoneyScale × vanilla. |
 | `[PPP] Enabled` | true | Divide the player's money costs by its company's factor. |
 | `[PPP] Factors` | `Roscosmos: 1.75, CNSA: 1.35, ESA: 1.1` | `company: factor, ...` Companies not listed pay full price. |
@@ -648,7 +796,8 @@ existing values when defaults change, so the file was updated by hand for the ×
 - **Negative amounts** (a monthly deficit) are abbreviated like positive ones. The game printed them in
   full through a 32-bit integer, which overflowed below −$2.1B.
 - **Income rows in the balance tooltip** (funding, communication satellites, colonists, other) use the
-  short format ("$1.52B") like the expense rows. The game printed them as raw integers.
+  short format ("$1.52B") like the expense rows. The game printed them as raw integers. The game's "Other"
+  row is split into "Funding", "Satellites and data centres" (the service satellites) and what is left.
 - **Market offers** show the price per unit in the short format ("20M") instead of a raw integer
   (postfix on `OfferUIRow.SetData`), and amounts of 100,000 t or more in the same format ("18.8M").
 - **Diagnostics:** the monthly balance breakdown is written to `LogOutput.log` (at most once a minute),
@@ -680,6 +829,8 @@ existing values when defaults change, so the file was updated by hand for the ×
 - Transpilers on `Contract.GiveRewards`, `ContractWindowInfo.SetData`,
   `PopUpWindowYesNo.ForContractSetRewards` (rewards) and `ResourcePrice.ToStringTranslation` (cost text).
 - Prefix on `MyExtensions.ToPostfixString(float, ...)`: negative numbers.
+- Postfix on `Facility.GetFinalIncomePerDay` (the base method, which returns zero; the communication satellite
+  overrides it): income of the service satellites, added to the "other" income.
 - Purchasing power has no hook: the periodic scaling pass writes the reduced values (build money, upkeep)
   for the played company, and `Econ.LaunchFee` divides the fee. The same pass writes the research fee and the
   laboratory sizes. A value is written again when its target changes (another company played).

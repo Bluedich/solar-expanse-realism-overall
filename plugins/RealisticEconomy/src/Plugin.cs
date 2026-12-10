@@ -5,8 +5,9 @@
 //     Realistic Rockets (resources.yaml).
 //   - Rockets cost what real rockets cost (config section [LaunchVehicles]); reusable rockets also pay a
 //     per-flight refurbishment fee when they launch (the game has no per-flight cost otherwise).
-//   - A Sparrow launch thus costs ~MoneyScale (x = 2000) times its vanilla price per tonne, so every
-//     other money amount is multiplied by the same x to keep vanilla's balance:
+//   - A launch thus costs thousands of times its vanilla price per tonne (x = MoneyScale = 2000 was the
+//     Sparrow's factor at $40M; it is $75M now and x stayed), so every other money amount is multiplied
+//     by the same x to keep vanilla's balance:
 //
 //   x applied to                          how
 //   ------------------------------------  ------------------------------------------------------------
@@ -85,13 +86,15 @@ namespace RealisticEconomy
         // Reusable rockets also pay perFlightFee on every launch (refurbishment, expended parts, operations).
         private static readonly string[][] DefaultLvCosts =
         {
-            new[] { "id_Rocket_RocketType1", "40000000, 0",
-                "Sparrow, expendable (Soyuz-2 / Atlas V 401 class, real $35-80M). Each launch: + 280 t of fuel ($112k). ~$4M per tonne." },
+            new[] { "id_Rocket_RocketType1", "75000000, 0",
+                "Sparrow, expendable medium, priced as a Western rocket next to the Hawk (Atlas V 401 ~$110M for the " +
+                "old contractors; Soyuz-2 at $35-80M is what Roscosmos pays after its own discounts, not the base). " +
+                "Each launch: + 280 t of fuel ($112k). ~$7.5M per tonne." },
             new[] { "id_Rocket_RocketType7", "150000000, 0",
                 "Hawk, expendable heavy (Atlas V 551 ~$150M, Delta IV Heavy ~$350M). ~$6M per tonne." },
             new[] { "id_Rocket_RocketType3", "50000000, 15000000",
                 "Falcon, reusable (Falcon 9: ~$50M to build; ~$15M per reflight for a new upper stage, refurbishment and " +
-                "recovery). Reused: ~$0.76M per tonne, ~5x cheaper than Sparrow." },
+                "recovery). Reused: ~$0.76M per tonne, ~10x cheaper than Sparrow." },
             new[] { "id_Rocket_RocketType4", "90000000, 18000000",
                 "Eagle, reusable super-heavy booster (Super Heavy). One launch is one Starship launch: 300 t (a Stratos with 150 t of " +
                 "cargo) for an $18M fee + $1.8M of propellant, ~$132k per tonne of cargo. A fully fuelled Stratos takes about nine " +
@@ -120,7 +123,7 @@ namespace RealisticEconomy
             Enabled = Config.Bind("General", "Enabled", true,
                 "Turn the plugin on or off (restart the game after changing). Saves made with it on expect it on.");
             MoneyScale = Config.Bind("General", "MoneyScale", 2000f,
-                "x: how many times more a launch costs than in vanilla (a Sparrow at real prices is ~2000x per tonne). " +
+                "x: how many times more a launch costs than in vanilla (set when the Sparrow cost $40M, ~2000x vanilla per tonne; kept at 2000 now that it costs $75M). " +
                 "Every other money amount (contract rewards, starting money, upkeep, research cost, fixed costs, colonist " +
                 "income, overdraft limit, build costs) is multiplied by this so the game stays as hard as vanilla. " +
                 "Communication satellites are the exception: they use real prices ([CommSats]). " +
@@ -167,13 +170,17 @@ namespace RealisticEconomy
                 "in 2025, so 24 satellites serve about 25,000. Vanilla: 100.");
             CommSatIncome = Config.Bind("CommSats", "IncomePerHumanPerMonth", 100f,
                 "Monthly income per person served (a subscriber pays about $100 a month, all revenue included).");
-            CommSatMarket = Config.Bind("CommSats", "MarketSize", 100000000f,
-                "People one company can serve around one body at the full price (100 million subscribers). " +
+            CommSatMarket = Config.Bind("CommSats", "MarketSize", 50000000f,
+                "People one company can serve around one body at the full price (50 million subscribers: half the " +
+                "analysts' 100 million, the user's decision, so the constellation earns half as much at most). " +
                 "Beyond it each extra subscriber pays less, and income stops growing at 5x this size " +
                 "(2.5x the income).");
             CommSatUpkeep = Config.Bind("CommSats", "UpkeepPerDay", 40000f,
                 "Upkeep of one unit per day ($14.6M a year): replacing the satellites and their launch every 5 years " +
                 "(about $8M a year) plus ground stations, network and support (about $6.6M a year).");
+
+            // Earth-observation and navigation satellites, orbital data centres (ServiceSats.cs).
+            ServiceSats.Bind(Config);
 
             foreach (string[] d in DefaultLvCosts)
             {
@@ -197,8 +204,9 @@ namespace RealisticEconomy
             PppEnabled = Config.Bind("PPP", "Enabled", true,
                 "Purchasing power: the player's company pays every money cost divided by its factor below (the money part " +
                 "of build costs, upkeep, per-flight fees). Not reduced: the research fee ([Research] CostPerYear is already " +
-                "in international dollars) and materials, fuel and people bought on the market. Incomes (funding, " +
-                "contracts, satellites, colonists) are not changed.");
+                "in international dollars) and materials, fuel and people bought on the market. Contract rewards and the " +
+                "income of satellites, data centres and colonists are divided by the same factor (a company works for its " +
+                "own country first, at home prices). Funding and market sales are not changed.");
             PppFactors = Config.Bind("PPP", "Factors", "Roscosmos: 1.75, CNSA: 1.35, ESA: 1.1",
                 "company id: factor, ... Half the effect of the economy-wide 2020 purchasing-power factors (Russia 2.5, " +
                 "China 1.7, euro area 1.2): the midpoint between 1 and the factor, because wages follow purchasing power " +
@@ -270,7 +278,8 @@ namespace RealisticEconomy
                                typeof(FundingTooltipPatch), typeof(OfferPriceTextPatch),
                                typeof(LaunchFeeTooltipPatch), typeof(LaunchFeePlannerPatch), typeof(ResearchSpeedPatch),
                                typeof(CompanyScreenPatch), typeof(WorldMarketOffersPatch), typeof(WorldMarketPricePatch),
-                               typeof(OfferAmountTextPatch) };
+                               typeof(OfferAmountTextPatch), typeof(ServiceSatIncomePatch), typeof(SatelliteDescriptionPatch),
+                               typeof(CommSatRelayIncomePatch) };
             foreach (Type p in patches)
             {
                 try { h.PatchAll(p); }
@@ -279,6 +288,7 @@ namespace RealisticEconomy
             Log.LogInfo(Name + " " + Version + " loaded, MoneyScale = " + MoneyScale.Value.ToString(CultureInfo.InvariantCulture) +
                 ", VehicleBuildCostScale = " + VehicleBuildCostScale.Value.ToString(CultureInfo.InvariantCulture) +
                 ", PPP " + (PppEnabled.Value ? PppFactors.Value : "off"));
+            ServiceSats.LogSettings();
         }
 
         private static double[] ParseLv(string id, string s)
@@ -715,7 +725,9 @@ namespace RealisticEconomy
 
                 // Income of all of a company's satellites around one body, per month, by people served: the full
                 // price up to the market size, then a smooth slowdown to a ceiling at 5x the market size.
-                float p = Plugin.CommSatIncome.Value, m = Math.Max(1f, Plugin.CommSatMarket.Value);
+                // The price is divided by the purchasing-power factor: a constellation serves its own country first,
+                // where a subscriber pays less in dollars.
+                float p = (float)(Plugin.CommSatIncome.Value / ppp), m = Math.Max(1f, Plugin.CommSatMarket.Value);
                 Keyframe[] want =
                 {
                     new Keyframe(0f, 0f, p, p),
@@ -750,6 +762,45 @@ namespace RealisticEconomy
             return true;
         }
 
+        // Earth-observation and navigation satellites, orbital data centres (ServiceSats.cs): real build cost and
+        // upkeep instead of MoneyScale x vanilla. Their income is paid by ServiceSatIncomePatch.
+        internal static bool ApplyServiceSat(object o)
+        {
+            if (o == null || !Resolve()) return false;
+            string rawId = IdOf(o);
+            bool module;
+            SatKind kind = ServiceSats.Find(rawId, out module);
+            if (kind == null) return false;
+            string id = "Facility " + rawId;
+            int before = changes;
+            if (module) LinkModule(o, kind);
+            BuildToTotal(fFacPrice.GetValue(o), kind.BuildCost.Value, id + ".buildCost");
+            // The module is only the crate; the upkeep is paid once the unit works in orbit.
+            double upkeep = module ? 0.0 : kind.UpkeepPerDay.Value / ppp;
+            Scale(o, fFacMaint, delegate (double v) { return upkeep; }, id);
+            if (changes > before)
+                Plugin.Log.LogInfo(kind.Label + " (" + rawId + "): build " + Fmt(kind.BuildCost.Value) +
+                    (module ? "" : ", upkeep " + Fmt(upkeep) + "/day") + ".");
+            return true;
+        }
+
+        // A module deploys the facility in its facilityOrModuleToInstall when delivered to an orbit. Teddit resolves that
+        // name when it creates the module, so a module listed before its (also new) facility ends up with none: it would
+        // deploy nothing, and the build list shows it with the plain module badge. Set the link here if it is missing.
+        private static FieldInfo fInstall;
+        private static void LinkModule(object module, SatKind kind)
+        {
+            if (fInstall == null) fInstall = AccessTools.Field(typeof(Data.ScriptableObject.SpaceModuleDescriptor), "facilityOrModuleToInstall");
+            if (fInstall == null || !(module is Data.ScriptableObject.SpaceModuleDescriptor) || fInstall.GetValue(module) != null) return;
+            foreach (UnityEngine.Object f in All(tFacility))
+            {
+                if (IdOf(f) != kind.FacilityId) continue;
+                fInstall.SetValue(module, f);
+                Plugin.Log.LogInfo(kind.Label + ": " + IdOf(module) + " had no facility to install; linked to " + kind.FacilityId + ".");
+                return;
+            }
+        }
+
         private static UnityEngine.Object[] All(Type t)
         {
             return t == null ? new UnityEngine.Object[0] : Resources.FindObjectsOfTypeAll(t);
@@ -769,7 +820,7 @@ namespace RealisticEconomy
                 {
                     loggedPpp = ppp;
                     Plugin.Log.LogInfo("Purchasing power: " + player.ID + " pays money costs divided by " + Fmt(ppp) +
-                        (ppp == 1.0 ? " (no reduction)." : " (builds, upkeep, fees; not research or market purchases)."));
+                        (ppp == 1.0 ? " (no reduction)." : " (builds, upkeep, fees; not research or market purchases); contract rewards and satellite, data-centre and colonist income are divided by it too."));
                 }
                 labSize = ResearchRules.Size(player);
                 double researchPerDay = ResearchRules.CostPerDay(player);
@@ -791,7 +842,7 @@ namespace RealisticEconomy
                 foreach (UnityEngine.Object o in All(tFacility))
                 {
                     string id = "Facility " + IdOf(o);
-                    if (ApplyCommSat(o)) continue;
+                    if (ApplyCommSat(o) || ApplyServiceSat(o)) continue;
                     object fp = fFacPrice.GetValue(o);
                     double facTotal;
                     if (!buildTotals.TryGetValue(IdOf(o), out facTotal)) facTotal = TotalFactor * VanillaValue(IdOf(o), fp);
@@ -856,7 +907,9 @@ namespace RealisticEconomy
                     double research = researchPerDay;
                     if (research > 0) Scale(o, fResearchCost, delegate (double v) { return research; }, "Economic");
                     else ScaleBy(o, fResearchCost, "Economic");
-                    ScaleBy(o, fHumanIncome, "Economic");
+                    // Colonist income is divided by the purchasing-power factor, like money costs: the colonists
+                    // are the company's own nationals and earn at home prices.
+                    ScaleCost(o, fHumanIncome, "Economic");
                 }
                 foreach (UnityEngine.Object o in All(tEconomySystem)) ScaleCost(o, fConstCosts, "EconomySystem");
                 foreach (UnityEngine.Object o in All(tMoney)) ScaleBy(o, fMaxDebit, "MoneyController " + CompanyIdOf(o));
@@ -933,8 +986,10 @@ namespace RealisticEconomy
         }
 
         // Called by the reward transpilers.
-        public static double ScaleRewardD(double v) { return v * X; }
-        public static float ScaleRewardF(float v) { return (float)(v * X); }
+        // Contract rewards: x MoneyScale, then divided by the player's purchasing-power factor, like its other incomes
+        // (an agency's contracts are paid at home prices).
+        public static double ScaleRewardD(double v) { return v * X / ppp; }
+        public static float ScaleRewardF(float v) { return (float)(v * X / ppp); }
 
         // Called by the build-cost text transpiler: "$4.1M" like the rest of the UI instead of "$ 4100000".
         public static string FormatMoney(double v)
@@ -1378,6 +1433,9 @@ namespace RealisticEconomy
                 Funding.ShownValid = true;
 
                 Manager.GameManager gm = Manager.GameManager.Instance;
+                // The service satellites are paid in the "other" income; the tooltip gives them their own row.
+                try { ServiceSats.ShownMonthly = gm != null ? ServiceSats.MonthlyFor(gm.Player) : 0; }
+                catch (Exception) { ServiceSats.ShownMonthly = 0; }
                 double monthly = gm != null ? Funding.PerDay(gm.Player) * 30.0 : 0;
                 if (monthly == 0) return;
                 fOther.SetValue(incomes, other + monthly);
@@ -1439,18 +1497,22 @@ namespace RealisticEconomy
                 // use the short format ("$1.54B"). Use the short format for every income row.
                 Reformat(rows, "CommSat", Funding.ShownCommSat);
                 Reformat(rows, "Colonists", Funding.ShownColonists);
-                if (Funding.ShownFunding == 0)
-                {
-                    Reformat(rows, "Other", Funding.ShownOther);
-                    return;
-                }
+                // The "Other" row holds the funding and the service satellites' income (ServiceSats.cs): split it into
+                // "Funding", "Satellites and data centres" and what is left.
+                double services = Math.Max(0.0, Math.Min(ServiceSats.ShownMonthly, Funding.ShownOther));
+                double rest = Funding.ShownOther - services;
                 string otherLabel = Bullet + Language.LEManager.Get("UIManager.UpkeepAndIncome.Other", null);
                 for (int i = 0; i < rows.Count; i++)
                 {
                     if (rows[i].Item1 != otherLabel) continue;
-                    rows[i] = new ValueTuple<string, string>(Bullet + "Funding", Money(Funding.ShownFunding));
-                    if (Math.Abs(Funding.ShownOther) >= 1.0)
-                        rows.Insert(i + 1, new ValueTuple<string, string>(otherLabel, Money(Funding.ShownOther)));
+                    rows.RemoveAt(i);
+                    int at = i;
+                    if (Funding.ShownFunding != 0)
+                        rows.Insert(at++, new ValueTuple<string, string>(Bullet + "Funding", Money(Funding.ShownFunding)));
+                    if (services >= 1.0)
+                        rows.Insert(at++, new ValueTuple<string, string>(Bullet + "Satellites and data centres", Money(services)));
+                    if (Math.Abs(rest) >= 1.0)
+                        rows.Insert(at++, new ValueTuple<string, string>(otherLabel, Money(rest)));
                     break;
                 }
             }

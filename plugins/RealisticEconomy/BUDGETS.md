@@ -67,7 +67,8 @@ Billions of 2020 dollars a year, only the spending that is in the game's scope.
    midpoint between 1 and its PPP factor (`[PPP] Factors`: Roscosmos 1.75, CNSA 1.35, ESA 1.1). The full
    factors (2.5, 1.7, 1.2) were tried first and made Roscosmos the richest company in launch terms.
    Not reduced: the research fee (already in international dollars) and materials bought on the market.
-   Incomes (satellites, colonists, contracts) are unchanged. A laboratory's build cost is reduced (it is a
+   Contract rewards and satellite, data-centre and colonist income are divided by the same factor (a company
+   works for its own country first, at home prices); funding and market sales are unchanged. A laboratory's build cost is reduced (it is a
    building); its upkeep is not, because it is derived from the research fee.
 4. **Research cost = the R&D column**, charged while a research runs, and funded by the same amount.
 5. **Research speed follows research points (R&D × efficiency), with Solex as the reference**: Solex keeps
