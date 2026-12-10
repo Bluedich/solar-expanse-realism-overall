@@ -13,6 +13,8 @@
 //      completed it get the new ones.
 //   4. Company bonus: Solex pays half and builds twice as fast on top of that. It is multiplied into the
 //      game's own bonus, which only adds percentages (two -50 % would make things free).
+//   5. Buying a queued vehicle's materials (Ctrl+click): the shortfall is counted from the whole tonnes the
+//      production queue checks, so fractional recipes (0.2 t of chips) no longer leave a build stuck.
 //
 // How the game uses a bonus (BonusController.GetBonus): cost and time are multiplied by
 // (100 - sum of the bonus percentages) / 100. Written for C# 5 (.NET Framework csc.exe).
@@ -95,7 +97,7 @@ namespace RealisticSpacecraft
 
         internal static List<Type> PatchTypes()
         {
-            List<Type> t = new List<Type>();
+            List<Type> t = new List<Type> { typeof(QueueShortfallPatch) };
             if (CompanyBonus.Count > 0) t.Add(typeof(CompanyBuildBonusPatch));
             if (TimeScale != 1f && !scaleTurnaround) t.Add(typeof(TurnaroundPatch));
             return t;
@@ -388,6 +390,87 @@ namespace RealisticSpacecraft
             if (!(__1 is Data.ScriptableObject.LaunchVehicleType) && !(__1 is Data.ScriptableObject.SpacecraftType)) return;
             float[] f = BuildRules.FactorsOf(__instance);
             if (f != null) __result *= cost ? f[0] : f[1];
+        }
+    }
+
+    // What a queued launch vehicle or spacecraft still needs at its build site: Ctrl+click on its row buys it on the
+    // market, Shift+click carries it there, and the row's tooltip shows it. The production queue
+    // (ObjectInfoData.AddToProductionFromQuery) rounds each material of the build up to whole tonnes before it checks
+    // the stock; this helper subtracts the stock first and rounds what is left. With fractional recipes (a Centaur
+    // needs 0.2 t of chips) a stock between the two (0.6 t) is enough here and too little for the queue: Ctrl+click
+    // buys nothing and the build never starts. Count the shortfall from the rounded amounts, as the queue does.
+    // (UIRowRocket is named by string: typing it needs a reference to LeanPool.)
+    [HarmonyPatch]
+    internal static class QueueShortfallPatch
+    {
+        private static MethodInfo original;
+        private static bool failed;
+        private static readonly HashSet<string> logged = new HashSet<string>();
+
+        private static MethodBase TargetMethod()
+        {
+            original = AccessTools.Method(AccessTools.TypeByName("Game.UI.Windows.Elements.ObjectInfoElements.UIRowRocket"),
+                "GetResourcePriceAndObjectInfoForSpacecraftToConstructNotYetPay");
+            if (original == null)
+                Plugin.Log.LogWarning("Queued vehicle shortfall: UIRowRocket.GetResourcePriceAndObjectInfoForSpacecraftToConstructNotYetPay " +
+                    "not found (game updated?); Ctrl+click buys keep the vanilla amounts.");
+            return original;
+        }
+
+        // __0: the planet below instead of the orbit (orbital builds); __1: subtract what is already there.
+        private static void Postfix(object __instance, bool __0, bool __1,
+            ref ValueTuple<Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice, Game.Info.ObjectInfo> __result)
+        {
+            if (!__1 || failed || original == null || __result.Item1 == null || __result.Item2 == null) return;
+            try
+            {
+                // The same call without the stock subtracted: the whole tonnes the queue checks.
+                ValueTuple<Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice, Game.Info.ObjectInfo> full =
+                    (ValueTuple<Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice, Game.Info.ObjectInfo>)
+                    original.Invoke(__instance, new object[] { __0, false });
+                if (full.Item1 == null || full.Item2 != __result.Item2) return;
+                Manager.GameManager gm = Manager.GameManager.Instance;
+                Game.ObjectInfoDataScripts.ObjectInfoData stock = gm != null && gm.Player != null ? __result.Item2.GetObjectInfoData(gm.Player) : null;
+                if (stock == null) return;
+
+                Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice missing =
+                    new Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice(full.Item1); // copies each entry
+                foreach (Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePriceOne one in missing.ListResources)
+                {
+                    double need = one.Price;
+                    double left = need - Math.Min(need, stock.CheckResourcesInterface(one.ResourceDefinition)); // as vanilla
+                    one.Price = left < 1e-6 ? 0.0 : left; // the queue accepts a stock 1e-7 short
+                }
+                missing.CeilToInt();
+                Report(__result.Item1, missing, __result.Item2);
+                __result = new ValueTuple<Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice, Game.Info.ObjectInfo>(missing, __result.Item2);
+            }
+            catch (Exception e)
+            {
+                failed = true;
+                Plugin.Log.LogError("Queued vehicle shortfall: correction failed, the vanilla amounts are used (logged once): " + e);
+            }
+        }
+
+        // Logs each new correction once (the tooltip calls this every frame).
+        private static void Report(Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice vanilla,
+            Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice mine, Game.Info.ObjectInfo where)
+        {
+            Dictionary<object, double> before = new Dictionary<object, double>();
+            foreach (Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePriceOne one in vanilla.ListResources)
+                if (one.ResourceDefinition != null) before[one.ResourceDefinition] = one.Price;
+            List<string> changed = new List<string>();
+            foreach (Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePriceOne one in mine.ListResources)
+            {
+                double b;
+                if (one.ResourceDefinition == null || !before.TryGetValue(one.ResourceDefinition, out b) || Math.Abs(b - one.Price) < 1e-9) continue;
+                changed.Add((one.ResourceDefinition.ID ?? "?").Replace("id_resource_", "") + " " +
+                    b.ToString("0.###", CultureInfo.InvariantCulture) + " -> " + one.Price.ToString("0.###", CultureInfo.InvariantCulture) + " t");
+            }
+            if (changed.Count == 0) return;
+            string msg = "Queued vehicle at " + where.ObjectName + ": still needed, counted in whole tonnes as the production queue does: " +
+                string.Join(", ", changed.ToArray()) + ".";
+            if (logged.Count < 200 && logged.Add(msg)) Plugin.Log.LogInfo(msg);
         }
     }
 

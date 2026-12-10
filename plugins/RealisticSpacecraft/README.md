@@ -289,6 +289,17 @@ stage every few days, while an Ariane 5, an Atlas V or an SLS core takes one to 
   would add up to free. It applies whether Solex is the player or an AI.
 - **The discounts apply to the whole price**, materials included: that is how the game applies a build-cost
   bonus. Solex with the research therefore needs the real amounts (a Sparrow: 40 t of metal).
+- **The game rounds each material of a build up to whole tonnes.** A Centaur (alloy 0.6, plastic 0.3,
+  chips 0.2 t for Solex with the research) takes 1 t of each when it starts. Vanilla recipes are whole tonnes,
+  so vanilla never noticed that two of its own functions disagree about this. The production queue rounds the
+  amounts first and then checks the stock (`ObjectInfoData.AddToProductionFromQuery`). The helper behind
+  Ctrl+click (buy on the market), Shift+click (deliver) and the row's tooltip subtracts the stock first and
+  rounds what is left (`UIRowRocket.GetResourcePriceAndObjectInfoForSpacecraftToConstructNotYetPay`). With
+  0.6 t of chips in stock, the queue wants 1 t but the helper finds nothing missing: Ctrl+click bought nothing
+  (`ok BuyOnMarket` in Player.log) and the Centaur stayed "awaiting resources" for good. A postfix
+  (`QueueShortfallPatch`) recomputes the shortfall from the rounded amounts, so Ctrl+click buys up to what the
+  queue checks (0.4 t short of 1 t: it buys 1 t). Each new correction is logged once ("Queued vehicle at …").
+  The rounding itself is vanilla and stays: it costs at most one tonne per material per build.
 
 ## 8. Cyclical missions deliver modules
 
