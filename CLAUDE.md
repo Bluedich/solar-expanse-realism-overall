@@ -144,6 +144,10 @@ look for in the logs:
   (`research_lv_main2`, Eagle). Solex starts with the first only. Superheavy Launch gates the rest of the
   reusable line (Improved Reusable Rockets, Modular Rocket Construction, and so Condor).
 
+- **Contracts ask for the end result, not the way:** objectives that prescribe research, a vehicle to build or
+  equipment to deliver first are removed (Lunar Landing keeps "crew to Luna" and "crew back to Earth"). Table
+  and exceptions in the SolexOnlyReusables README; `src/ContractObjectives.cs`.
+
 ## Git
 
 - Remote `origin` is the GitHub backup (`Bluedich/solar-expanse-realism-overall`). Branch off `main` for new work, and commit and push only when asked.

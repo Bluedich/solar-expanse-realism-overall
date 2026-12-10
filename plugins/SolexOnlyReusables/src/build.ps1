@@ -27,6 +27,7 @@ $csc     = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     "$src\StationRules.cs" `
     "$src\EarthStart.cs" `
     "$src\CyclicalMissions.cs" `
-    "$src\ContractRules.cs"
+    "$src\ContractRules.cs" `
+    "$src\ContractObjectives.cs"
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 Write-Host "Built $out"

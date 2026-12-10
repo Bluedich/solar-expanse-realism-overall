@@ -67,6 +67,7 @@ namespace SolexOnlyReusables
         internal static ConfigEntry<int> StartSupplyDays;
         internal static ConfigEntry<bool> CyclicalFromStart;
         internal static ConfigEntry<bool> RemoveSpaceDock;
+        internal static ConfigEntry<bool> ResultObjectivesOnly;
         internal static ConfigEntry<bool> DebugEnabled;
         internal static ConfigEntry<double> DebugStartMoney;
         internal static ConfigEntry<bool> DebugHiddenResearch;
@@ -177,6 +178,11 @@ namespace SolexOnlyReusables
                 "moves on; one that completed it is not touched. Its money reward is dropped. false = vanilla chain (restart " +
                 "the game after changing it); keep [Missions] CyclicalFromStart on while this is on, since Space Dock was the " +
                 "only source of cyclical missions.");
+
+            ResultObjectivesOnly = Config.Bind("Contracts", "ResultObjectivesOnly", true,
+                "Contracts ask only for their end result: the objectives that prescribe the way (research this, build that " +
+                "rocket or ship, deliver the equipment first) are removed, e.g. Lunar Landing keeps 'land a crew on Luna' and " +
+                "'bring it back'. Applies to saves too. false = vanilla objectives (restart the game after changing it).");
 
             DebugEnabled = Config.Bind("DebugAgency", "Enabled", true,
                 "Show the Debug Agency on the new-game screen: a sixth, player-only company for testing, with every research " +
