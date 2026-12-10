@@ -7,11 +7,28 @@
 # ships, Starting Tech Rules (plugins\SolexOnlyReusables) for the facilities listed below. That plugin also
 # locks those facilities, which are otherwise buildable without any research.
 
-research_lv_main1:         # EARLY LAUNCH SYSTEMS: also the Centaur, the Hawk's matching spacecraft
-  replaceUnlocks: false
+research_lv_main1:         # EARLY LAUNCH SYSTEMS: also the Centaur, the Hawk's matching spacecraft,
+  replaceUnlocks: false    # and Perseus, the robotic lander built on the same stage (spacecraft.yaml)
   unlocks:
     - action: UnlockSpacecraftType
       id: spacecraft_chem_mid
+    - action: UnlockSpacecraftType
+      id: spacecraft_chem_lander
+
+# The three landers added in spacecraft.yaml each come from a different research. Teddit cannot add a research,
+# so they sit on the existing one that fits. The Realistic Spacecraft plugin grants the same unlocks to
+# companies that already have the research ([Unlocks] ExtraUnlocks): keep the two in step.
+research_lifesup_1:        # CREWED FLIGHT: the Crew Compartment Type-S (vanilla) and Hestia, the capsule that
+  replaceUnlocks: false    # carries it. ESA starts without this research, as Europe has no crew vehicle.
+  unlocks:
+    - action: UnlockSpacecraftType
+      id: spacecraft_chem_crewcapsule
+
+research_lifesup_2:        # IMPROVED CAPSULE CONSTRUCTION: the Type-M compartment (vanilla) and Artemis, the crewed
+  replaceUnlocks: false    # lunar lander. Nobody had one in 2020; it is the step after the first crew vehicle.
+  unlocks:
+    - action: UnlockSpacecraftType
+      id: spacecraft_chem_heavylander
 
 # Launch Vehicles branch prerequisites. The Starting Tech Rules plugin sets the same ones itself
 # ([TechTree] Requirements), because Teddit applies this file after a new game's starting tech is edited.

@@ -86,7 +86,7 @@ orbital refuelling exists.
 | Rocket | Payload | Ship | Full ship (dry + propellant + cargo) |
 |---|---|---|---|
 | Sparrow | 10 t | Iris | 0.9 + 7 + 2 = 9.9 t |
-| Hawk | 25 t | Centaur | 2.3 + 18 + 4.5 = 24.8 t |
+| Hawk | 25 t | Centaur | 2.3 + 17 + 5.5 = 24.8 t |
 | Falcon | 20 t | Selene, or Iris with more cargo | 6 + 4 + 5 = 15 t |
 | Eagle | 300 t | Stratos, nearly empty | 120 + 30 + 150 = 300 t; the other 1,170 t of propellant comes from a low-orbit station |
 | Condor | 1,500 t | Stratos | 120 + 1,200 + 150 = 1,470 t |
@@ -117,7 +117,10 @@ Delta-v is shown with full cargo and with no cargo, before research bonuses.
 | Ship | Real analogue | Dry | Propellant | Cargo | Exhaust (km/s) | Thrust | Delta-v (km/s) | Vanilla delta-v |
 |---|---|---|---|---|---|---|---|---|
 | **Iris** | Fregat upper stage | 1 → **0.9** | 20 → **7** | 2 | 3.7 → **3.27** | 19.6 kN | 4.0 / 7.1 | 7.5 / 11.3 (didn't fit a Sparrow fully fuelled) |
-| **Centaur** (new) | Centaur III upper stage | 25 → **2.3** | 165 → **18** | 10 → **4.5** | 8.25 → **4.41** | 300 → **101.8 kN** | 5.7 / 9.6 | — (unbuildable) |
+| **Centaur** (new) | Centaur III upper stage | 25 → **2.3** | 165 → **17** | 10 → **5.5** | 8.25 → **4.41** | 300 → **101.8 kN** | 5.1 / 9.4 | — (unbuildable) |
+| **Hestia** (added) | Crew capsule: Soyuz, Crew Dragon | **3** | **1.4** | **5.5** | **3.1** | 26.7 kN | 0.5 / 1.2 | — |
+| **Perseus** (added) | Robotic lander: Centaur stage + Mars 2020 aeroshell; Chang'e 3 | **3.2** | **15.8** | **1** | **4.41** | 101.8 kN | 6.9 / 7.9 | — |
+| **Artemis** (added) | Crewed lunar lander: Blue Moon Mk2, Altair | **16** | **29** | **20** | **4.41** | 133 kN | 2.6 / 4.6 | — |
 | **Stratos** | Starship | 40 → **120** | 1,000 → **1,200** | 100 → **150** | 3.7 → **3.65** | 4.8 → **14.7 MN** | 6.2 / 8.8 | 7.8 / 12.1 |
 | **Selene** | Solar-electric (Hall) tug | 2 → **6** | 10 → **4** | 5 | 20 | 40 N | 6.2 / 10.2 | 17.7 / 35.8 |
 | **Metis** | Dawn ion probe | 1 → **1.2** | 50 → **0.5** | 0 | 20 → **30** | 40 N | 10.4 | 78.6 |
@@ -140,14 +143,43 @@ Units: tonnes (dry, propellant, cargo); "/" separates full cargo from no cargo.
 - **Centaur (Hawk's ship).** It was unbuildable in vanilla: hidden, no build cost, and 8.25 km/s, which is
   nuclear territory. It is now a Centaur III-class hydrolox upper stage:
   - RL10C-1 engine, 4.41 km/s, 101.8 kN.
-  - Fully fuelled with 4.5 t of cargo it weighs 24.8 t, so it fits a Hawk (25 t).
-  - 5.7 km/s with that cargo is enough for a lunar transfer plus capture, or a Mars transfer.
+  - 5.5 t of cargo: a Crew Compartment Type-S (5 t) with its five crew (0.1 t each), so it can move the
+    small capsule between orbits. The planner loads bulk cargo in whole tonnes, so the half tonne is only
+    usable by crew. The real Centaur holds 20.8 t of propellant; the tank is 17 t here so that the ship
+    fully fuelled with that cargo weighs 24.8 t and fits a Hawk (25 t).
+  - 5.1 km/s with that cargo is enough for a lunar transfer plus capture, or a Mars transfer; 9.4 km/s
+    empty.
   - Unlocked by **Early Launch Systems**, the research that unlocks the Hawk.
   - Costs 40 t of steel and 3 t of rare metal plus money (Realistic Economy rule), and takes 60 days to
     build.
+  - Life support as Hestia (60), so it can carry the capsule with its crew for a short trip.
   - Expendable, like Iris.
 - **Stratos.** 120 t dry, 1,200 t of propellant, 150 t of cargo and 6 Raptors (14.7 MN). Accelerates at
   1 g fully loaded.
+- **Three added ships: landers for the years before Stratos.** Landing now costs a descent burn (Realistic
+  Spacecraft, `LandingDv`), and only a heat shield removes most of it where there is an atmosphere. Iris and
+  Centaur have none: Centaur can still land a light load on the Moon and carry a Crew Compartment Type-S between
+  orbits, but nothing except Stratos could land on Mars or come back to Earth. The three ships
+  below are what flew, or was under contract, around 2020. They are new entries in `spacecraft.yaml`: Teddit
+  creates a ship for an unknown ID from a donor (`cloneFrom`, model only). The game has no staging, so each is
+  the whole stack that leaves low Earth orbit. Each is unlocked by a different research (see "Research").
+  - **Hestia, crew capsule.** Heat shield and a small service module; the cabin is the Crew Compartment
+    Type-S it carries. 3 + 1.4 + 5.5 = 9.9 t, so it fits a Sparrow, as Soyuz does. Its 0.5 km/s is rendezvous
+    and the deorbit burn; the heat shield does the rest (0.08 km/s to land on Earth from low orbit). Life
+    support for days, not months. Half reusable, like Crew Dragon.
+  - **Perseus, robotic lander.** A Centaur-class hydrolox transfer stage carrying a lander in an aeroshell:
+    how Atlas V sent Curiosity and Perseverance to Mars. 3.2 + 15.8 + 1 = 20 t, so it fits a Falcon or a
+    Hawk. With a 1 t Probe it has 6.9 km/s: enough for the Moon (about 3.9 to lunar orbit + 1.68 descent) or
+    for Mars (about 5.6 transfer + about 0.7 landing after aerobraking). One way, expendable, uncrewed.
+  - **Artemis, crewed lunar lander.** Blue Moon Mk2 as built: single-stage hydrolox, no heat shield, 16 t dry,
+    29 t of propellant, 20 t of cargo to the lunar surface (its reusable figure). Like the real one it does
+    not make the trip from low Earth orbit loaded: it has 4.6 km/s empty, enough to reach lunar orbit (about
+    3.9), and is refuelled there, as Blue Moon is by its transporter. From lunar orbit one fill lands 20 t
+    one way (2.6 km/s; the descent is 1.68), or takes a Crew Compartment Type-S down and back up (3.8 km/s).
+    The cargo and the propellant reach lunar orbit on other ships (Centaur) and wait at a station there. It
+    can only return to low Earth orbit, where the crew changes to a Hestia. The empty ship fits one Hawk and
+    its propellant two more, or everything on one Eagle. No crewed Mars lander before Stratos (the user's
+    decision): nobody was near one in 2020.
 - **Electric ships** keep vanilla-level thrust. The game checks that burns fit inside the mission time, so
   real-world milli-newton thrust would make them unusable. Selene's 40 N needs about 600 kW of advanced
   solar arrays, which is why its dry mass went from 2 to 6 t.
@@ -458,6 +490,15 @@ What housing does in the game (read from `ObjectInfoData`):
 - **Centaur.** It appends the Centaur to **Early Launch Systems** (`research_lv_main1`), next to the Hawk.
   Companies that already have it (for example in the start save) get the Centaur from the Realistic
   Spacecraft plugin, because the game only applies unlocks at the moment research completes.
+- **The three added landers, one research each** (the user's decision). Teddit cannot add a research, so each
+  sits on the existing one that fits; the Realistic Spacecraft plugin grants them to companies that already
+  have it (`[Unlocks] ExtraUnlocks`, to be kept in step).
+  - **Perseus → Early Launch Systems**, with the Hawk and the Centaur stage it is built on. Robotic landers
+    were routine in 2020.
+  - **Hestia → Crewed Flight** (`research_lifesup_1`), which already unlocks the Crew Compartment Type-S it
+    carries. ESA starts without this research, so it has no capsule, as in reality.
+  - **Artemis → Improved Capsule Construction** (`research_lifesup_2`, after Crewed Flight; it also unlocks
+    the Type-M compartment). A crewed lander is the step after a first crew vehicle, and nobody had one in 2020.
 - **Launch Vehicles prerequisites.** Aluminium-Ice Rockets and Reusable Launch Vehicles both need only
   **Early Launch Systems**; Condor needs Improved Reusable Rockets (and Polynitrogen Fuel); Modular Rocket
   Construction needs Superheavy Launch (and On-Site 3D Printing), as does Improved Reusable Rockets. Improved Stack Assembly, which now
@@ -491,8 +532,8 @@ What housing does in the game (read from `ObjectInfoData`):
 - `resources.yaml`: real-world resource prices.
 - `facilities.yaml`: facility and module recipes and worker counts (generated), and the Communication Satellite Batch module.
 - `launch_vehicles.yaml`: rocket propellant and recipes.
-- `spacecraft.yaml`: ship masses, tanks and cargo; the Centaur's full definition.
-- `research.yaml`: Centaur unlock; Aluminium-Ice Rockets prerequisite; which research unlocks each tech-gated facility; Life Support tree changes.
+- `spacecraft.yaml`: ship masses, tanks and cargo; the Centaur's full definition; the three added landers.
+- `research.yaml`: Centaur and lander unlocks; Aluminium-Ice Rockets prerequisite; which research unlocks each tech-gated facility; Life Support tree changes.
 - `starting_resources.yaml` (new games): the World Government's population on Earth is 8 billion instead of
   8 million. One human resource is one person, and this is the market communication satellites around Earth
   serve. Only the player's population uses life support or grows, so the larger stock has no upkeep.

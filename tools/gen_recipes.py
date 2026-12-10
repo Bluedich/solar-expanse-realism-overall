@@ -384,6 +384,10 @@ for k, v in recipes('spacecraft.yaml').items():
     if v < 1e10: vals[k] = v
 vals['id_Spacecraft_InterstellarShip'] = vals.get('id_Spacecraft_InterstellarShip', 0) + 1500
 vals['spacecraft_chem_mid'] = 12000.0   # Centaur: never buildable in vanilla; assigned between Iris (6k) and Stratos (84k)
+# Ships added by Realistic Rockets (spacecraft.yaml): no vanilla value, assigned on the same scale (x2000 = reference price).
+vals['spacecraft_chem_crewcapsule'] = 20000.0   # Hestia crew capsule: $40M (Soyuz class)
+vals['spacecraft_chem_lander'] = 18000.0        # Perseus robotic lander: $36M (hydrolox transfer stage + aeroshell lander)
+vals['spacecraft_chem_heavylander'] = 60000.0   # Artemis crewed lunar lander: $120M
 for k, v in recipes('launch_vehicles.yaml').items():
     if v < 1e10: vals[k] = v
 

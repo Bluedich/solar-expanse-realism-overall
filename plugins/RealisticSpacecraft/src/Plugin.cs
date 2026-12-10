@@ -146,9 +146,15 @@ namespace RealisticSpacecraft
                 "real prices it would add billions to fusion ships).").Value.Split(','))
                 if (x.Trim().Length > 0) StripFromParts.Add("id_resource_" + x.Trim());
 
-            string extra = Config.Bind("Unlocks", "ExtraUnlocks", "research_lv_main1:UnlockSpacecraftType:spacecraft_chem_mid",
+            string extra = Config.Bind("Unlocks", "ExtraUnlocks",
+                "research_lv_main1:UnlockSpacecraftType:spacecraft_chem_mid, " +
+                "research_lv_main1:UnlockSpacecraftType:spacecraft_chem_lander, " +
+                "research_lifesup_1:UnlockSpacecraftType:spacecraft_chem_crewcapsule, " +
+                "research_lifesup_2:UnlockSpacecraftType:spacecraft_chem_heavylander",
                 "Unlocks granted to every company that has completed the research, on new and loaded games. " +
-                "Format research:Action:id, comma-separated. Default: Early Launch Systems -> Centaur.").Value;
+                "Format research:Action:id, comma-separated. Keep in step with Realistic Rockets' research.yaml. Default: " +
+                "Early Launch Systems -> Centaur and the Perseus robotic lander, Crewed Flight -> the Hestia capsule, " +
+                "Improved Capsule Construction -> the Artemis lunar lander.").Value;
             foreach (string part in extra.Split(','))
             {
                 string[] p = part.Trim().Split(':');
@@ -165,13 +171,19 @@ namespace RealisticSpacecraft
                 "difficulty setting and the body's habitability. Vanilla is 0.45 kg. The consumption of people without " +
                 "habitat room and of crews aboard ships is scaled by the same factor. 0 = vanilla.").Value;
 
+            EarlyShips.ModFolder = Config.Bind("Ships", "TedditModFolder", "TedditMods\\RealisticRockets",
+                "Folder, under BepInEx\\plugins, of the Teddit mod whose spacecraft.yaml adds new ships (entries with " +
+                "cloneFrom). Teddit creates them only after a save has been read on the first load of a game session, " +
+                "which is too late for a save that already has such a ship. This plugin has Teddit create them just " +
+                "before the save is read. Empty = off.").Value;
+
             bool launchRules = LaunchRules.Bind(Config);
             BuildRules.Bind(Config);
             CyclicalCargo.Bind(Config);
 
             if (!enabled.Value) { Log.LogInfo(Name + " disabled in config."); return; }
             Harmony h = new Harmony(Guid);
-            List<Type> patches = new List<Type> { typeof(ApplyPatch), typeof(UnlockReconcilePatch) };
+            List<Type> patches = new List<Type> { typeof(ApplyPatch), typeof(UnlockReconcilePatch), typeof(EarlyShipsPatch) };
             if (CrewMass != 1.0) { patches.Add(typeof(CrewMassPatch)); patches.Add(typeof(CrewMassTextPatch)); }
             if (launchRules) { patches.AddRange(LaunchRules.PatchTypes); LaunchRules.LogApplied(); }
             patches.AddRange(BuildRules.PatchTypes());
@@ -600,6 +612,109 @@ namespace RealisticSpacecraft
                 (1000.0 / ship / want).ToString("0.##", inv) + " kg (was " + (1000.0 / ship / was).ToString("0.###", inv) + ").");
         }
     }
+    // New ships (Realistic Rockets' spacecraft.yaml entries with cloneFrom) must exist before a save that holds
+    // one is read. Teddit creates them from its ObjectInfoManager.Update postfix, which on the first load of a
+    // game session runs after the save was read. So Teddit's own creator is called here, for the missing ships
+    // only, just before the game reads a save. Ship types live for the whole session, so this does something
+    // once; later Teddit finds them and patches them in place as usual.
+    internal static class EarlyShips
+    {
+        internal static string ModFolder = "";
+        private static object config;          // Teddit's parsed spacecraft.yaml: id -> fields
+        private static List<string> newIds;    // its entries that are new ships
+        private static string dir;
+        private static bool broken;
+
+        private static bool Load()
+        {
+            newIds = new List<string>();
+            if (string.IsNullOrEmpty(ModFolder)) return true;
+            dir = System.IO.Path.Combine(Paths.PluginPath, ModFolder);
+            string file = System.IO.Path.Combine(dir, "spacecraft.yaml");
+            if (!System.IO.File.Exists(file)) { Plugin.Log.LogWarning("New ships: " + file + " not found."); return true; }
+            Type tConfig = AccessTools.TypeByName("Teddit.PatchConfig");
+            MethodInfo load = tConfig == null ? null : AccessTools.Method(tConfig, "Load", new[] { typeof(string) });
+            if (load == null) { Plugin.Log.LogWarning("New ships: Teddit.PatchConfig.Load not found; Teddit creates them later."); return false; }
+            config = load.Invoke(null, new object[] { file });
+            IDictionary all = config as IDictionary;
+            if (all == null) return false;
+            foreach (DictionaryEntry e in all)
+            {
+                IDictionary fields = e.Value as IDictionary;
+                string id = e.Key as string;
+                if (id != null && fields != null && !id.StartsWith("_", StringComparison.Ordinal) && fields.Contains("cloneFrom"))
+                    newIds.Add(id);
+            }
+            return true;
+        }
+
+        internal static void Ensure()
+        {
+            if (broken) return;
+            try
+            {
+                Manager.AllScriptableObjectManager so = SerializedMonoBehaviourSingleton<Manager.AllScriptableObjectManager>.Instance;
+                if (so == null || so.AllSpacecraftType == null) return;
+                if (newIds == null && !Load()) { broken = true; return; }
+                if (newIds.Count == 0) return;
+                HashSet<string> have = new HashSet<string>();
+                foreach (Data.ScriptableObject.SpacecraftType t in so.AllSpacecraftType.List)
+                    if (t != null && t.ID != null) have.Add(t.ID);
+                IDictionary all = (IDictionary)config;
+                IDictionary missing = (IDictionary)Activator.CreateInstance(config.GetType());
+                foreach (string id in newIds)
+                    if (!have.Contains(id)) missing[id] = all[id];
+                if (missing.Count == 0) return;
+                Type tPatcher = AccessTools.TypeByName("Teddit.ScriptableObjectPatcher");
+                MethodInfo run = tPatcher == null ? null : AccessTools.Method(tPatcher, "RunSpacecraft");
+                if (run == null)
+                {
+                    broken = true;
+                    Plugin.Log.LogWarning("New ships: Teddit.ScriptableObjectPatcher.RunSpacecraft not found; Teddit creates them later.");
+                    return;
+                }
+                run.Invoke(run.IsStatic ? null : Activator.CreateInstance(tPatcher), new object[] { missing, dir });
+                List<string> made = new List<string>(), failed = new List<string>();
+                have.Clear();
+                foreach (Data.ScriptableObject.SpacecraftType t in so.AllSpacecraftType.List)
+                    if (t != null && t.ID != null) have.Add(t.ID);
+                foreach (string id in newIds)
+                    if (missing.Contains(id)) (have.Contains(id) ? made : failed).Add(id);
+                if (made.Count > 0) Plugin.Log.LogInfo("New ships created before the save is read: " + string.Join(", ", made.ToArray()));
+                if (failed.Count > 0)
+                {
+                    broken = true;
+                    Plugin.Log.LogWarning("New ships NOT created early: " + string.Join(", ", failed.ToArray()) +
+                        ". Teddit creates them later; a save that already holds one may load without it.");
+                }
+            }
+            catch (Exception e)
+            {
+                broken = true;
+                Plugin.Log.LogError("New ships: early creation failed (Teddit creates them later): " + e);
+            }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class EarlyShipsPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            MethodInfo m = AccessTools.Method(typeof(Manager.GameManager), "EndGameToStartLoadFromFileAndModifySaveGameData");
+            if (m != null) yield return m;
+            foreach (Type t in new[] { typeof(Manager.ObjectInfoManager), typeof(Game.Company) })
+                foreach (MethodInfo x in AccessTools.GetDeclaredMethods(t))
+                    if (x.Name.EndsWith("ExtractFromSaveGameData", StringComparison.Ordinal) && !x.Name.Contains("<")) yield return x;
+        }
+
+        [HarmonyPriority(Priority.First)]
+        private static void Prefix()
+        {
+            EarlyShips.Ensure();
+        }
+    }
+
     // After a company is loaded (new game or save), grant unlocks its completed research should have given.
     [HarmonyPatch]
     internal static class UnlockReconcilePatch

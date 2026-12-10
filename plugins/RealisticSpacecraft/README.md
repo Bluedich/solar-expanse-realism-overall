@@ -111,8 +111,18 @@ the saved unlock list. So a new unlock added to research a company already has w
 
 After each company loads (new game or save), the plugin adds any facility, rocket, spacecraft or part
 unlock that its completed research should give. It also grants `ExtraUnlocks` from the config. The
-default is **Early Launch Systems → Centaur**, so every company that has the Hawk also gets the Centaur.
-The log lists what was granted.
+defaults follow Realistic Rockets' `research.yaml`: **Early Launch Systems → Centaur and Perseus**, so every
+company that has the Hawk also gets them, **Crewed Flight → Hestia** and **Improved Capsule Construction →
+Artemis**. The log lists what was granted.
+
+### New ships exist before a save is read
+
+Realistic Rockets adds three ships (Hestia, Perseus, Artemis) as new entries in its `spacecraft.yaml`.
+Teddit creates new ships from the same late hook as the rest of its YAML, which on the first load of a game
+session runs after the save was read: a save that already held such a ship would be read while its type did
+not exist yet. The plugin therefore calls Teddit's own creator for the missing ships just before the game
+reads a save (`[Ships] TedditModFolder`; entries with `cloneFrom` are the new ships). Ship types last for the
+session, so this happens once, and the log says "New ships created before the save is read".
 
 ## 5. Launch rules (mission planner)
 
@@ -137,6 +147,8 @@ so.
 | `SelfLaunchFuelCheck` | A ship launching without a rocket is blocked when launch fuel + transfer fuel exceed its tanks. | Vanilla lets it go with fuel it cannot hold. |
 | `SelfLaunchDv` | For a launch without a rocket, fuel comes from two rocket-equation burns on the mass actually loaded: the climb to low orbit (circular orbital speed at the surface), then the transfer. | Vanilla charges a fixed launch cost based on the minimum transfer fuel, whatever the ship carries. |
 | `SelfLaunchCost` | For a launch without a rocket, the launch cost is the loaded fuel minus transfer fuel and leftover. | The total charged then always equals the fuel slider. |
+| `LandingDv` | A ship that lands pays a descent burn, added to the arrival delta-v: the circular orbital speed at the target's surface (Luna 1.68 km/s, Mars 3.55, Earth 7.9; a few m/s on Phobos). For ships in `AerobrakeShips` an atmosphere removes the share `AerobrakeMaxShare` × (1 − exp(−pressure / `AerobrakePressureScale`)), which leaves Stratos about 0.4 km/s on Earth and 0.8 km/s on Mars. An entry `id:share` gives a ship its own largest share: the Hestia capsule and the Perseus robotic lander (Realistic Rockets) have 0.99, as they come down under parachutes and need only a braking pulse (0.08 km/s on Earth, about 0.7 km/s on Mars). From a body's own low orbit the descent is the whole trip. Not charged: orbit-only ships (they unload in low orbit), solar sails, the Orbital Payload Container, and bodies in `NoSurfaceBodies`. The fuel tooltip shows the burn. | Vanilla's delta-v is only the speed difference to the target at departure and arrival, so landing on the Moon cost the same as stopping next to it. The descent mirrors the climb `SelfLaunchDv` charges. Aerobraking needs a heat shield, which only Stratos has among the vanilla ships. The curve saturates early because even Mars's thin air (0.6 % of Earth's pressure) removes most of the speed; a linear rule like `AtmospherePenalty` would give Mars nothing. The game's pressure is the atmosphere as a share of an Earth-like one. Not in Launch Fix. |
+| `ContainerMaxOrbitalSpeed` | The Orbital Payload Container, the game's free transport between a body's low orbit and its surface, is no longer offered for the way down when the body's circular orbital speed is above this (default 0.05 km/s). It is taken out of the planner's ship lists, mission presets do not resolve to it, and it is not offered for cyclical missions on such a body in either direction (a cycle includes the way down); cyclical missions it already runs there plan no more flights. The way up, AI companies and bodies in `NoSurfaceBodies` are not affected. 0 = vanilla. | With `LandingDv` alone a ship could stop in low orbit and send its cargo down for nothing. Cargo that a tug leaves in low orbit now needs a ship that can land, refuelled from the orbit's stock. The limit is an orbital speed, not a gravity: it is the delta-v the descent costs. 0.05 km/s keeps the container on Phobos (0.007), Deimos and small asteroids, where "landing" is a docking any tug can do; Vesta (0.25), Ceres (0.36), Luna (1.68), Mars and Earth need a lander. Not in Launch Fix. |
 | `NoLvFromOrbit` | A mission without a rocket whose ship really departs from somewhere other than the selected start is charged no transfer delta-v. | Kept from Launch Fix as it was. |
 | `SolarSailNoFuel` | Solar sails need no fuel: fuel need and loaded fuel are zero, and the no-rocket fuel check passes. | A sail has no propellant. |
 | `SupplyMassInFuel` | Life-support supplies set with the slider count as mass in the fuel calculation and the payload check. Their mass is shown next to the life-support time. | Supplies are payload like any other. |
@@ -321,7 +333,8 @@ after editing.
 | `[Engines]` | `exhaustVelocity_km_s, thrust_N` | One entry per engine part. |
 | `[Hulls] spacecraft_electric_metis.exhaustVBase` | number | Default 10. |
 | `[ResearchExhaustBonus]` | percent | One entry per research. |
-| `[Unlocks] ExtraUnlocks` | `research:Action:id`, comma-separated | |
+| `[Unlocks] ExtraUnlocks` | `research:Action:id`, comma-separated | Keep in step with Realistic Rockets' `research.yaml`. |
+| `[Ships] TedditModFolder` | `TedditMods\RealisticRockets` | The Teddit mod whose new ships are created before a save is read. Empty = off. |
 | `[ShipRecipes] <ship id>` | `resource:tonnes`, comma-separated | Resource = id without `id_resource_`. Amounts before `BuildMaterialScale`. |
 | `[ShipRecipes] StripFromParts` | resource names | Default `hel3`. |
 | `[LaunchRules]` | `true`/`false` per rule, plus the atmosphere penalty list | `Enabled` is the master switch. See section 5. |

@@ -537,6 +537,16 @@ Facilities and ship parts are not multiplied.
 | Iris | $6k | $12M | ~$46k |
 | Stratos | $84k | $168M | ~$2.7M |
 | Centaur | (assigned $12k) | $24M | ~$0.1M |
+| Hestia crew capsule (added ship) | (assigned $20k) | $40M | |
+| Perseus robotic lander (added ship) | (assigned $18k) | $36M | |
+| Artemis lunar lander (added ship) | (assigned $60k) | $120M | |
+
+The three ships Realistic Rockets adds have no vanilla cost, so they are assigned one on the same scale
+(`tools\gen_recipes.py`, compiled into `src\VanillaValues.cs`): a capsule above the Centaur stage ($24M) and
+well under Stratos ($168M), the robotic lander at a Centaur plus its aeroshell lander, and the crewed lander
+at three capsules. A Soyuz spacecraft cost about $50M and the real crewed landers cost far more; like
+the other ships these are reference prices, which only Solex with Improved Stack Assembly pays (others pay
+2 to 4 times as much).
 
 Even at real prices, raw materials are a small share of what hardware costs, as in reality.
 

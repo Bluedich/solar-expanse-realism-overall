@@ -75,6 +75,20 @@ namespace RealisticSpacecraft
             new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
         internal static double AtmReferencePressure = 1.2;
 
+        // LandingDv: ships with a heat shield, bodies without a surface, and the aerobraking curve.
+        // AerobrakeShips: spacecraft id -> largest share of the descent its heat shield removes; a negative value
+        // means AerobrakeMaxShare.
+        internal static bool LandingDv;
+        internal static readonly Dictionary<string, double> AerobrakeShips =
+            new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        internal static readonly Dictionary<string, bool> NoSurfaceBodies =
+            new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        internal static double AerobrakeMaxShare = 0.95, AerobrakePressureScale = 0.0035;
+
+        // ContainerMaxOrbitalSpeed: the orbital payload container does not bring cargo down to a body whose
+        // circular orbital speed (km/s) is above this. 0 = no limit (vanilla).
+        internal static double ContainerMaxSpeed = 0.05;
+
         private const string S = "LaunchRules";
         private const string White = "<color=white>{0}</color>";
 
@@ -88,6 +102,8 @@ namespace RealisticSpacecraft
             typeof(LifeValueSupportChangePatch), typeof(FuelSliderSetDatePatch), typeof(SpacecraftTooltipPatch),
             typeof(SelectLvTooltipPatch), typeof(GetTextToltipPatch), typeof(LvTooltipPatch),
             typeof(FuelCalcDiagnosticsPatch),
+            typeof(ContainerListPatch), typeof(ContainerList2Patch), typeof(ContainerPresetPatch),
+            typeof(ContainerCyclePatch),
         };
 
         /// <summary>Reads the [LaunchRules] config. Returns false when the rules must not be patched in.</summary>
@@ -145,6 +161,33 @@ namespace RealisticSpacecraft
                 "For a launch without a rocket, fuel is worked out in two rocket-equation stages from the mass actually " +
                 "loaded: first the climb to low orbit (circular orbital speed at the surface), then the transfer. Vanilla " +
                 "charges a fixed launch cost based on the minimum transfer fuel.").Value;
+            LandingDv = cfg.Bind(S, "LandingDv", true,
+                "A spacecraft that lands on a body pays a descent burn on top of the transfer: the circular orbital " +
+                "speed at the surface, the mirror of the climb in SelfLaunchDv. Vanilla lands for free. Ships that " +
+                "only go to orbit, solar sails and the orbital payload container are not affected.").Value;
+            string aeroShips = cfg.Bind(S, "AerobrakeShips",
+                "spacecraft_chem_large, spacecraft_chem_crewcapsule:0.99, spacecraft_chem_lander:0.99",
+                "Used by LandingDv. Spacecraft ids, comma-separated, that have a heat shield: an atmosphere removes " +
+                "part of their descent burn. id:share gives that ship its own largest share instead of " +
+                "AerobrakeMaxShare. Default: Stratos (lands on its engines: 0.95), and the Hestia capsule and the " +
+                "Perseus robotic lander (parachutes: 0.99, which leaves 0.08 km/s on Earth).").Value;
+            AerobrakeMaxShare = cfg.Bind(S, "AerobrakeMaxShare", 0.95,
+                "Largest share of the descent burn a thick atmosphere removes (0..1), for ships listed without a " +
+                "share of their own. The rest is the landing burn: 0.95 leaves 0.4 km/s on Earth.").Value;
+            AerobrakePressureScale = cfg.Bind(S, "AerobrakePressureScale", 0.0035,
+                "Share removed = AerobrakeMaxShare x (1 - exp(-pressure / this)). Pressure is the game's: the body's " +
+                "atmosphere as a share of an Earth-like one (Earth about 1). The curve saturates early because even " +
+                "Mars, at 0.6 % of Earth's pressure, removes most of the speed: 0.0035 leaves about 0.8 km/s there.").Value;
+            string noSurface = cfg.Bind(S, "NoSurfaceBodies", "Sun, Jupiter, Saturn, Uranus, Neptune",
+                "Used by LandingDv and ContainerMaxOrbitalSpeed. Body names, comma-separated, with no surface to " +
+                "land on: no descent burn is charged there, and the container stays available.").Value;
+            ContainerMaxSpeed = cfg.Bind(S, "ContainerMaxOrbitalSpeed", 0.05,
+                "The Orbital Payload Container, the game's free transport between a body's low orbit and its " +
+                "surface, is not offered for the way down (nor for a cyclical mission, which includes the way down) " +
+                "when the body's circular orbital speed at the surface is above this many km/s: cargo left in low " +
+                "orbit then needs a ship that can land. 0.05 keeps it free on Phobos, Deimos and small asteroids " +
+                "(docking at a few m/s); Vesta (0.25), Ceres (0.36), Luna (1.68), Mars and Earth need a lander. " +
+                "The way up is not affected. 0 = no limit (vanilla).").Value;
             NoLvFromOrbit = cfg.Bind(S, "NoLvFromOrbit", true,
                 "A mission without a rocket whose spacecraft actually departs from somewhere other than the selected " +
                 "start (e.g. it is already on a mission) is charged no transfer delta-v.").Value;
@@ -187,6 +230,29 @@ namespace RealisticSpacecraft
                     Plugin.Log.LogError("Bad [LaunchRules] AtmospherePayloadPenalty entry: " + part.Trim());
             }
             if (!(AtmReferencePressure > 0)) AtmReferencePressure = 1.2;
+
+            AerobrakeShips.Clear();
+            foreach (string part in aeroShips.Split(','))
+            {
+                string[] kv = part.Trim().Split(':');
+                if (kv[0].Trim().Length == 0) continue;
+                double share = -1.0;
+                if (kv.Length == 2 &&
+                    double.TryParse(kv[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out share))
+                    share = Math.Max(0.0, Math.Min(1.0, share));
+                else if (kv.Length != 1)
+                {
+                    Plugin.Log.LogError("Bad [LaunchRules] AerobrakeShips entry: " + part.Trim());
+                    share = -1.0;
+                }
+                AerobrakeShips[kv[0].Trim()] = share;
+            }
+            if (double.IsNaN(ContainerMaxSpeed) || ContainerMaxSpeed < 0.0) ContainerMaxSpeed = 0.0;
+            NoSurfaceBodies.Clear();
+            foreach (string part in noSurface.Split(','))
+                if (part.Trim().Length > 0) NoSurfaceBodies[part.Trim()] = true;
+            AerobrakeMaxShare = Math.Max(0.0, Math.Min(1.0, AerobrakeMaxShare));
+            if (!(AerobrakePressureScale > 0)) AerobrakePressureScale = 0.0035;
 
             MinLoad.Clear();
             MinLoadDefault = 1.0;
@@ -270,6 +336,8 @@ namespace RealisticSpacecraft
             Add(onList, offList, "SelfLaunchFuelCheck", SelfLaunchFuelCheck);
             Add(onList, offList, "SelfLaunchCost", SelfLaunchCost);
             Add(onList, offList, "SelfLaunchDv", SelfLaunchDv);
+            Add(onList, offList, "LandingDv", LandingDv);
+            Add(onList, offList, "ContainerMaxOrbitalSpeed", ContainerMaxSpeed > 0.0);
             Add(onList, offList, "NoLvFromOrbit", NoLvFromOrbit);
             Add(onList, offList, "SolarSailNoFuel", SolarSailNoFuel);
             Add(onList, offList, "SupplyMassInFuel", SupplyMassInFuel);
@@ -534,6 +602,90 @@ namespace RealisticSpacecraft
         internal static bool DvActive;                   // SelfLaunchDv
         internal static double DvOrbV, DvDV1, DvDV2, DvPowBase;
         internal static float DvExhaustV;
+
+        /// <summary>
+        /// LandingDv: the descent burn (km/s) this mission's ship pays to land on its target, 0 when it does not
+        /// land. vacuumDv is the burn without an atmosphere; aerobrakes says an atmosphere reduced it.
+        /// </summary>
+        internal static double LandingDvFor(PMMissionParameter p, out double vacuumDv, out bool aerobrakes)
+        {
+            vacuumDv = 0.0;
+            aerobrakes = false;
+            if (!LandingDv || p == null || p.SC == null) return 0.0;
+            SpacecraftType type = p.SC.GetTypeSpaceCraft();
+            // Orbit-only ships unload in low orbit; sails carry no propellant; the container is the game's
+            // own orbit-to-surface transport.
+            if (type == null || type.OrbitSC || type.LowOrbitContainer || type.SolarSC) return 0.0;
+            ObjectInfo target = p.Target;
+            if (target == null || target == p.Start) return 0.0;
+            switch (target.objectTypes)
+            {
+                case EObjectTypes.Planet:
+                case EObjectTypes.Moons:
+                case EObjectTypes.Asteroid:
+                case EObjectTypes.Comet:
+                case EObjectTypes.DwarfPlanet:
+                case EObjectTypes.Protoplanet:
+                    break;
+                default:
+                    return 0.0;
+            }
+            if (NoSurfaceBodies.ContainsKey(target.ObjectName ?? "")) return 0.0;
+            double v = Math.Sqrt(6.67E-11 * target.Mass / target.Radius) / 1000.0;   // km/s, as SelfLaunchDv climbs
+            if (double.IsNaN(v) || double.IsInfinity(v) || !(v > 0.0)) return 0.0;
+            vacuumDv = v;
+            double share;
+            if (!AerobrakeShips.TryGetValue(type.ID ?? "", out share)) return v;
+            if (share < 0.0) share = AerobrakeMaxShare;
+            TerraformationConfig.HabitabilityParametersNew hab = target.HabitabilityParameters;
+            double pressure = hab == null ? 0.0 : hab.pressure;
+            if (double.IsNaN(pressure) || !(pressure > 0.0)) return v;
+            aerobrakes = true;
+            return v * (1.0 - share * (1.0 - Math.Exp(-pressure / AerobrakePressureScale)));
+        }
+
+        /// <summary>
+        /// ContainerMaxOrbitalSpeed: true when the player's orbital payload container may not fly this trip:
+        /// from a body's low orbit down to its surface (or, with bothWays, either way between the two) on a body
+        /// whose circular orbital speed is above the limit.
+        /// </summary>
+        internal static bool ContainerBlocked(ObjectInfo start, ObjectInfo target, Company company, bool bothWays)
+        {
+            if (!(ContainerMaxSpeed > 0.0)) return false;
+            if ((object)start == null || (object)target == null || start == null || target == null) return false;
+            if (company == null || IsAICompany(company)) return false;
+            ObjectInfo body;
+            if (start.objectTypes == EObjectTypes.Orbit && target.objectTypes != EObjectTypes.Orbit) body = target;
+            else if (bothWays && target.objectTypes == EObjectTypes.Orbit && start.objectTypes != EObjectTypes.Orbit) body = start;
+            else return false;
+            if (!ObjectInfo.CheckOrbitCase(start, target)) return false;
+            if (NoSurfaceBodies.ContainsKey(body.ObjectName ?? "")) return false;
+            double v = Math.Sqrt(6.67E-11 * body.Mass / body.Radius) / 1000.0;
+            if (double.IsNaN(v) || double.IsInfinity(v)) return false;
+            return v > ContainerMaxSpeed;
+        }
+
+        internal static bool IsContainer(ISpacecraftInfo sc)
+        {
+            if (sc == null) return false;
+            SpacecraftType type = sc.GetTypeSpaceCraft();
+            return type != null && type.LowOrbitContainer;
+        }
+
+        private static readonly FieldInfo RowSpacecraftField = AccessTools.Field(typeof(Game.UI.Windows.Elements.ObjectInfoElements.RowRocketData), "spacecraft");
+
+        /// <summary>Takes the container's rows out of a planner ship list.</summary>
+        internal static void RemoveContainerRows(System.Collections.IList rows)
+        {
+            if (rows == null || RowSpacecraftField == null) return;
+            for (int i = rows.Count - 1; i >= 0; i--)
+            {
+                object row = rows[i];
+                if (row == null) continue;
+                Spacecraft sc = RowSpacecraftField.GetValue(row) as Spacecraft;
+                if ((object)sc != null && sc != null && IsContainer(sc)) rows.RemoveAt(i);
+            }
+        }
 
         /// <summary>Two rocket-equation burns from the loaded mass: climb to low orbit, then the transfer.</summary>
         internal static void TwoStage(PMMissionParameter p, out double launchFuel, out double transferFuel, out double leftOver)
@@ -842,6 +994,17 @@ namespace RealisticSpacecraft
                 { dV1 = 0.0; dV2 = 0.0; }
             }
 
+            // LandingDv: the descent is one more burn at arrival. From a body's own low orbit the descent is
+            // the whole trip.
+            double vacuumDv;
+            bool aerobrakes;
+            double landing = LaunchRules.LandingDvFor(p, out vacuumDv, out aerobrakes);
+            if (landing > 0.0)
+            {
+                if (p.OrbitCase && p.LV == null) dV1 = 0.0;
+                dV2 += landing;
+            }
+
             // SelfLaunchDv: capture what the two-stage calculation needs.
             if (!LaunchRules.SelfLaunchDv) return;
             if (p.LV != null || p.SC == null) return;
@@ -930,6 +1093,21 @@ namespace RealisticSpacecraft
                     : string.Format("it still burns {0:0} % of a full launch", LaunchRules.FullTanksFloor * 100.0);
                 tip.CustomTextFromCode = tip.CustomTextFromCode + Environment.NewLine + "<color=#AAAAAA>" +
                     string.Format("Rocket {0:0} % loaded: ", LaunchRules.FullTanksLoad * 100.0) + why + "</color>";
+            }
+
+            // LandingDv: say what the descent adds to the delta-v shown by the planner.
+            double vacuumDv;
+            bool aerobrakes;
+            double landing = LaunchRules.LandingDvFor(p, out vacuumDv, out aerobrakes);
+            if (landing >= 0.01)
+            {
+                string body = p.Target.ObjectName ?? "";
+                string line = aerobrakes
+                    ? string.Format(CultureInfo.InvariantCulture,
+                        "Landing on {0}: +{1:0.00} km/s after aerobraking ({2:0.00} km/s without a heat shield)",
+                        body, landing, vacuumDv)
+                    : string.Format(CultureInfo.InvariantCulture, "Landing on {0}: +{1:0.00} km/s descent burn", body, landing);
+                tip.CustomTextFromCode = tip.CustomTextFromCode + Environment.NewLine + "<color=#AAAAAA>" + line + "</color>";
             }
 
             // OrbitFuelCredit: say where the fuel comes from.
@@ -1304,6 +1482,103 @@ namespace RealisticSpacecraft
                 }
             }
             catch (Exception e) { Plugin.Log.LogInfo(Tag + "EXCEPTION: " + e); }
+        }
+    }
+
+    // ---- ContainerMaxOrbitalSpeed ------------------------------------------------------------------------
+    // The game hands out the orbital payload container in four places: the planner's two ship lists, mission
+    // presets and cyclical missions. (Company.LoadMissionOne only restores missions already flying, and the AI
+    // keeps its own lookup.)
+
+    [HarmonyPatch(typeof(PMTabSelectSC), "GetListLaunchSpacecraft")]
+    internal static class ContainerListPatch
+    {
+        private static void Postfix(object __result, ObjectInfo objectInfo, ObjectInfo targetObjectInfo, Company company,
+            bool forCyclicalMission)
+        {
+            try
+            {
+                if (LaunchRules.ContainerBlocked(objectInfo, targetObjectInfo, company, forCyclicalMission))
+                    LaunchRules.RemoveContainerRows(__result as System.Collections.IList);
+            }
+            catch (Exception e) { Plugin.Log.LogError("Container rule (ship list) failed: " + e); }
+        }
+    }
+
+    [HarmonyPatch(typeof(PMTabSelectSC), "GetListLaunchSpacecraft2")]
+    internal static class ContainerList2Patch
+    {
+        private static void Postfix(PMTabSelectSC __instance, object __result)
+        {
+            try
+            {
+                PMMissionParameter p = LaunchRules.Param(__instance);
+                if (p != null && LaunchRules.ContainerBlocked(p.Start, p.Target, p.FlyCompany, false))
+                    LaunchRules.RemoveContainerRows(__result as System.Collections.IList);
+            }
+            catch (Exception e) { Plugin.Log.LogError("Container rule (ship list 2) failed: " + e); }
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ContainerPresetPatch
+    {
+        private static MethodBase TargetMethod()
+        {
+            return AccessTools.Method(
+                AccessTools.TypeByName("Game.UI.Windows.Elements.PlanMissionElements.MissionPresetController"), "ResolveSpacecraft");
+        }
+
+        private static void Postfix(ref ISpacecraftInfo __result, Company company, ObjectInfo start, ObjectInfo target)
+        {
+            try
+            {
+                if (__result != null && LaunchRules.IsContainer(__result) &&
+                    LaunchRules.ContainerBlocked(start, target, company, false))
+                    __result = null;
+            }
+            catch (Exception e) { Plugin.Log.LogError("Container rule (preset) failed: " + e); }
+        }
+    }
+
+    // A cyclical mission flies both ways, so the container may not run one at all on such a body. This also
+    // stops the ones set up before the rule existed: they simply plan no further flight.
+    [HarmonyPatch]
+    internal static class ContainerCyclePatch
+    {
+        private static readonly Type Controller = AccessTools.TypeByName("SpaceCraftCyclicalMissionController");
+        private static readonly FieldInfo ShipField = Controller == null ? null : AccessTools.Field(Controller, "sc");
+        private static readonly MethodInfo DataGetter = Controller == null ? null : AccessTools.PropertyGetter(Controller, "CycleMissionsData");
+        private static readonly HashSet<int> Logged = new HashSet<int>();
+
+        private static MethodBase TargetMethod()
+        {
+            return AccessTools.Method(Controller, "TryPlanCycleMission");
+        }
+
+        private static bool Prefix(object __instance, Spacecraft sc)
+        {
+            try
+            {
+                if (!(LaunchRules.ContainerMaxSpeed > 0.0)) return true;
+                Spacecraft ship = sc;
+                if (ship == null && ShipField != null) ship = ShipField.GetValue(__instance) as Spacecraft;
+                if (ship == null || !LaunchRules.IsContainer(ship)) return true;
+                object data = DataGetter == null ? null : DataGetter.Invoke(__instance, null);
+                if (data == null) return true;
+                ObjectInfo a = Traverse.Create(data).Property("A").GetValue<ObjectInfo>();
+                ObjectInfo b = Traverse.Create(data).Property("B").GetValue<ObjectInfo>();
+                if (!LaunchRules.ContainerBlocked(a, b, ship.GetCompany(), true)) return true;
+                if (Logged.Add(ship.GetInstanceID()))
+                    Plugin.Log.LogInfo("Container rule: the cyclical mission of the orbital payload container between " +
+                        (a.ObjectName ?? "?") + " and " + (b.ObjectName ?? "?") + " plans no more flights (ContainerMaxOrbitalSpeed).");
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Container rule (cyclical mission) failed: " + e);
+                return true;
+            }
         }
     }
 }
