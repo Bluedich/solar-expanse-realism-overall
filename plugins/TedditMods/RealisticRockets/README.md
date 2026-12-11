@@ -120,7 +120,7 @@ Delta-v is shown with full cargo and with no cargo, before research bonuses.
 | **Centaur** (new) | Centaur III upper stage | 25 → **2.3** | 165 → **17** | 10 → **5.5** | 8.25 → **4.41** | 300 → **101.8 kN** | 5.1 / 9.4 | — (unbuildable) |
 | **Hestia** (added) | Crew capsule: Soyuz, Crew Dragon | **3** | **1.4** | **5.5** | **3.1** | 26.7 kN | 0.5 / 1.2 | — |
 | **Perseus** (added) | Robotic lander: Centaur stage + Mars 2020 aeroshell; Chang'e 3 | **3.2** | **15.8** | **1** | **4.41** | 101.8 kN | 6.9 / 7.9 | — |
-| **Artemis** (added) | Crewed lunar lander: Blue Moon Mk2, Altair | **16** | **29** | **20** | **4.41** | 133 kN | 2.6 / 4.6 | — |
+| **Artemis** (added) | Crewed lunar lander: Blue Moon Mk2, Altair | **11** | **29** | **30** | **4.41** | 133 kN | 2.4 / 5.7 | — |
 | **Stratos** | Starship | 40 → **120** | 1,000 → **1,200** | 100 → **150** | 3.7 → **3.65** | 4.8 → **14.7 MN** | 6.2 / 8.8 | 7.8 / 12.1 |
 | **Selene** | Solar-electric (Hall) tug | 2 → **6** | 10 → **4** | 5 | 20 | 40 N | 6.2 / 10.2 | 17.7 / 35.8 |
 | **Metis** | Dawn ion probe | 1 → **1.2** | 50 → **0.5** | 0 | 20 → **30** | 40 N | 10.4 | 78.6 |
@@ -149,11 +149,16 @@ Units: tonnes (dry, propellant, cargo); "/" separates full cargo from no cargo.
     fully fuelled with that cargo weighs 24.8 t and fits a Hawk (25 t).
   - 5.1 km/s with that cargo is enough for a lunar transfer plus capture, or a Mars transfer; 9.4 km/s
     empty.
-  - Unlocked by **Early Launch Systems**, the research that unlocks the Hawk.
+  - Unlocked by its own research, **Centaur**, in the Spacecraft branch (see "Research").
   - Costs 40 t of steel and 3 t of rare metal plus money (Realistic Economy rule), and takes 60 days to
     build.
   - Life support as Hestia (60), so it can carry the capsule with its crew for a short trip.
-  - Expendable, like Iris.
+  - Reusability 0.9 (0 in vanilla for Iris and Centaur). At 0 the game deletes the ship the moment it lands
+    on a surface (`SpacecraftType.DestroyOnLand`), which strands whatever it carried: a crew landed that way
+    had no ship to leave with. The value sets the refit after a landing: (1 − reusability) × build time.
+    Every lander without a heat shield gets 0.9 (the user's decision): Iris, Centaur and Artemis land on
+    their engines, nothing burns away, so the refit is 10 % of a build. The ships with an ablative shield
+    keep a longer one: Hestia 0.5 (the service module is lost), Perseus 0.25 (the aeroshell is spent).
 - **Stratos.** 120 t dry, 1,200 t of propellant, 150 t of cargo and 6 Raptors (14.7 MN). Accelerates at
   1 g fully loaded.
 - **Three added ships: landers for the years before Stratos.** Landing now costs a descent burn (Realistic
@@ -170,12 +175,16 @@ Units: tonnes (dry, propellant, cargo); "/" separates full cargo from no cargo.
   - **Perseus, robotic lander.** A Centaur-class hydrolox transfer stage carrying a lander in an aeroshell:
     how Atlas V sent Curiosity and Perseverance to Mars. 3.2 + 15.8 + 1 = 20 t, so it fits a Falcon or a
     Hawk. With a 1 t Probe it has 6.9 km/s: enough for the Moon (about 3.9 to lunar orbit + 1.68 descent) or
-    for Mars (about 5.6 transfer + about 0.7 landing after aerobraking). One way, expendable, uncrewed.
-  - **Artemis, crewed lunar lander.** Blue Moon Mk2 as built: single-stage hydrolox, no heat shield, 16 t dry,
-    29 t of propellant, 20 t of cargo to the lunar surface (its reusable figure). Like the real one it does
-    not make the trip from low Earth orbit loaded: it has 4.6 km/s empty, enough to reach lunar orbit (about
-    3.9), and is refuelled there, as Blue Moon is by its transporter. From lunar orbit one fill lands 20 t
-    one way (2.6 km/s; the descent is 1.68), or takes a Crew Compartment Type-S down and back up (3.8 km/s).
+    for Mars (about 5.6 transfer + about 0.7 landing after aerobraking). Uncrewed; reusability 0.25 (see Centaur).
+  - **Artemis, crewed lunar lander.** Blue Moon Mk2: single-stage hydrolox, no heat shield, 29 t of propellant.
+    The real lander is 16 t dry with its crew cabin; here the cabin is the Crew Compartment it carries as cargo
+    (as for Hestia), so the lander is 11 t dry, which avoids counting the cabin twice.
+    30 t of cargo: the cargo variant's one-way figure to the lunar surface (20 t in its
+    reusable form). 30 t lets it land the Mobile Refinery (25 t), the Mining Module and the Type-M compartment
+    (15 t each), none of which fit a Centaur (5.5 t): it is the ship that builds a lunar base before Stratos. Like the real one it does
+    not make the trip from low Earth orbit loaded: it has 5.7 km/s empty, enough to reach lunar orbit (about
+    3.9), and is refuelled there, as Blue Moon is by its transporter. From lunar orbit one fill lands 30 t
+    one way (2.4 km/s; the descent is 1.68), or takes a Crew Compartment Type-S down and back up (4.5 km/s).
     The cargo and the propellant reach lunar orbit on other ships (Centaur) and wait at a station there. It
     can only return to low Earth orbit, where the crew changes to a Hestia. The empty ship fits one Hawk and
     its propellant two more, or everything on one Eagle. No crewed Mars lander before Stratos (the user's
@@ -523,20 +532,41 @@ What housing does in the game (read from `ObjectInfoData`):
 
 ## Research
 
-`research.yaml` does four things:
+`research.yaml` does these things:
 
-- **Centaur.** It appends the Centaur to **Early Launch Systems** (`research_lv_main1`), next to the Hawk.
-  Companies that already have it (for example in the start save) get the Centaur from the Realistic
-  Spacecraft plugin, because the game only applies unlocks at the moment research completes.
-- **The three added landers, one research each** (the user's decision). Teddit cannot add a research, so each
-  sits on the existing one that fits; the Realistic Spacecraft plugin grants them to companies that already
-  have it (`[Unlocks] ExtraUnlocks`, to be kept in step).
-  - **Perseus → Early Launch Systems**, with the Hawk and the Centaur stage it is built on. Robotic landers
-    were routine in 2020.
-  - **Hestia → Crewed Flight** (`research_lifesup_1`), which already unlocks the Crew Compartment Type-S it
-    carries. ESA starts without this research, so it has no capsule, as in reality.
-  - **Artemis → Improved Capsule Construction** (`research_lifesup_2`, after Crewed Flight; it also unlocks
-    the Type-M compartment). A crewed lander is the step after a first crew vehicle, and nobody had one in 2020.
+- **Ship researches in the Spacecraft branch** (the user's decision). Every vanilla ship has its own research
+  there; the Centaur and the added landers now do too, instead of riding on Early Launch Systems and Improved
+  Capsule Construction as they first did. Teddit creates the three researches and hangs them in the tree.
+
+  ```
+  Spacecraft ─┬─ Iris ── Perseus
+              ├─ Selene ── Hermes ── Athena
+              └─ Centaur ─┬─ Stratos   (also needs Superheavy Launch, the Eagle research)
+                          └─ Artemis
+  ```
+
+  | Research | Needs | Cost (work-hours) | Starts with it | Why |
+  |---|---|---|---|---|
+  | Perseus (new) | Iris | 1,200,000, as Iris | NASA, CNSA | A robotic lander grows out of the probe bus. NASA (Curiosity, Perseverance) and CNSA (Chang'e 3 to 5) were landing them in 2020. |
+  | Centaur (new) | Spacecraft | 250,000 (about 6 months at the start: 1960s technology, and it must not delay Stratos by years) | NASA, ESA, CNSA | A hydrolox upper stage flown as a spacecraft: Centaur, Ariane 5's ESC-A, Long March 5's second stage. Roscosmos flew only storable and kerosene stages; Solex has none. |
+  | Stratos | Centaur + Superheavy Launch (was: Spacecraft) | 1,500,000 (was 144,000) | as before | A refuellable deep-space stage comes after the plain upper stage, and it only flies on an Eagle. Eagle + Stratos together take about 6 years at the game-start research speed (the user's figure; Starship: 2019 to about 2026), so Superheavy Launch costs 1,500,000 too (vanilla 4,080,000). Vanilla's 144,000 for Stratos is about three months. |
+  | Artemis (new) | Centaur | 1,500,000, as Stratos alone | nobody | The other ship that grows out of the hydrolox stage: the alternative to Stratos for the Moon. Nobody had a crewed lander in 2020. |
+
+  **The electric ships are their own line** (the user's decision): Selene needs only Spacecraft (vanilla: Iris)
+  and Hermes needs Selene (vanilla: Stratos). Vanilla would put the ion tugs behind the Starship research;
+  solar-electric propulsion owes nothing to it (Dawn flew in 2007 on a Delta II). Athena is unchanged.
+
+  **Icons:** the three new researches show the picture of their spacecraft (Starting Tech Rules, `[TechTree]
+  BorrowIcons`, which accepts a spacecraft id as the source). Artemis borrows the Centaur's picture as a ship
+  (`iconRef: centaur`), so the two nodes look alike.
+
+  **Hestia stays on Crewed Flight** (`research_lifesup_1`), which already unlocks the Crew Compartment Type-S it
+  carries (the user's decision). ESA starts without it, so it has no capsule, as in reality.
+
+  Kept in step with this file: Realistic Spacecraft creates the researches before a save is read and grants
+  their ships (`[Unlocks] ExtraUnlocks`); Starting Tech Rules hands them out at the start (`[PerCompany]
+  AddResearch`), sets Stratos' prerequisite itself (`[TechTree] Requirements`) and lends them the icons of Iris
+  and Stratos (`[TechTree] BorrowIcons`). A save made before this change keeps the ships it had unlocked.
 - **Launch Vehicles prerequisites.** Aluminium-Ice Rockets and Reusable Launch Vehicles both need only
   **Early Launch Systems**; Condor needs Improved Reusable Rockets (and Polynitrogen Fuel); Modular Rocket
   Construction needs Superheavy Launch (and On-Site 3D Printing), as does Improved Reusable Rockets. Improved Stack Assembly, which now

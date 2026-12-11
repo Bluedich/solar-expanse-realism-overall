@@ -12,7 +12,7 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
 
    **Falcon and Eagle are two research steps.** In vanilla that one research unlocks both. Now it unlocks
    only Falcon, and Eagle comes from **Superheavy Launch** (`research_lv_main2`), a research vanilla leaves
-   hidden and empty, placed right after it (4,080,000 work-hours, its vanilla cost). Landing a Falcon 9
+   hidden and empty, placed right after it (1,500,000 work-hours; vanilla 4,080,000). Landing a Falcon 9
    booster (2015) did not give SpaceX a Super Heavy: that first flew in 2023 and was first caught in 2024.
    Solex starts with the first step only, so it has to research Eagle, and until then it cannot launch a
    Stratos. Superheavy Launch is also the **bottleneck of the reusable line** (the user's decision):
@@ -90,7 +90,7 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
                      ├── Planetary Habitats (nobody starts with it)
                      │     ├── Regolith Shielding
                      │     └── On-Site 3D Printing
-                     └── Spin-Grav Habitation (orbital construction, shipyard, refineries)
+                     └── Spin-Grav Habitation (orbital construction, refineries)
                            └── In-Orbit Production ── ...
    ```
 
@@ -102,9 +102,9 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
    |---|---|---|
    | Mining module (water, volatiles, metal, rare metal, silicon), mobile refinery | In-Situ Resource Utilization | nobody |
    | Station core, station habitat, solar and battery modules | Modular Microgravity Infrastructure | agencies |
-   | Orbital construction module and facility (needed to build in orbit, new station cores included), orbital shipyard, orbital fuel refinery, station fuel production module | Spin-Grav Habitation | nobody |
+   | Orbital construction module and facility (needed to build in orbit, new station cores included), orbital fuel refinery, station fuel production module | Spin-Grav Habitation | nobody |
    | Mobile habitat | Improved Atmosphere Recycling | nobody |
-   | Station construction module, station spacecraft-construction module | In-Orbit Production | nobody |
+   | Station construction module, station spacecraft-construction module, orbital shipyard (moved from Spin-Grav Habitation, the user's decision) | In-Orbit Production | nobody |
    | Electrolysis plant, fuel refinery (ground) | Hydrolox | Solex |
    | Batteries (ground) | Solar Cell Arrays | nobody |
    | Radioisotope generator (an industrial-size RTG, not a rover's) | Nuclear Power | NASA |
@@ -190,8 +190,8 @@ Cyclical (repeating) missions are an interface unlock per company (`EUnlockUIEle
 checked by the Missions window and by the destination tab of the mission planner). In vanilla the only
 thing that grants it is the reward of the **Space Dock** contract, a step of the tutorial chain after the
 lunar landing, which asks for an orbital shipyard in Earth orbit. In vanilla that is a short wait. Here the
-orbital construction module and the shipyard need Spin-Grav Habitation (3,000,000 work hours, which nobody
-starts with), so repeating cargo runs would have been years away.
+orbital construction module needs Spin-Grav Habitation (3,000,000 work hours) and the shipyard In-Orbit Production
+after it (4,800,000 more); nobody starts with either, so repeating cargo runs would have been years away.
 
 Nothing about a repeating route depends on a shipyard: scheduled resupply flights (Progress, Dragon, Cygnus
 to the ISS) were routine in 2020, and the tanker flights that refuel Stratos in low orbit are the same kind
@@ -205,7 +205,7 @@ Every game, saves included (`src\ContractRules.cs`, `[Contracts] RemoveSpaceDock
 
 Vanilla chain: Lunar Landing → **Space Dock** → Moonbase Alpha. Space Dock is also one of the two parts that
 open Humans on Mars (the other is Preparation for Human Landing on Mars 2). It asks for an orbital
-construction module and an orbital shipyard in Earth orbit, which here need Spin-Grav Habitation, so the Moon
+construction module and an orbital shipyard in Earth orbit, which here need Spin-Grav Habitation and In-Orbit Production, so the Moon
 base, which needs nothing in orbit, would have waited years behind a shipyard. With cyclical missions given
 to everyone (above), the contract had nothing left to give but that delay.
 
@@ -289,7 +289,7 @@ Realistic Economy now multiplies each company's speed by its research speed (Sol
 | Spin-Grav Habitation (needs the station tech) | 3,000,000 | ~72 | ~41 |
 | Regolith Sifting (needs ISRU; mining bonus only) | 2,160,000 | ~52 | ~30 |
 | Reusable Launch Vehicles (Falcon; everyone but Solex) | 4,800,000 | ~115 | ~66 |
-| Superheavy Launch (Eagle; needs the one above) | 4,080,000 | ~98 | ~56 |
+| Superheavy Launch (Eagle; needs the one above) | 1,500,000 (vanilla 4,080,000; with Stratos at the same cost, about 6 years: Realistic Rockets `research.yaml`) | ~36 | ~21 |
 | Modular Microgravity Infrastructure (Solex only) | 2,160,000 | ~52 | ~30 |
 | Improved Stack Assembly (NASA and ESA; 4,080,000 in vanilla) | 1,200,000 | ~29 | ~16.5 |
 | Hydrolox (everyone but Solex) | 1,200,000 | ~29 | ~16.5 |
@@ -412,8 +412,8 @@ unlock grants above, Realistic Spacecraft's ship unlock grants.
 | `[AllCompanies] RemoveResearch` | research_power_solar1, research_mine_1, research_lifesup_9, research_agriculture_1, SubBranch_Material, research_launch_pad | Removed from everyone. Research IDs, or a sub-branch name for the whole branch. |
 | `[AllCompanies] RemoveDependents` | true | Also remove starting techs that require a removed one. If false, those companies are skipped. |
 | `[PerCompany] RemoveResearch` | Solex:research_lv_upgr3, Solex:research_observation_3, NASA:research_lv_upgr1, ESA:research_lv_upgr1, ESA:research_lifesup_1 | `Company:researchId`, comma-separated. `*` = every company, `!Name` = every company except Name (never the World Government). |
-| `[PerCompany] AddResearch` | Solex:research_commsats, !Solex:research_station_modular | Same format; prerequisites required. |
-| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Spin-Grav Habitation → station tech; Aluminium-Ice Rockets and Reusable Launch Vehicles → Early Launch Systems; Superheavy Launch → Reusable Launch Vehicles; Improved Reusable Rockets → Superheavy Launch; Condor → Polynitrogen Fuel + Improved Reusable Rockets; Modular Rocket Construction → Superheavy Launch + On-Site 3D Printing; Communication Satellites → Observation (root) | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
+| `[PerCompany] AddResearch` | Solex:research_commsats, !Solex:research_station_modular, NASA/ESA/CNSA:research_sc_centaur, NASA/CNSA:research_sc_perseus | Same format; prerequisites required. The ship researches are created by Realistic Rockets (its README has the table and the reasons): a hydrolox upper stage and robotic landers were in service at those agencies in 2020. |
+| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Spin-Grav Habitation → station tech; Aluminium-Ice Rockets and Reusable Launch Vehicles → Early Launch Systems; Superheavy Launch → Reusable Launch Vehicles; Improved Reusable Rockets → Superheavy Launch; Condor → Polynitrogen Fuel + Improved Reusable Rockets; Modular Rocket Construction → Superheavy Launch + On-Site 3D Printing; Communication Satellites → Observation (root); Stratos → Centaur + Superheavy Launch, Selene → Spacecraft, Hermes → Selene (the Spacecraft branch of Realistic Rockets) | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
 | `[TechTree] MoveUnlocks` | id_Rocket_RocketType4:research_lv_main3>research_lv_main2 | `unlockedId:fromResearch>toResearch`, separated by `;`. Moves an unlock and un-hides the target research. Keep in step with research.yaml. |
 | `[TechTree] SwapRoot` | research_lifesup_9>research_station_modular | `old>new` branch root swap. Empty = off. |
 | `[StartAssets] LaunchVehicles` | NASA:id_Rocket_RocketType3 | Launch vehicles owned on Earth at the start of a new game. `Company:launchVehicleId` or `Company:launchVehicleId*count`, comma-separated. |
@@ -423,7 +423,7 @@ unlock grants above, Realistic Spacecraft's ship unlock grants.
 | `[Missions] CyclicalFromStart` | true | Cyclical missions for every company from the first day. `false` = vanilla (reward of the Space Dock contract); it does not take the unlock back from a game that already has it. |
 | `[Contracts] RemoveSpaceDock` | true | Takes the Space Dock contract out of the chain (Lunar Landing opens Moonbase Alpha directly). `false` = vanilla chain, after a restart. Keep `CyclicalFromStart` on while this is on. |
 | `[Contracts] FirstOrbitLaunchVehicle` | id_Rocket_RocketType7 | The rocket First Orbit hands out with its space telescope (vanilla: a Sparrow). Empty = vanilla. |
-| `[TechTree] BorrowIcons` | research_orbital_datacenters=research_commsats | `research=iconSource`, separated by `;`: a research without an icon (Teddit gives one it creates an icon only from an image file) shows another one's. Its sprite, landscape sprite and sprite id are copied once the research exists; log line `Tech tree: <research> uses the icon of <source>.` |
+| `[TechTree] BorrowIcons` | research_orbital_datacenters=research_commsats; Perseus, Centaur and Artemis = their spacecraft (the source may be a spacecraft id: its picture becomes the icon) | `research=iconSource`, separated by `;`: a research without an icon (Teddit gives one it creates an icon only from an image file) shows another one's. Its sprite, landscape sprite and sprite id are copied once the research exists; log line `Tech tree: <research> uses the icon of <source>.` |
 | `[TechTree] DisplayParents` | the branch order of the Launch Vehicles layout above | `child>parent`, separated by `;`: where a research is drawn, without changing what it needs. Optional `@n` sets its order among the parent's branches. Same sub-branch only. Empty = off. |
 | `[FacilityLocks] Enabled` | true | Turns rule 5 on or off (every game). |
 | `[FacilityLocks] Facilities` | the list in rule 5 | Facilities to lock besides those some research unlocks. |

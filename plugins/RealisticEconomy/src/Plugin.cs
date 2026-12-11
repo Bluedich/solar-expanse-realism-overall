@@ -285,6 +285,7 @@ namespace RealisticEconomy
                 try { h.PatchAll(p); }
                 catch (Exception e) { Log.LogError("Patch " + p.Name + " failed (that part of the economy stays vanilla): " + e); }
             }
+            try { LeaveFix.Apply(h); } catch (Exception e) { Log.LogError("Leave fix failed: " + e); }
             Log.LogInfo(Name + " " + Version + " loaded, MoneyScale = " + MoneyScale.Value.ToString(CultureInfo.InvariantCulture) +
                 ", VehicleBuildCostScale = " + VehicleBuildCostScale.Value.ToString(CultureInfo.InvariantCulture) +
                 ", PPP " + (PppEnabled.Value ? PppFactors.Value : "off"));

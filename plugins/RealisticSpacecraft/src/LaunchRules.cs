@@ -103,7 +103,7 @@ namespace RealisticSpacecraft
             typeof(SelectLvTooltipPatch), typeof(GetTextToltipPatch), typeof(LvTooltipPatch),
             typeof(FuelCalcDiagnosticsPatch),
             typeof(ContainerListPatch), typeof(ContainerList2Patch), typeof(ContainerPresetPatch),
-            typeof(ContainerCyclePatch),
+            typeof(ContainerCyclePatch), typeof(ContainerSchedulePatch), typeof(ContainerShortcutPatch), typeof(ContainerDragPatch),
         };
 
         /// <summary>Reads the [LaunchRules] config. Returns false when the rules must not be patched in.</summary>
@@ -659,10 +659,56 @@ namespace RealisticSpacecraft
             else if (bothWays && target.objectTypes == EObjectTypes.Orbit && start.objectTypes != EObjectTypes.Orbit) body = start;
             else return false;
             if (!ObjectInfo.CheckOrbitCase(start, target)) return false;
+            return ContainerBlockedOnBody(body);
+        }
+
+        /// <summary>True when the container may not bring cargo down to this body's surface.</summary>
+        internal static bool ContainerBlockedOnBody(ObjectInfo body)
+        {
+            if (!(ContainerMaxSpeed > 0.0) || (object)body == null || body == null) return false;
             if (NoSurfaceBodies.ContainsKey(body.ObjectName ?? "")) return false;
             double v = Math.Sqrt(6.67E-11 * body.Mass / body.Radius) / 1000.0;
             if (double.IsNaN(v) || double.IsInfinity(v)) return false;
             return v > ContainerMaxSpeed;
+        }
+
+        /// <summary>Tells the player why the container was refused (the game's own pop-up).</summary>
+        internal static void ContainerRefused(ObjectInfo body)
+        {
+            string name = (object)body != null && body != null ? (body.ObjectName ?? "this body") : "this body";
+            string text = "Cargo in low orbit cannot simply be dropped to " + name + ".";
+            try
+            {
+                CultureInfo inv = CultureInfo.InvariantCulture;
+                double v = Math.Sqrt(6.67E-11 * body.Mass / body.Radius) / 1000.0;
+                TerraformationConfig.HabitabilityParametersNew hab = body.HabitabilityParameters;
+                double pressure = hab == null ? 0.0 : hab.pressure;
+                double removed = pressure > 0.0 && AerobrakePressureScale > 0.0
+                    ? AerobrakeMaxShare * (1.0 - Math.Exp(-pressure / AerobrakePressureScale)) : 0.0;
+                if (removed < 0.05)
+                    // No atmosphere worth the name: a heat shield is of no use here.
+                    text += " Landing there takes a descent burn of " + v.ToString("0.##", inv) +
+                        " km/s: send it down on a spacecraft that can land.";
+                else
+                {
+                    text += " Landing there takes a descent burn of " + v.ToString("0.##", inv) + " km/s, or about " +
+                        (v * (1.0 - removed)).ToString("0.##", inv) + " km/s with a heat shield.";
+                    // Above 4 km/s no ship pays the full burn on top of its transfer: the shield is required in practice.
+                    text += v > 4.0 ? " A spacecraft with a heat shield is required."
+                                    : " Send it down on a spacecraft that can land, best one with a heat shield.";
+                }
+            }
+            catch (Exception) { }
+            Plugin.Log.LogInfo("Container rule: refused a container flight down to " + name + " (ContainerMaxOrbitalSpeed).");
+            try
+            {
+                Type ui = AccessTools.TypeByName("Game.UI.UIManager");
+                PropertyInfo instance = ui == null ? null : AccessTools.Property(ui, "Instance");
+                object inst = instance == null ? null : instance.GetValue(null, null);
+                MethodInfo show = ui == null ? null : AccessTools.Method(ui, "ShowPopUP", new Type[] { typeof(string), typeof(bool), typeof(bool) });
+                if (inst != null && show != null) show.Invoke(inst, new object[] { text, true, false });
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Container rule: could not show the pop-up: " + e.Message); }
         }
 
         internal static bool IsContainer(ISpacecraftInfo sc)
@@ -1024,14 +1070,75 @@ namespace RealisticSpacecraft
             LaunchRules.DvActive = true;
         }
 
-        private static void Postfix(PMTabSchedule __instance, ref double costStart, ref double leftOverFuel,
-            ref double _flightCost, ref double __result)
+        private static readonly FieldInfo FuelUiField = AccessTools.Field(typeof(PMTabSchedule), "fuelSpaceCraftUI");
+        private static readonly MethodInfo TooltipMethod = AccessTools.Method(typeof(PMTabSchedule), "SetTextTooltip");
+
+        /// <summary>
+        /// Vanilla returns early, with no fuel at all, for a flight from a body's low orbit down to that body,
+        /// before any delta-v is looked at. With LandingDv that flight is the descent burn: redo the game's own
+        /// arithmetic (as in the rest of CalculateCostInFuel) with the landing delta-v.
+        /// </summary>
+        private static bool OwnOrbitDescent(PMTabSchedule tab, ref double costStart, ref double minFuelCost,
+            ref double leftOverFuel, ref double _flightCost, ref double __result)
+        {
+            PMMissionParameter p = LaunchRules.Param(tab);
+            if (p == null || LaunchRules.IsAIMission(p) || p.SC == null || p.CargoAll == null || p.CargoAll.cargoFuel == null) return false;
+            ObjectInfo start = p.Start, target = p.Target;
+            if ((object)start == null || (object)target == null || start == null || target == null) return false;
+            if (start.objectTypes != EObjectTypes.Orbit || target.LowOrbitCustom == null) return false;
+            if (target.LowOrbitCustom.GetObjectInfo() != start) return false;
+            double vacuumDv;
+            bool aerobrakes;
+            double dv = LaunchRules.LandingDvFor(p, out vacuumDv, out aerobrakes);
+            if (!(dv > 0.0)) return false;
+            float exhaustV = p.SC.GetTypeSpaceCraft().GetExhaustV(p.FlyCompany);
+            if (!(exhaustV > 0f)) return false;
+            double pow = MonoBehaviourSingleton<GameManager>.Instance.Economic.PowVariable;
+            double ratio = Math.Pow(pow, dv / exhaustV);
+            if (double.IsNaN(ratio) || double.IsInfinity(ratio) || !(ratio >= 1.0)) return false;
+
+            double dry = p.GetMassToCalculateFuel();
+            double min = Math.Max(1.0, dry * (ratio - 1.0));
+            if (p.ReduceFuelToMinimum)
+            {
+                double load = min;
+                if (p.TryLeveLeftOver) load = Math.Max(min, (p.LevelLeftOver + dry) * ratio - dry);
+                p.CargoAll.cargoFuel.cargoMassPotencjal = load;
+                object ui = FuelUiField == null ? null : FuelUiField.GetValue(tab);
+                if (ui != null) Traverse.Create(ui).Method("SetMinSlider", new object[] { min, true }).GetValue();
+            }
+            double wet = dry + p.CargoAll.cargoFuel.cargoMassPotencjal;
+            double after = wet / ratio;
+            double burned = wet - after;
+            double left = Math.Floor(Math.Max(after, dry) - dry);
+
+            minFuelCost = min;
+            costStart = 0.0;
+            _flightCost = burned;
+            leftOverFuel = left;
+            __result = Math.Round((burned + left) * 10.0) / 10.0;
+            if (TooltipMethod != null) TooltipMethod.Invoke(tab, new object[] { false, burned, left, 0.0 });
+            return true;
+        }
+
+        private static void Postfix(PMTabSchedule __instance, ref double costStart, ref double minFuelCost,
+            ref double leftOverFuel, ref double _flightCost, ref double __result)
         {
             if (LaunchRules.CostIsSelfLaunch)
             {
                 costStart = LaunchRules.CostLaunchProp;
                 LaunchRules.CostIsSelfLaunch = false;
             }
+
+            try
+            {
+                if (OwnOrbitDescent(__instance, ref costStart, ref minFuelCost, ref leftOverFuel, ref _flightCost, ref __result))
+                {
+                    LaunchRules.DvActive = false;
+                    return;
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogError("LandingDv (descent from own orbit) failed: " + e); }
 
             if (!LaunchRules.DvActive) return;
             LaunchRules.DvActive = false;
@@ -1108,6 +1215,11 @@ namespace RealisticSpacecraft
                         body, landing, vacuumDv)
                     : string.Format(CultureInfo.InvariantCulture, "Landing on {0}: +{1:0.00} km/s descent burn", body, landing);
                 tip.CustomTextFromCode = tip.CustomTextFromCode + Environment.NewLine + "<color=#AAAAAA>" + line + "</color>";
+                // Vanilla removes a ship with reusability 0 when it lands (SpacecraftType.DestroyOnLand).
+                SpacecraftType landing_type = p.SC == null ? null : p.SC.GetTypeSpaceCraft();
+                if (landing_type != null && landing_type.DestroyOnLand)
+                    tip.CustomTextFromCode = tip.CustomTextFromCode + Environment.NewLine +
+                        "<color=#FFCC88>Expendable ship: it is used up by the landing and cannot take off again</color>";
             }
 
             // OrbitFuelCredit: say where the fuel comes from.
@@ -1577,6 +1689,94 @@ namespace RealisticSpacecraft
             catch (Exception e)
             {
                 Plugin.Log.LogError("Container rule (cyclical mission) failed: " + e);
+                return true;
+            }
+        }
+    }
+
+    // Last line of defence: whatever handed the container to the planner, a flight down is not scheduled.
+    [HarmonyPatch(typeof(PMTabSchedule), "OnClickScheduleButton", new Type[] { typeof(bool), typeof(bool) },
+        new ArgumentType[] { ArgumentType.Normal, ArgumentType.Out })]
+    internal static class ContainerSchedulePatch
+    {
+        private static bool Prefix(PMTabSchedule __instance)
+        {
+            try
+            {
+                PMMissionParameter p = LaunchRules.Param(__instance);
+                if (p == null || !LaunchRules.IsContainer(p.SC)) return true;
+                if (!LaunchRules.ContainerBlocked(p.Start, p.Target, p.FlyCompany, p.ForCyclicalMission)) return true;
+                LaunchRules.ContainerRefused(p.Start.objectTypes == EObjectTypes.Orbit ? p.Target : p.Start);
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Container rule (schedule) failed: " + e);
+                return true;
+            }
+        }
+    }
+
+    // Ctrl+Shift on a row of a body's list builds it there and has the container bring the missing resources
+    // down from low orbit, without opening the planner.
+    [HarmonyPatch]
+    internal static class ContainerShortcutPatch
+    {
+        private static MethodBase TargetMethod()
+        {
+            return AccessTools.Method(typeof(SpaceCraftConstructionWindow), "CreateMissionOnPlanetFromOrbit");
+        }
+
+        private static bool Prefix(ObjectInfo __0)
+        {
+            try
+            {
+                if (!LaunchRules.ContainerBlockedOnBody(__0)) return true;
+                LaunchRules.ContainerRefused(__0);
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Container rule (shortcut) failed: " + e);
+                return true;
+            }
+        }
+    }
+
+    // Dragging a resource or a module from a body's low orbit onto the body moves it down at once and for
+    // free (vanilla asks for a space elevator only on the way up). That is the same free ride as the container.
+    [HarmonyPatch(typeof(ObjectInfo), "OnDragAndDrop")]
+    internal static class ContainerDragPatch
+    {
+        private static bool Prefix(ObjectInfo __instance, object __0, ref bool __result)
+        {
+            try
+            {
+                if (__0 == null || !(LaunchRules.ContainerMaxSpeed > 0.0)) return true;
+                ObjectInfoData from = Traverse.Create(__0).Field("objectInfoData").GetValue<ObjectInfoData>();
+                if (from == null) return true;
+                // Only what vanilla moves for free: a resource or a module. A dragged spacecraft opens the
+                // planner for that ship, which is exactly how cargo should go down.
+                object dragged = Traverse.Create(__0).Field("item").GetValue();
+                object help = Traverse.Create(__0).Field("helpObj").GetValue();
+                if (!(dragged is ResourceDefinition) && !(dragged is SpaceModuleDescriptor) && !(help is SpaceModule)) return true;
+                ObjectInfo source = from.ObjectInfo;
+                if (source == null || source == __instance) return true;
+                if (source.objectTypes != EObjectTypes.Orbit || __instance.objectTypes == EObjectTypes.Orbit) return true;
+                if (source.parentObjectInfo != __instance) return true;
+                if (!LaunchRules.ContainerBlockedOnBody(__instance)) return true;
+                Company player = MonoBehaviourSingleton<GameManager>.Instance.Player;
+                if (player != null && __instance.CanDragToOrbit(player)) return true;   // a space elevator works both ways
+                Traverse t = Traverse.Create(__instance);
+                t.Method("ShowDragAndDropHighlight", new object[] { false, false, false }).GetValue();
+                t.Method("ShowOrbitDragAndDropHighlight", new object[] { false }).GetValue();
+                LaunchRules.ContainerRefused(__instance);
+                __result = false;
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Container rule (drag and drop) failed: " + e);
                 return true;
             }
         }

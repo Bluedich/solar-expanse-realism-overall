@@ -58,6 +58,15 @@ look for in the logs:
 
 - **The game never calls a plugin's `Update()`.** For periodic work, Harmony-postfix
   `Manager.ObjectInfoManager.Update` and throttle with a timer.
+- **Patching a method that has try/catch changes where its blocks exit.** HarmonyX does not write a `leave`
+  that stands at the edge of an exception block (any patch triggers this, a prefix too); its own generated
+  `leave` goes to the instruction right after the block. Code the original skipped then runs:
+  `ObjectInfoData.AddResourcesAndModules` gave every delivered module back to the origin as well (duplicates),
+  `Contract.GiveRewards` ran its second reward loop after the first. `LeaveFix.cs` (compiled into Realistic
+  Spacecraft and Realistic Economy, applied to every method those plugins patch) restores the original exits
+  and logs "Leave fix: N patched method(s)". A plugin without it (Starting Tech Rules, Result-Only Contracts)
+  must not patch a method where a block's last `leave` points anywhere but right behind the block: check with
+  `inspect_il.ps1`, or add the file to that plugin.
 - **Teddit applies YAML late.** It patches in its own `ObjectInfoManager.Update` postfix on each load. On the
   first load after launching the game that is after companies have loaded and after the new-game start save
   was edited. Anything that must hold at the start (research prerequisites, unlocks) needs plugin-side code

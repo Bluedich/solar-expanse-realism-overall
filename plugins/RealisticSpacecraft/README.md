@@ -111,9 +111,8 @@ the saved unlock list. So a new unlock added to research a company already has w
 
 After each company loads (new game or save), the plugin adds any facility, rocket, spacecraft or part
 unlock that its completed research should give. It also grants `ExtraUnlocks` from the config. The
-defaults follow Realistic Rockets' `research.yaml`: **Early Launch Systems → Centaur and Perseus**, so every
-company that has the Hawk also gets them, **Crewed Flight → Hestia** and **Improved Capsule Construction →
-Artemis**. The log lists what was granted.
+defaults follow Realistic Rockets' `research.yaml`: the **Centaur**, **Perseus** and **Artemis** researches of
+the Spacecraft branch each give their ship, and **Crewed Flight → Hestia**. The log lists what was granted.
 
 ### New ships exist before a save is read
 
@@ -123,6 +122,12 @@ session runs after the save was read: a save that already held such a ship would
 not exist yet. The plugin therefore calls Teddit's own creator for the missing ships just before the game
 reads a save (`[Ships] TedditModFolder`; entries with `cloneFrom` are the new ships). Ship types last for the
 session, so this happens once, and the log says "New ships created before the save is read".
+
+The same is done for the researches Realistic Rockets adds for ships (Perseus, Centaur, Artemis: `research.yaml`
+entries with `researchType` whose unlocks are all spacecraft). A company's finished research is read from the
+save by ID, and Starting Tech Rules gives some of them to companies when a new game starts, so they must exist
+by then; the log says "New research created before the save is read". Researches that unlock facilities (Orbital
+Data Centres) are left to Teddit, because their facilities do not exist yet at that point.
 
 ## 5. Launch rules (mission planner)
 
@@ -147,8 +152,8 @@ so.
 | `SelfLaunchFuelCheck` | A ship launching without a rocket is blocked when launch fuel + transfer fuel exceed its tanks. | Vanilla lets it go with fuel it cannot hold. |
 | `SelfLaunchDv` | For a launch without a rocket, fuel comes from two rocket-equation burns on the mass actually loaded: the climb to low orbit (circular orbital speed at the surface), then the transfer. | Vanilla charges a fixed launch cost based on the minimum transfer fuel, whatever the ship carries. |
 | `SelfLaunchCost` | For a launch without a rocket, the launch cost is the loaded fuel minus transfer fuel and leftover. | The total charged then always equals the fuel slider. |
-| `LandingDv` | A ship that lands pays a descent burn, added to the arrival delta-v: the circular orbital speed at the target's surface (Luna 1.68 km/s, Mars 3.55, Earth 7.9; a few m/s on Phobos). For ships in `AerobrakeShips` an atmosphere removes the share `AerobrakeMaxShare` × (1 − exp(−pressure / `AerobrakePressureScale`)), which leaves Stratos about 0.4 km/s on Earth and 0.8 km/s on Mars. An entry `id:share` gives a ship its own largest share: the Hestia capsule and the Perseus robotic lander (Realistic Rockets) have 0.99, as they come down under parachutes and need only a braking pulse (0.08 km/s on Earth, about 0.7 km/s on Mars). From a body's own low orbit the descent is the whole trip. Not charged: orbit-only ships (they unload in low orbit), solar sails, the Orbital Payload Container, and bodies in `NoSurfaceBodies`. The fuel tooltip shows the burn. | Vanilla's delta-v is only the speed difference to the target at departure and arrival, so landing on the Moon cost the same as stopping next to it. The descent mirrors the climb `SelfLaunchDv` charges. Aerobraking needs a heat shield, which only Stratos has among the vanilla ships. The curve saturates early because even Mars's thin air (0.6 % of Earth's pressure) removes most of the speed; a linear rule like `AtmospherePenalty` would give Mars nothing. The game's pressure is the atmosphere as a share of an Earth-like one. Not in Launch Fix. |
-| `ContainerMaxOrbitalSpeed` | The Orbital Payload Container, the game's free transport between a body's low orbit and its surface, is no longer offered for the way down when the body's circular orbital speed is above this (default 0.05 km/s). It is taken out of the planner's ship lists, mission presets do not resolve to it, and it is not offered for cyclical missions on such a body in either direction (a cycle includes the way down); cyclical missions it already runs there plan no more flights. The way up, AI companies and bodies in `NoSurfaceBodies` are not affected. 0 = vanilla. | With `LandingDv` alone a ship could stop in low orbit and send its cargo down for nothing. Cargo that a tug leaves in low orbit now needs a ship that can land, refuelled from the orbit's stock. The limit is an orbital speed, not a gravity: it is the delta-v the descent costs. 0.05 km/s keeps the container on Phobos (0.007), Deimos and small asteroids, where "landing" is a docking any tug can do; Vesta (0.25), Ceres (0.36), Luna (1.68), Mars and Earth need a lander. Not in Launch Fix. |
+| `LandingDv` | A ship that lands pays a descent burn, added to the arrival delta-v: the circular orbital speed at the target's surface (Luna 1.68 km/s, Mars 3.55, Earth 7.9; a few m/s on Phobos). For ships in `AerobrakeShips` an atmosphere removes the share `AerobrakeMaxShare` × (1 − exp(−pressure / `AerobrakePressureScale`)), which leaves Stratos about 0.4 km/s on Earth and 0.8 km/s on Mars. An entry `id:share` gives a ship its own largest share: the Hestia capsule and the Perseus robotic lander (Realistic Rockets) have 0.99, as they come down under parachutes and need only a braking pulse (0.08 km/s on Earth, about 0.7 km/s on Mars). From a body's own low orbit the descent is the whole trip. Not charged: orbit-only ships (they unload in low orbit), solar sails, the Orbital Payload Container, and bodies in `NoSurfaceBodies`. The fuel tooltip shows the burn. | Vanilla's delta-v is only the speed difference to the target at departure and arrival, so landing on the Moon cost the same as stopping next to it. The descent mirrors the climb `SelfLaunchDv` charges. Aerobraking needs a heat shield, which only Stratos has among the vanilla ships. The curve saturates early because even Mars's thin air (0.6 % of Earth's pressure) removes most of the speed; a linear rule like `AtmospherePenalty` would give Mars nothing. The game's pressure is the atmosphere as a share of an Earth-like one. Not in Launch Fix. Vanilla also returns zero fuel, before looking at any delta-v, for a flight from a body's low orbit down to that body; the plugin recomputes that case with the game's own arithmetic so the descent burn is charged there too. The fuel tooltip warns when the ship is expendable: vanilla removes a ship with reusability 0 (Iris, Centaur, Perseus) when it lands on a surface (`SpacecraftType.DestroyOnLand`), so it cannot take off again. |
+| `ContainerMaxOrbitalSpeed` | The Orbital Payload Container, the game's free transport between a body's low orbit and its surface, is no longer offered for the way down when the body's circular orbital speed is above this (default 0.05 km/s). It is taken out of the planner's ship lists, mission presets do not resolve to it, and it is not offered for cyclical missions on such a body in either direction (a cycle includes the way down); cyclical missions it already runs there plan no more flights. The way up, AI companies and bodies in `NoSurfaceBodies` are not affected. 0 = vanilla. | With `LandingDv` alone a ship could stop in low orbit and send its cargo down for nothing. Cargo that a tug leaves in low orbit now needs a ship that can land, refuelled from the orbit's stock. The limit is an orbital speed, not a gravity: it is the delta-v the descent costs. 0.05 km/s keeps the container on Phobos (0.007), Deimos and small asteroids, where "landing" is a docking any tug can do; Vesta (0.25), Ceres (0.36), Luna (1.68), Mars and Earth need a lander. Not in Launch Fix. It is blocked in four places: the planner's ship lists, mission presets, cyclical missions, and the Ctrl+Shift shortcut on a body's list (which has the container bring the missing resources down without opening the planner). The same limit applies to dragging a resource or a module from a body's low orbit onto the body, which in vanilla moves it down at once and for free (vanilla asks for a space elevator only for the way up); with a working space elevator the drag is still allowed. The planner's schedule button also refuses any container flight down that still gets through, with a pop-up saying why. |
 | `NoLvFromOrbit` | A mission without a rocket whose ship really departs from somewhere other than the selected start is charged no transfer delta-v. | Kept from Launch Fix as it was. |
 | `SolarSailNoFuel` | Solar sails need no fuel: fuel need and loaded fuel are zero, and the no-rocket fuel check passes. | A sail has no propellant. |
 | `SupplyMassInFuel` | Life-support supplies set with the slider count as mass in the fuel calculation and the payload check. Their mass is shown next to the life-support time. | Supplies are payload like any other. |
@@ -328,6 +333,24 @@ How: a trip's module cargo is bound to a real unit (`Cargo.SourceModule`), so th
 removes it from stock, as for a hand-planned mission. Nothing new is saved: the route already stores its
 module types, and "crew compartment or not" tells the two kinds apart. Only the player makes cyclical
 missions; the AI has no code for them.
+
+**Patched methods keep their try/catch exits (`LeaveFix.cs`).** HarmonyX rebuilds a patched method and does
+not write a `leave` that stands at the edge of an exception block; the `leave` it generates itself goes to the
+instruction right after the block, whatever the original pointed at. Any patch does this, a prefix too. The
+game then runs code it used to skip:
+
+| Patched method | What ran by mistake |
+|---|---|
+| `ObjectInfoData.AddResourcesAndModules` (cyclical cargo) | After unloading a module, the "flight cancelled: give it back" code: every delivered module, on any mission, was also returned to the origin. One extra copy per trip. |
+| `ObjectInfo.GetCountAvailableModulesForCargo` (cyclical cargo) | The second counting loop after the first: modules available as cargo could be counted twice. |
+| `PMMissionParameter.CheckCargoA` | After an exception, the result was set to "cargo fits". |
+| `PMTabSelectSC.GetListLaunchSpacecraft2`, `PMTabSchedule.BeforeGravityEngineCalculate`, `ObjectInfoManager.ExtractFromSaveGameData` | Only a stray log line. |
+
+`LeaveFix` adds a last transpiler to every method this plugin has patched that contains exception handling: a
+no-op after each such `leave` (and the end-of-block marker moved behind it) makes it an ordinary instruction
+again, written with its own target. The log says "Leave fix: N patched method(s) with try/catch keep their
+original exits". Nothing has to be listed by hand: a patch added later is covered. The same file is compiled
+into Realistic Economy.
 
 Limits: freight travels on the outbound leg only (vanilla ignores return-leg modules altogether), and a
 module heavier than the trip's limit is left behind. The log says what each trip does:

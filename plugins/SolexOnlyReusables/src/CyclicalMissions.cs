@@ -3,7 +3,7 @@
 // The cyclical-mission controls (Missions window, the toggle on the mission planner's destination tab) are a
 // per-company interface unlock: Company.IsUnlockUIElement(EUnlockUIElement.CyclicalMission). In vanilla the only
 // thing that grants it is the reward of the Space Dock contract (contract_tutorial_spacedock), which asks for an
-// orbital shipyard. Here the shipyard needs Spin-Grav Habitation, so repeating cargo runs would wait years for a
+// orbital shipyard. Here the shipyard needs In-Orbit Production, so repeating cargo runs would wait years for a
 // research that has nothing to do with them. Scheduled resupply flights were routine in 2020.
 //
 // The unlock is written the way Company.UnlockFeature stores it: the element's name in the company's

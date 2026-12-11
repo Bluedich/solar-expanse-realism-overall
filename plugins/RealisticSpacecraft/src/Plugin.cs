@@ -147,14 +147,14 @@ namespace RealisticSpacecraft
                 if (x.Trim().Length > 0) StripFromParts.Add("id_resource_" + x.Trim());
 
             string extra = Config.Bind("Unlocks", "ExtraUnlocks",
-                "research_lv_main1:UnlockSpacecraftType:spacecraft_chem_mid, " +
-                "research_lv_main1:UnlockSpacecraftType:spacecraft_chem_lander, " +
+                "research_sc_centaur:UnlockSpacecraftType:spacecraft_chem_mid, " +
+                "research_sc_perseus:UnlockSpacecraftType:spacecraft_chem_lander, " +
                 "research_lifesup_1:UnlockSpacecraftType:spacecraft_chem_crewcapsule, " +
-                "research_lifesup_2:UnlockSpacecraftType:spacecraft_chem_heavylander",
+                "research_sc_artemis:UnlockSpacecraftType:spacecraft_chem_heavylander",
                 "Unlocks granted to every company that has completed the research, on new and loaded games. " +
                 "Format research:Action:id, comma-separated. Keep in step with Realistic Rockets' research.yaml. Default: " +
-                "Early Launch Systems -> Centaur and the Perseus robotic lander, Crewed Flight -> the Hestia capsule, " +
-                "Improved Capsule Construction -> the Artemis lunar lander.").Value;
+                "the Centaur, Perseus and Artemis researches of the Spacecraft branch -> their ship, Crewed Flight -> the " +
+                "Hestia capsule.").Value;
             foreach (string part in extra.Split(','))
             {
                 string[] p = part.Trim().Split(':');
@@ -195,6 +195,7 @@ namespace RealisticSpacecraft
                 try { h.PatchAll(t); }
                 catch (Exception e) { Log.LogError("Patch " + t.Name + " failed: " + e); }
             }
+            try { LeaveFix.Apply(h); } catch (Exception e) { Log.LogError("Leave fix failed: " + e); }
             Log.LogInfo(Name + " " + Version + " loaded.");
         }
     }
@@ -696,6 +697,92 @@ namespace RealisticSpacecraft
         }
     }
 
+    // The same for the researches Realistic Rockets adds for ships (research.yaml entries with researchType whose
+    // unlocks are all spacecraft: Perseus, Centaur, Artemis). A company's finished research is read from the save by
+    // ID, and Starting Tech Rules hands some of them out when a new game starts, so they must exist by then.
+    // Researches that unlock facilities are left to Teddit: their facilities do not exist yet at this point.
+    internal static class EarlyResearch
+    {
+        private static object config;
+        private static List<string> newIds;
+        private static string dir;
+        private static bool broken;
+
+        private static bool Load()
+        {
+            newIds = new List<string>();
+            if (string.IsNullOrEmpty(EarlyShips.ModFolder)) return true;
+            dir = System.IO.Path.Combine(Paths.PluginPath, EarlyShips.ModFolder);
+            string file = System.IO.Path.Combine(dir, "research.yaml");
+            if (!System.IO.File.Exists(file)) return true;
+            Type tConfig = AccessTools.TypeByName("Teddit.PatchConfig");
+            MethodInfo load = tConfig == null ? null : AccessTools.Method(tConfig, "Load", new[] { typeof(string) });
+            if (load == null) return false;
+            config = load.Invoke(null, new object[] { file });
+            IDictionary all = config as IDictionary;
+            if (all == null) return false;
+            foreach (DictionaryEntry e in all)
+            {
+                IDictionary fields = e.Value as IDictionary;
+                string id = e.Key as string;
+                if (id == null || fields == null || id.StartsWith("_", StringComparison.Ordinal)) continue;
+                if (!fields.Contains("researchType") || !fields.Contains("unlocks")) continue;
+                string unlocks = fields["unlocks"] == null ? "" : fields["unlocks"].ToString();
+                if (Count(unlocks, "\"action\"") == 0 || Count(unlocks, "\"action\"") != Count(unlocks, "UnlockSpacecraftType")) continue;
+                newIds.Add(id);
+            }
+            return true;
+        }
+
+        private static int Count(string text, string what)
+        {
+            int n = 0;
+            for (int i = text.IndexOf(what, StringComparison.Ordinal); i >= 0; i = text.IndexOf(what, i + what.Length, StringComparison.Ordinal)) n++;
+            return n;
+        }
+
+        internal static void Ensure()
+        {
+            if (broken) return;
+            try
+            {
+                Manager.AllScriptableObjectManager so = SerializedMonoBehaviourSingleton<Manager.AllScriptableObjectManager>.Instance;
+                if (so == null || so.AllResearchDefinition == null) return;
+                if (newIds == null && !Load()) { broken = true; return; }
+                if (newIds.Count == 0) return;
+                IDictionary all = (IDictionary)config;
+                IDictionary missing = (IDictionary)Activator.CreateInstance(config.GetType());
+                foreach (string id in newIds)
+                    if (so.AllResearchDefinition.GetByID(id) == null) missing[id] = all[id];
+                if (missing.Count == 0) return;
+                Type tPatcher = AccessTools.TypeByName("Teddit.ScriptableObjectPatcher");
+                MethodInfo run = tPatcher == null ? null : AccessTools.Method(tPatcher, "RunResearch");
+                if (run == null)
+                {
+                    broken = true;
+                    Plugin.Log.LogWarning("New research: Teddit.ScriptableObjectPatcher.RunResearch not found; Teddit creates it later.");
+                    return;
+                }
+                run.Invoke(run.IsStatic ? null : Activator.CreateInstance(tPatcher), new object[] { missing, dir });
+                List<string> made = new List<string>(), failed = new List<string>();
+                foreach (string id in newIds)
+                    if (missing.Contains(id)) (so.AllResearchDefinition.GetByID(id) != null ? made : failed).Add(id);
+                if (made.Count > 0) Plugin.Log.LogInfo("New research created before the save is read: " + string.Join(", ", made.ToArray()));
+                if (failed.Count > 0)
+                {
+                    broken = true;
+                    Plugin.Log.LogWarning("New research NOT created early: " + string.Join(", ", failed.ToArray()) +
+                        ". Teddit creates it later; companies cannot start with it.");
+                }
+            }
+            catch (Exception e)
+            {
+                broken = true;
+                Plugin.Log.LogError("New research: early creation failed (Teddit creates it later): " + e);
+            }
+        }
+    }
+
     [HarmonyPatch]
     internal static class EarlyShipsPatch
     {
@@ -712,6 +799,7 @@ namespace RealisticSpacecraft
         private static void Prefix()
         {
             EarlyShips.Ensure();
+            EarlyResearch.Ensure();   // after the ships its researches unlock
         }
     }
 

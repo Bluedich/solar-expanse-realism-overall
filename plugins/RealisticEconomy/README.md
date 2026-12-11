@@ -811,6 +811,14 @@ existing values when defaults change, so the file was updated by hand for the ×
 
 ## How it works (technical)
 
+**Patched methods keep their try/catch exits (`src\LeaveFix.cs`).** HarmonyX does not write a `leave` that stands
+at the edge of an exception block when it rebuilds a patched method; its own generated `leave` goes to the
+instruction right after the block. In `Contract.GiveRewards`, which this plugin patches to scale rewards, the
+first reward loop then ran on into the second one instead of jumping to the end, so a contract's rewards could
+be handed out twice; in `OfferUIRow.SetData` only a stray log line resulted. `LeaveFix` adds a last transpiler to
+every method this plugin patches that has exception handling and restores the original exits (log: "Leave fix:
+N patched method(s)"). The full explanation is in the Realistic Spacecraft README; the file is the same.
+
 **Value scaling.** Values are set in memory every few seconds, never in the game files.
 
 - **Absolute targets.** Build costs are always computed as target minus current materials, so re-applying

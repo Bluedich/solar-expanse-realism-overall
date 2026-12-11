@@ -439,6 +439,9 @@ namespace RealisticSpacecraft
             }
             if (done != 2)
                 Plugin.Log.LogError("Cyclical cargo: arrival patch matched " + done + " of 2 places; delivered modules may not be unloaded.");
+
+            // This method has try/catch blocks whose exits HarmonyX would move: see LeaveFix.cs, which is applied to
+            // every method this plugin patches. Without it each delivered module was also put back at the origin.
             return code;
         }
     }

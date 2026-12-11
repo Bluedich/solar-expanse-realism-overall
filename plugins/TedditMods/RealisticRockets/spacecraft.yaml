@@ -17,6 +17,9 @@ spacecraft_chem_small:     # IRIS = Fregat-class storable upper stage + probe bu
   mass: 0.9                # dry 1 -> 0.9   (Fregat-M: 0.93 t)
   fuelCapacity: 7          # 20 -> 7        (Fregat-M: 7.1 t). Full ship 0.9 + 7 + 2 = 9.9 t fits a Sparrow (10 t)
   cargoCapacity: 2         # unchanged. Delta-v: 4.0 km/s with 2 t, 5.0 with 1 t, 7.1 empty
+  reusability: 0.9         # 0 -> 0.9. At 0 the game deletes the ship when it lands on a surface, stranding what it
+                           # carried. It now survives and can take off again; refit after a landing = 10 % of a build.
+                           # 0.9 for every lander without a heat shield (Iris, Centaur, Artemis): nothing burns away
 
 spacecraft_chem_mid:       # CENTAUR = hydrolox upper stage / space tug, designed to ride a Hawk (25 t)
   isLocked: false          # unlocked by Early Launch Systems together with the Hawk (research.yaml)
@@ -29,7 +32,7 @@ spacecraft_chem_mid:       # CENTAUR = hydrolox upper stage / space tug, designe
   exhaustV: 4.41           # RL10C-1, Isp 450 s (was 8.25, a nuclear-class figure)
   thrust: 101800           # RL10C-1: 101.8 kN
   maxLifeSupport: 60       # as Hestia: it can carry a crewed Type-S for days (the supplies ride with the capsule)
-  reusability: 0           # expendable, like Iris
+  reusability: 0.9         # as Iris: no heat shield, refit = 10 % of a build
   timeToBuildInDays: 60
   buildResources:          # nothing in vanilla (it was never meant to be built). ~2x dry mass:
     id_resource_steel: 3.5     # stainless balloon tanks
@@ -95,7 +98,7 @@ spacecraft_chem_crewcapsule:   # HESTIA = crew capsule: heat shield + service mo
 spacecraft_chem_lander:        # PERSEUS = robotic lander: hydrolox transfer stage + aeroshell lander
   cloneFrom: spacecraft_chem_small   # (Atlas V Centaur + Mars 2020; Chang'e 3 on the Moon)
   name: PERSEUS
-  description: Robotic lander with an aeroshell on a hydrolox transfer stage. Lands a probe or a tonne of cargo on the Moon or, through the atmosphere, on Mars. One way.
+  description: Robotic lander with an aeroshell on a hydrolox transfer stage. Lands a probe or a tonne of cargo on the Moon or, through the atmosphere, on Mars.
   iconRef: iris
   engineType: chemical
   fuelType: id_resource_fuel
@@ -119,7 +122,7 @@ spacecraft_chem_lander:        # PERSEUS = robotic lander: hydrolox transfer sta
   exhaustV: 4.41             # RL10C-1, as the Centaur
   thrust: 101800
   maxLifeSupport: 0          # uncrewed
-  reusability: 0             # expendable
+  reusability: 0.25          # survives a landing (0 would delete it); its ablative aeroshell is spent: refit = 75 % of a build
   timeToBuildInDays: 90
   availableDeltaV: 100
   maintenanceCostPerDay: 10  # vanilla scale (see Hestia)
@@ -136,7 +139,7 @@ spacecraft_chem_lander:        # PERSEUS = robotic lander: hydrolox transfer sta
 spacecraft_chem_heavylander:   # ARTEMIS = crewed lunar lander, hydrolox, single stage (Blue Moon Mk2, Altair)
   cloneFrom: spacecraft_chem_mid
   name: ARTEMIS
-  description: Crewed lunar lander, hydrogen and oxygen, no heat shield. Lands a crew compartment or 20 t of cargo on the Moon from lunar orbit and climbs back. It reaches lunar orbit empty and is refuelled there, and cannot land on Earth.
+  description: Crewed lunar lander, hydrogen and oxygen, no heat shield. Lands a crew compartment or 30 t of cargo on the Moon from lunar orbit and climbs back. It reaches lunar orbit empty and is refuelled there, and cannot land on Earth.
   iconRef: centaur
   engineType: chemical
   fuelType: id_resource_fuel
@@ -153,26 +156,28 @@ spacecraft_chem_heavylander:   # ARTEMIS = crewed lunar lander, hydrolox, single
   isInterstellarShip: false
   asteroidPullingShip: false
   constructionEquipmentCountIsRequired: true
-  mass: 16                   # Blue Moon Mk2: 16 t dry
+  mass: 11                   # Blue Moon Mk2 is 16 t dry with its crew cabin. Here the cabin is the Crew Compartment
+                             # it carries as cargo (as for Hestia), so the lander itself is 16 - 5 = 11 t
   fuelCapacity: 29           # Blue Moon Mk2: ~29 t (over 45 t fuelled). Like the real one it is refuelled in lunar orbit
-  cargoCapacity: 20          # Blue Moon Mk2: 20 t to the lunar surface in its reusable form (30 t one way)
+  cargoCapacity: 30          # Blue Moon Mk2 cargo variant: 30 t to the lunar surface one way (20 t in its reusable form).
+                             # 30 t lets it land the Mobile Refinery (25 t), so lunar propellant can start before Stratos
   exhaustV: 4.41             # hydrolox, BE-7 / RL10 class (Isp 450 s)
   thrust: 133000             # three BE-7: 3 x 44.5 kN
   maxLifeSupport: 180        # as Stratos
-  reusability: 0.5           # refuellable and reflown, as Blue Moon is meant to be
+  reusability: 0.9           # refuellable and reflown, as Blue Moon is meant to be; no heat shield to replace
   timeToBuildInDays: 240
   availableDeltaV: 100
   maintenanceCostPerDay: 10  # vanilla scale (see Hestia)
   buildCost: 0
   buildResources:            # ~2x dry mass
-    id_resource_metal: 20        # aluminium-lithium hydrogen and oxygen tanks, structure
-    id_resource_alloy: 5         # engines, landing legs
-    id_resource_plastic: 4       # multilayer insulation for the cryogenic tanks
-    id_resource_chips: 2         # avionics, fuel cells
-    id_resource_glass: 1         # solar cells, windows
-  # Delta-v 2.6 km/s with 20 t of cargo, 3.8 with a crewed Type-S (5.5 t), 4.6 empty. Lunar descent or ascent: 1.68.
-  # So: empty from low Earth orbit to lunar orbit (~3.9), refuel there, land 20 t one way, or take a crew down and
-  # back up on one fill. The empty ship (16 t) fits one Hawk, its 29 t of propellant two more (pooled rockets).
+    id_resource_metal: 14        # aluminium-lithium hydrogen and oxygen tanks, structure
+    id_resource_alloy: 3.5       # engines, landing legs
+    id_resource_plastic: 2.5     # multilayer insulation for the cryogenic tanks
+    id_resource_chips: 1.5       # avionics, fuel cells
+    id_resource_glass: 0.5       # solar cells
+  # Delta-v 2.4 km/s with 30 t of cargo, 2.9 with 20 t, 4.5 with a crewed Type-S (5.5 t), 5.7 empty. Lunar descent
+  # or ascent: 1.68. So: empty from low Earth orbit to lunar orbit (~3.9), refuel there, land 30 t one way, or take a crew down and
+  # back up on one fill. The empty ship (11 t) fits one Hawk, its 29 t of propellant two more (pooled rockets).
 
 spacecraft_chem_mid2:      # SELENE = solar-electric (Hall thruster) cargo tug
   mass: 6                  # 2 -> 6     (~600 kW of advanced solar arrays + thrusters + bus)

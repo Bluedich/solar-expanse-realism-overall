@@ -3,7 +3,7 @@
 //
 // Vanilla chain: Lunar Landing -> Space Dock -> Moonbase Alpha, and Space Dock is also one of the two parts
 // that open Humans on Mars (the other is Preparation for Human Landing on Mars 2). Space Dock asks for an
-// orbital shipyard in Earth orbit, which here needs Spin-Grav Habitation, so a Moon base (which needs nothing
+// orbital shipyard in Earth orbit, which here needs In-Orbit Production, so a Moon base (which needs nothing
 // in orbit) would wait for years behind it.
 //
 // A contract reward of type Unlock/UnlockContract activates the named contract for the company

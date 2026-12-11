@@ -107,10 +107,10 @@ namespace SolexOnlyReusables
                 "(-20 % rocket build cost: their rockets were the expensive ones); ESA loses Crewed Flight (it has never flown " +
                 "its own crew vehicle).");
             PerCompanyAdd = Config.Bind("PerCompany", "AddResearch",
-                "Solex:research_commsats,!Solex:research_station_modular",
+                "Solex:research_commsats,!Solex:research_station_modular,NASA:research_sc_centaur,ESA:research_sc_centaur,CNSA:research_sc_centaur,NASA:research_sc_perseus,CNSA:research_sc_perseus",
                 "Research given to one company at the start, with its unlocks. Skipped (with a warning) if the company lacks a " +
                 "prerequisite. Same format as RemoveResearch. Default: Solex gets Communication Satellites; every other " +
-                "company starts with Modular Microgravity Infrastructure (space-station experience).");
+                "company starts with Modular Microgravity Infrastructure (space-station experience); NASA, ESA and CNSA start with the Centaur research (a hydrolox upper stage in service in 2020) and NASA and CNSA with Perseus (robotic landers).");
             RemoveDependents = Config.Bind("AllCompanies", "RemoveDependents", true,
                 "Also remove starting research that requires a removed one (e.g. CNSA's Regolith Sifting needs ISRU). " +
                 "If false, a company with such research is skipped instead, to keep its tech tree consistent.");
@@ -134,7 +134,7 @@ namespace SolexOnlyReusables
                 "research_station_modular=research_category_lifesup;research_lifesup_9=research_station_modular;research_lifesup_8=research_station_modular;" +
                 "research_lv_alice=research_lv_main1;research_lv_main3=research_lv_main1;research_lv_main2=research_lv_main3;" +
                 "research_lv_upgr3=research_lv_main2;research_lv2_chemadvanced=research_chem_main6+research_lv_upgr3;" +
-                "research_lv_moduleconstruction=research_lv_main2+research_lifesup_12;research_commsats=research_category_observation",
+                "research_lv_moduleconstruction=research_lv_main2+research_lifesup_12;research_commsats=research_category_observation;research_sc_helios=research_sc_centaur+research_lv_main2;research_sc_orion=research_category_sc;research_sc_hermes=research_sc_orion",
                 "Research prerequisites set by the plugin, so they are already in place when a new game's starting tech is " +
                 "edited (Teddit applies research.yaml later). Format research=req1+req2, separated by ';'. Keep in step " +
                 "with research.yaml, which sets the same prerequisites for the tree display.");
@@ -152,10 +152,11 @@ namespace SolexOnlyReusables
                 "prerequisites (the tech panel still lists those). Optional @n sets the child's order among the parent's " +
                 "branches (the game's subStage; lower is higher up, most research has -1). Both must be in the same " +
                 "sub-branch. Default: only orders the Launch Vehicles branch (every parent listed is a real prerequisite). Empty = off.");
-            TreeBorrowIcons = Config.Bind("TechTree", "BorrowIcons", "research_orbital_datacenters=research_commsats",
+            TreeBorrowIcons = Config.Bind("TechTree", "BorrowIcons", "research_orbital_datacenters=research_commsats;research_sc_perseus=spacecraft_chem_lander;research_sc_centaur=spacecraft_chem_mid;research_sc_artemis=spacecraft_chem_heavylander",
                 "A research without an icon takes another one's. Format research=iconSource, separated by ';'. Teddit gives a " +
                 "research it creates an icon only from an image file. Default: Orbital Data Centres (created by Realistic " +
-                "Rockets) shows the Communication Satellites icon. Empty = off.");
+                "Rockets) shows the Communication Satellites icon; the Perseus, Centaur and Artemis researches show the picture of " +
+                "their spacecraft (the source may be a spacecraft id instead of a research). Empty = off.");
 
             StartLaunchVehicles = Config.Bind("StartAssets", "LaunchVehicles", "NASA:id_Rocket_RocketType3",
                 "Launch vehicles a company owns on Earth at the start of a new game, whether or not it can build them. " +
@@ -176,7 +177,7 @@ namespace SolexOnlyReusables
 
             CyclicalFromStart = Config.Bind("Missions", "CyclicalFromStart", true,
                 "Every company can plan cyclical (repeating) missions from the first day. false = vanilla: they come as a " +
-                "reward of the Space Dock contract, which needs an orbital shipyard (Spin-Grav Habitation here). Applies to " +
+                "reward of the Space Dock contract, which needs an orbital shipyard (In-Orbit Production here). Applies to " +
                 "saves too; switching it off does not take the unlock back from a game that already has it.");
 
             RemoveSpaceDock = Config.Bind("Contracts", "RemoveSpaceDock", true,
@@ -1212,7 +1213,22 @@ namespace SolexOnlyReusables
                 foreach (string[] t in todo)
                 {
                     ResearchDefinition target, source;
-                    if (!all.TryGetValue(t[0], out target) || !all.TryGetValue(t[1], out source)) continue;
+                    if (!all.TryGetValue(t[0], out target)) continue;
+                    if (!all.TryGetValue(t[1], out source))
+                    {
+                        // Not a research: a spacecraft, whose picture becomes the research's icon (as for the
+                        // vanilla ship researches).
+                        Manager.AllScriptableObjectManager so = SerializedMonoBehaviourSingleton<Manager.AllScriptableObjectManager>.Instance;
+                        Data.ScriptableObject.SpacecraftType ship = so == null || so.AllSpacecraftType == null ? null : so.AllSpacecraftType.GetByID(t[1]);
+                        if (ship == null || ship.RocketBackGround == null) continue;
+                        done.Add(t[0]);
+                        if ((UnityEngine.Object)(fSprite.GetValue(target) as UnityEngine.Sprite) != null) continue;   // it has its own
+                        fSprite.SetValue(target, ship.RocketBackGround);
+                        if (fLandscape != null) fLandscape.SetValue(target, ship.RocketBackGround);
+                        if (fSpriteId != null) fSpriteId.SetValue(target, ship.RocketBackGround.name);
+                        Plugin.Log.LogInfo("Tech tree: " + t[0] + " uses the picture of the spacecraft " + t[1] + ".");
+                        continue;
+                    }
                     done.Add(t[0]);
                     if ((UnityEngine.Object)(fSprite.GetValue(target) as UnityEngine.Sprite) != null) continue;   // it has its own
                     fSprite.SetValue(target, fSprite.GetValue(source));
