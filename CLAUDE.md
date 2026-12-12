@@ -18,6 +18,7 @@ mod, and update it (with the real-world reasoning) in the same change.
 | `plugins/CyclicalModuleDelivery/` | Plugin, stands alone: module delivery on cyclical missions |
 | `plugins/DebugAgency/` | Plugin, stands alone: the Debug Agency test company |
 | `plugins/RealisticStorage/` | Plugin + Teddit data: storage capacity per location (buildings, parked ship holds and tanks), hard cap, production stop (`Storage.cs`, `HardCap.cs`), starting storage (`StartStorage.cs`); YAML: the storage buildings (research in Realistic Techs) |
+| `plugins/UpkeepTooltips/` | Plugin, stands alone: an "Upkeep" row in facility, module, spacecraft and launch vehicle tooltips |
 | `shared/` | `LeaveFix.cs`, compiled into each plugin that needs it (listed in its `build.ps1`) |
 | `config/*.cfg` | Our plugins' configs (tracked) |
 | `tools/` | `gen_recipes.py`, `patch_economy_cfg.py`, `inspect_il.ps1`, `game_version.py`, `icons/` (icon drawing; usage in README.md) |
@@ -87,7 +88,7 @@ look for in the logs:
   `leave` goes to the instruction right after the block. Code the original skipped then runs:
   `ObjectInfoData.AddResourcesAndModules` gave every delivered module back to the origin as well (duplicates),
   `Contract.GiveRewards` ran its second reward loop after the first. `shared/LeaveFix.cs` (compiled into
-  Realistic Economy, Realistic Spacecraft, Launch Rules and Cyclical Module Delivery, applied to every method
+  Realistic Economy, Realistic Spacecraft, Launch Rules, Cyclical Module Delivery and Upkeep Tooltips, applied to every method
   each of them patches) restores the original exits and logs "Leave fix: N patched method(s)". A plugin
   without it (Realistic Techs, Result-Only Contracts, Debug Agency) must not patch a method where a block's
   last `leave` points anywhere but right behind the block: check with `inspect_il.ps1`, or add the file to

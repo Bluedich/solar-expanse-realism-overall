@@ -1022,6 +1022,8 @@ existing values when defaults change, so the file was updated by hand for the ×
   computed with the game's own upkeep method (`Facility.GetFinalUpkeepAndLicenseCost`, 30 days).
 - **Market offers** show the price per unit in the short format ("20M") instead of a raw integer
   (postfix on `OfferUIRow.SetData`), and amounts of 100,000 t or more in the same format ("18.8M").
+- **Upkeep in tooltips** is the separate Upkeep Tooltips mod (`plugins/UpkeepTooltips`). It reads the
+  descriptors, so it shows this plugin's upkeep (MoneyScale, satellites, labs, the player's purchasing power).
 - **Diagnostics:** the monthly balance breakdown is written to `LogOutput.log` (at most once a minute),
   and every value changed is listed in `BepInEx\RealisticEconomy_changes.txt`.
 
