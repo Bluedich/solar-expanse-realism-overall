@@ -350,6 +350,51 @@ namespace RealisticEconomy
             return perYear / Ppp.Factor(company) * 30.0 / 365.25;
         }
 
+        // ---- balance report: all satellites' upkeep in one row ----
+
+        // The player's satellite upkeep goes in one "Satellites" expense row of the balance tooltip (the user's request):
+        // communication, navigation, observation, data centres and space telescopes, in any orbit.
+        internal static double ShownUpkeep;
+        private static readonly HashSet<string> satelliteIds = new HashSet<string>(StringComparer.Ordinal)
+        {
+            Econ.CommSatFacilityId, "build_navsat_orbit", "build_obssat_orbit", "build_datacenter_orbit", TelescopeFacilityId
+        };
+        private static List<Game.Info.ObjectInfo> allOrbits;
+        private static float allOrbitsAt = -999f;
+
+        // Upkeep the game charges for the company's satellites over 30 days (the balance shows 30 days), in dollars.
+        internal static double UpkeepMonthlyFor(Game.Company company)
+        {
+            if (company == null || !Resolve()) return 0.0;
+            float now = UnityEngine.Time.unscaledTime;
+            if (allOrbits == null || now - allOrbitsAt > 30f)
+            {
+                allOrbitsAt = now;
+                allOrbits = new List<Game.Info.ObjectInfo>();
+                foreach (UnityEngine.Object u in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(Game.Info.ObjectInfo)))
+                {
+                    Game.Info.ObjectInfo oi = u as Game.Info.ObjectInfo;
+                    if (oi != null && oi.gameObject.scene.IsValid() && oi.objectTypes == Data.EObjectTypes.Orbit) allOrbits.Add(oi);
+                }
+            }
+            double sum = 0;
+            foreach (Game.Info.ObjectInfo orbit in allOrbits)
+            {
+                if ((UnityEngine.Object)orbit == null) continue;
+                Game.ObjectInfoDataScripts.ObjectInfoData data = orbit.GetObjectInfoData(company);
+                if (data == null) continue;
+                System.Collections.IList list = fList.GetValue(data) as System.Collections.IList;
+                if (list == null) continue;
+                foreach (object o in list)
+                {
+                    Game.ObjectInfoDataScripts.Facility f = o as Game.ObjectInfoDataScripts.Facility;
+                    if (f == null || f.BuildProgress < 1f || f.Enabled <= 0 || !satelliteIds.Contains(IdOf(f) ?? "")) continue;
+                    sum += f.GetFinalUpkeepAndLicenseCost(30.0).Item1;
+                }
+            }
+            return sum;
+        }
+
         // ---- description hints: how many units are worth having, from the config and the played company ----
 
         internal const string TelescopeModuleId = "module_hubel_telescope", TelescopeFacilityId = "build_space_telescope";

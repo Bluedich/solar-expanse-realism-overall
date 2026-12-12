@@ -29,13 +29,13 @@ namespace RealisticEconomy
                 "no Space Telescopes (observation and navigation satellites) | " +
                 "12 Vehicle Assemblies, 2 communication satellite units in orbit (Starlink)" },
             new[] { "NASA",
-                "Research: Nuclear Power and Propulsion, Modular Microgravity Infrastructure; no Improved Stack Assembly | " +
+                "Research: Nuclear Power and Propulsion, Modular Microgravity Infrastructure, Centaur, Perseus; no Improved Stack Assembly | " +
                 "11 Vehicle Assemblies, one Falcon, a station core in orbit (ISS), 15 navigation satellite pairs (GPS), 4 observation satellites" },
             new[] { "ESA",
-                "Research: electric engines, computing, Modular Microgravity Infrastructure; no Improved Stack Assembly, no Crewed Flight | " +
+                "Research: electric engines, computing, Modular Microgravity Infrastructure, Centaur; no Improved Stack Assembly, no Crewed Flight | " +
                 "12 Vehicle Assemblies, one Crew Compartment, 11 navigation satellite pairs (Galileo), 2 observation satellites" },
             new[] { "CNSA",
-                "Research: Improved Stack Assembly, Modular Microgravity Infrastructure | " +
+                "Research: Improved Stack Assembly, Modular Microgravity Infrastructure, Centaur, Perseus | " +
                 "15 Vehicle Assemblies, a station core in orbit (Tiangong), 14 navigation satellite pairs (BeiDou), 3 observation satellites" },
             new[] { "Roscosmos",
                 "Research: Improved Stack Assembly, Modular Microgravity Infrastructure | " +

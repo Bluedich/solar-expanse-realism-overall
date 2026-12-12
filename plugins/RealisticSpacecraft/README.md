@@ -4,7 +4,7 @@ A BepInEx 5 plugin for Solar Expanse. It works together with the Teddit mod **Re
 sets ship masses, tanks and cargo; the full ship table is in that mod's README. This plugin does what
 Teddit cannot: sections 1 to 4 change data, section 5 changes the mission planner's launch rules, section 6
 changes what a crew member weighs and how much supplies people consume, section 7 changes how long vehicles
-take to build and who builds them faster and cheaper.
+take to build and who builds them faster and cheaper, section 8 lets cyclical missions deliver modules.
 
 ## 1. Engine parts: exhaust velocity and thrust
 
@@ -102,7 +102,8 @@ of. Vanilla often asked many times more; Iris, for example, needed 20 t of steel
 **Helium-3 is removed** from every part and hull recipe (config `StripFromParts`). It is fusion fuel, not a
 building material, and at its new price it would add billions to fusion ships.
 
-The money part of the price is added by Realistic Economy: total = 2000 × vanilla cost.
+The money part of the price is added by Realistic Economy: total = 2000 × vanilla cost × its
+`VehicleBuildCostScale` (4), before the build discounts of section 7.
 
 ## 4. Unlocks of research you already have
 
@@ -152,7 +153,7 @@ so.
 | `SelfLaunchFuelCheck` | A ship launching without a rocket is blocked when launch fuel + transfer fuel exceed its tanks. | Vanilla lets it go with fuel it cannot hold. |
 | `SelfLaunchDv` | For a launch without a rocket, fuel comes from two rocket-equation burns on the mass actually loaded: the climb to low orbit (circular orbital speed at the surface), then the transfer. | Vanilla charges a fixed launch cost based on the minimum transfer fuel, whatever the ship carries. |
 | `SelfLaunchCost` | For a launch without a rocket, the launch cost is the loaded fuel minus transfer fuel and leftover. | The total charged then always equals the fuel slider. |
-| `LandingDv` | A ship that lands pays a descent burn, added to the arrival delta-v: the circular orbital speed at the target's surface (Luna 1.68 km/s, Mars 3.55, Earth 7.9; a few m/s on Phobos). For ships in `AerobrakeShips` an atmosphere removes the share `AerobrakeMaxShare` × (1 − exp(−pressure / `AerobrakePressureScale`)), which leaves Stratos about 0.4 km/s on Earth and 0.8 km/s on Mars. An entry `id:share` gives a ship its own largest share: the Hestia capsule and the Perseus robotic lander (Realistic Rockets) have 0.99, as they come down under parachutes and need only a braking pulse (0.08 km/s on Earth, about 0.7 km/s on Mars). From a body's own low orbit the descent is the whole trip. Not charged: orbit-only ships (they unload in low orbit), solar sails, the Orbital Payload Container, and bodies in `NoSurfaceBodies`. The fuel tooltip shows the burn. | Vanilla's delta-v is only the speed difference to the target at departure and arrival, so landing on the Moon cost the same as stopping next to it. The descent mirrors the climb `SelfLaunchDv` charges. Aerobraking needs a heat shield, which only Stratos has among the vanilla ships. The curve saturates early because even Mars's thin air (0.6 % of Earth's pressure) removes most of the speed; a linear rule like `AtmospherePenalty` would give Mars nothing. The game's pressure is the atmosphere as a share of an Earth-like one. Not in Launch Fix. Vanilla also returns zero fuel, before looking at any delta-v, for a flight from a body's low orbit down to that body; the plugin recomputes that case with the game's own arithmetic so the descent burn is charged there too. The fuel tooltip warns when the ship is expendable: vanilla removes a ship with reusability 0 (Iris, Centaur, Perseus) when it lands on a surface (`SpacecraftType.DestroyOnLand`), so it cannot take off again. |
+| `LandingDv` | A ship that lands pays a descent burn, added to the arrival delta-v: the circular orbital speed at the target's surface (Luna 1.68 km/s, Mars 3.55, Earth 7.9; a few m/s on Phobos). For ships in `AerobrakeShips` an atmosphere removes the share `AerobrakeMaxShare` × (1 − exp(−pressure / `AerobrakePressureScale`)), which leaves Stratos about 0.4 km/s on Earth and 0.8 km/s on Mars. An entry `id:share` gives a ship its own largest share: the Hestia capsule and the Perseus robotic lander (Realistic Rockets) have 0.99, as they come down under parachutes and need only a braking pulse (0.08 km/s on Earth, about 0.7 km/s on Mars). From a body's own low orbit the descent is the whole trip. Not charged: orbit-only ships (they unload in low orbit), solar sails, the Orbital Payload Container, and bodies in `NoSurfaceBodies`. The fuel tooltip shows the burn. | Vanilla's delta-v is only the speed difference to the target at departure and arrival, so landing on the Moon cost the same as stopping next to it. The descent mirrors the climb `SelfLaunchDv` charges. Aerobraking needs a heat shield, which only Stratos has among the vanilla ships. The curve saturates early because even Mars's thin air (0.6 % of Earth's pressure) removes most of the speed; a linear rule like `AtmospherePenalty` would give Mars nothing. The game's pressure is the atmosphere as a share of an Earth-like one. Not in Launch Fix. Vanilla also returns zero fuel, before looking at any delta-v, for a flight from a body's low orbit down to that body; the plugin recomputes that case with the game's own arithmetic so the descent burn is charged there too. The fuel tooltip warns when the ship is expendable: vanilla removes a ship with reusability 0 when it lands on a surface (`SpacecraftType.DestroyOnLand`), so it cannot take off again. Vanilla Iris and Centaur had 0; Realistic Rockets gives every lander more (Iris, Centaur and Artemis 0.9, Hestia 0.5, Perseus 0.25), so with its defaults the warning shows for no ship. |
 | `ContainerMaxOrbitalSpeed` | The Orbital Payload Container, the game's free transport between a body's low orbit and its surface, is no longer offered for the way down when the body's circular orbital speed is above this (default 0.05 km/s). It is taken out of the planner's ship lists, mission presets do not resolve to it, and it is not offered for cyclical missions on such a body in either direction (a cycle includes the way down); cyclical missions it already runs there plan no more flights. The way up, AI companies and bodies in `NoSurfaceBodies` are not affected. 0 = vanilla. | With `LandingDv` alone a ship could stop in low orbit and send its cargo down for nothing. Cargo that a tug leaves in low orbit now needs a ship that can land, refuelled from the orbit's stock. The limit is an orbital speed, not a gravity: it is the delta-v the descent costs. 0.05 km/s keeps the container on Phobos (0.007), Deimos and small asteroids, where "landing" is a docking any tug can do; Vesta (0.25), Ceres (0.36), Luna (1.68), Mars and Earth need a lander. Not in Launch Fix. It is blocked in four places: the planner's ship lists, mission presets, cyclical missions, and the Ctrl+Shift shortcut on a body's list (which has the container bring the missing resources down without opening the planner). The same limit applies to dragging a resource or a module from a body's low orbit onto the body, which in vanilla moves it down at once and for free (vanilla asks for a space elevator only for the way up); with a working space elevator the drag is still allowed. The planner's schedule button also refuses any container flight down that still gets through, with a pop-up saying why. |
 | `NoLvFromOrbit` | A mission without a rocket whose ship really departs from somewhere other than the selected start is charged no transfer delta-v. | Kept from Launch Fix as it was. |
 | `SolarSailNoFuel` | Solar sails need no fuel: fuel need and loaded fuel are zero, and the no-rocket fuel check passes. | A sail has no propellant. |
@@ -180,7 +181,7 @@ so.
 - The "LV dry mass" tooltip lines appear only when `LvDryMass` is on. Launch Fix printed them even with the
   rule off.
 - `NoLvFromOrbit` and `SolarSailNoFuel` had no switch in Launch Fix.
-- `LvFullTanks` is new.
+- `LvFullTanks`, `AiCampaignLaunchers`, `LandingDv` and `ContainerMaxOrbitalSpeed` are new.
 - A few null checks where Launch Fix would throw.
 
 Where Launch Fix relied on Harmony priorities to order several patches on one method, the rules are merged
@@ -234,6 +235,7 @@ The log line gives all the figures:
   every company's crewed missions load them.
 - The year of starting supplies given by Starting Tech Rules reads the game's demand figure, so it follows
   (22 × more).
+
 ## 7. Build rules (build time, Improved Stack Assembly, Solex)
 
 The user's rule, in three parts. The code is in `src\BuildRules.cs`; the price half of part 1 is in
@@ -299,6 +301,10 @@ and mining modules are aerospace hardware like the vehicles, so they follow the 
 `facilities.yaml` holds the base times (a station habitat module 135 days: Solex with the research 135,
 NASA and ESA 540). Exceptions (`ModuleExceptions`): Construction Equipment (a site kit of cranes and
 excavators, 30 days for everyone), the contract's nuclear device and the asteroid engine.
+
+Types nobody builds keep their vanilla time and materials (`BuildRules.IsPlaceholder`): the kinetic launchers'
+stand-in rockets and hulls (`id_LV_launch_*_Fake`, `SpacecraftFake*`), the cheat types, the hidden Eagle twin of
+cyclical missions (`id_Rocket_ForCycleMision`) and the asteroid engine's stand-in ship.
 
 - **Build time only.** Module prices and materials are not multiplied; the economy keeps them as they were.
 - **The ×4** is written into the module's `timeToBuildInDays` like the vehicles' (logged per module).
@@ -414,6 +420,7 @@ after editing.
 
 | Section | Format | Notes |
 |---|---|---|
+| `[General] Enabled` | `true`/`false` | Default true. false = the plugin patches nothing. |
 | `[Engines]` | `exhaustVelocity_km_s, thrust_N` | One entry per engine part. |
 | `[Hulls] spacecraft_electric_metis.exhaustVBase` | number | Default 10. |
 | `[ResearchExhaustBonus]` | percent | One entry per research. |
@@ -421,7 +428,8 @@ after editing.
 | `[Ships] TedditModFolder` | `TedditMods\RealisticRockets` | The Teddit mod whose new ships are created before a save is read. Empty = off. |
 | `[ShipRecipes] <ship id>` | `resource:tonnes`, comma-separated | Resource = id without `id_resource_`. Amounts before `BuildMaterialScale`. |
 | `[ShipRecipes] StripFromParts` | resource names | Default `hel3`. |
-| `[LaunchRules]` | `true`/`false` per rule, plus the atmosphere penalty list | `Enabled` is the master switch. See section 5. |
+| `[LaunchRules]` | `true`/`false` per rule, plus the settings below | `Enabled` is the master switch. See section 5. |
+| `[LaunchRules]` lists and numbers | | `LvMinLoad` (`default:100`), `AiCampaignLaunchers` (`id_Rocket_RocketType4:1500:45000`), `AtmospherePayloadPenalty` (spin and rail launchers 0.05), `AtmosphereReferencePressure` (1.2), `AerobrakeShips` (Stratos; Hestia and Perseus 0.99), `AerobrakeMaxShare` (0.95), `AerobrakePressureScale` (0.0035), `NoSurfaceBodies` (`Sun, Jupiter, Saturn, Uranus, Neptune`), `ContainerMaxOrbitalSpeed` (0.05 km/s), `LvDryMassRatio` (Launch Fix's ratios). |
 | `[Crew] MassPerPersonTonnes` | tonnes | Default 0.1. Vanilla is 1. See section 6. |
 | `[Crew] ColonistSupplyKgPerDay` | kg | Default 10. 0 = vanilla (0.45). Ship crews scale with it. See section 6. |
 | `[CyclicalMissions] ModuleDelivery` | `true`/`false` | Default true. false = vanilla (crew compartments only). See section 8. |

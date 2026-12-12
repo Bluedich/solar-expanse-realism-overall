@@ -21,11 +21,14 @@
 //    Research.cs, [Research]; companies not listed pay [General] ResearchCostPerMonth)
 //   (the played company's money costs are divided by its purchasing-power factor: [PPP]; reference data and
 //    the decisions behind funding, purchasing power and research: BUDGETS.md)
-//   colonist income                       Economic.humanDailyMoneyProduction
-//   (communication satellites use real Starlink prices instead: Econ.ApplyCommSat, [CommSats] in the config)
+//   (colonist income follows the number of people at a location instead: Colonists.cs, [Colonists])
+//   (satellites use real prices and incomes instead: communication satellites at Starlink prices
+//    (Econ.ApplyCommSat, [CommSats]); observation, navigation and data-centre satellites and their markets
+//    (ServiceSats.cs, [ObservationSats], [NavigationSats], [DataCenters], [SatelliteMarkets]))
+//   (probes and space telescopes cost a real $500M programme: [Facilities] BuildTotals)
 //   (funding is in real dollars too: a yearly budget per company that follows a schedule by date, [Funding])
 //   overdraft limit                       MoneyController.maxDebit
-//   price of recruiting humans            "human" market resource (optional)
+//   (price of a person: the cost of recruiting one, [General] HumanPrice)
 //   building facilities / ships / parts   total cost = x times the vanilla cost (vanilla materials at
 //                                         vanilla prices); the materials are now paid at real prices and
 //                                         the rest is a money cost (labour, equipment, overheads)
@@ -64,7 +67,7 @@ namespace RealisticEconomy
         internal static ConfigEntry<float> BuildCostScale;
         internal static ConfigEntry<float> VehicleBuildCostScale;
         internal static ConfigEntry<bool> FeesFollowBuildCost;
-        internal static ConfigEntry<bool> ScaleHumanPrice;
+        internal static ConfigEntry<float> HumanPrice;
         internal static ConfigEntry<bool> ScaleMoneyOfNextLoadedSave;
         internal static ConfigEntry<bool> LogLaunchFees;
         internal static ConfigEntry<bool> CommSatEnabled;
@@ -124,9 +127,11 @@ namespace RealisticEconomy
                 "Turn the plugin on or off (restart the game after changing). Saves made with it on expect it on.");
             MoneyScale = Config.Bind("General", "MoneyScale", 2000f,
                 "x: how many times more a launch costs than in vanilla (set when the Sparrow cost $40M, ~2000x vanilla per tonne; kept at 2000 now that it costs $75M). " +
-                "Every other money amount (contract rewards, starting money, upkeep, research cost, fixed costs, colonist " +
-                "income, overdraft limit, build costs) is multiplied by this so the game stays as hard as vanilla. " +
-                "Communication satellites are the exception: they use real prices ([CommSats]). " +
+                "Every other money amount (contract rewards, upkeep, fixed costs, overdraft limit, build costs, the World " +
+                "Government's starting money) is multiplied by this so the game stays as hard as vanilla. Set in real " +
+                "dollars instead: research ([Research]), funding and the funded companies' starting money ([Funding]), " +
+                "satellites ([CommSats], [ObservationSats], [NavigationSats], [DataCenters]), colonist income ([Colonists]), " +
+                "the price of a person (HumanPrice) and probes and telescopes. " +
                 "Resource prices are real-world values set by the Realistic Rockets Teddit mod.");
             BuildCostScale = Config.Bind("General", "BuildCostScale", 1f,
                 "Share of MoneyScale applied to facility/spacecraft/part build costs: total = (1 + (MoneyScale - 1) x this) x " +
@@ -143,9 +148,10 @@ namespace RealisticEconomy
                 "Per-flight fees follow the build cost rules: multiplied by VehicleBuildCostScale, then reduced by the " +
                 "company's build-cost bonuses for that rocket (research such as Improved Stack Assembly and Improved Reusable " +
                 "Rockets, and Realistic Spacecraft's company bonus). false = the fees listed in [LaunchVehicles] for everyone.");
-            ScaleHumanPrice = Config.Bind("General", "ScaleHumanPrice", true,
-                "Multiply the market price of humans (crew/colonists) by MoneyScale. Humans are not a raw material, " +
-                "and colonist income is scaled, so this keeps colonies as profitable as in vanilla.");
+            HumanPrice = Config.Bind("General", "HumanPrice", 5000f,
+                "Market price of one person (crew or colonist), in dollars: the cost of recruiting them (advertising, " +
+                "selection, hiring; an average US hire cost about $4,700 in 2022). Training and transport are paid " +
+                "elsewhere. 0 = MoneyScale x vanilla ($400,000).");
             ScaleMoneyOfNextLoadedSave = Config.Bind("General", "ScaleMoneyOfNextLoadedSave", true,
                 "One-shot: multiply the player's money by MoneyScale the next time a SAVE is loaded, then switch back off. " +
                 "On by default so the first old save you load after installing is converted (otherwise its vanilla money " +
@@ -260,6 +266,7 @@ namespace RealisticEconomy
                 Funding.Parse(d[0], e.Value);
             }
 
+            Colonists.Bind(Config);
             CompanyScreen.Bind(Config);
             WorldMarket.Bind(Config);
 
@@ -279,7 +286,7 @@ namespace RealisticEconomy
                                typeof(LaunchFeeTooltipPatch), typeof(LaunchFeePlannerPatch), typeof(ResearchSpeedPatch),
                                typeof(CompanyScreenPatch), typeof(WorldMarketOffersPatch), typeof(WorldMarketPricePatch),
                                typeof(OfferAmountTextPatch), typeof(ServiceSatIncomePatch), typeof(SatelliteDescriptionPatch),
-                               typeof(CommSatRelayIncomePatch) };
+                               typeof(CommSatRelayIncomePatch), typeof(ColonistIncomePatch) };
             foreach (Type p in patches)
             {
                 try { h.PatchAll(p); }
@@ -290,6 +297,7 @@ namespace RealisticEconomy
                 ", VehicleBuildCostScale = " + VehicleBuildCostScale.Value.ToString(CultureInfo.InvariantCulture) +
                 ", PPP " + (PppEnabled.Value ? PppFactors.Value : "off"));
             ServiceSats.LogSettings();
+            Colonists.LogSettings();
         }
 
         private static double[] ParseLv(string id, string s)
@@ -835,10 +843,13 @@ namespace RealisticEconomy
                     if (line != loggedResearch) { loggedResearch = line; Plugin.Log.LogInfo(line); }
                 }
 
-                if (Plugin.ScaleHumanPrice.Value)
-                    foreach (UnityEngine.Object r in All(tRes))
-                        if (fResType != null && Convert.ToString(fResType.GetValue(r)) == "Human")
-                            ScaleBy(r, fResBase, "Resource " + IdOf(r));
+                double humanPrice = Plugin.HumanPrice.Value;
+                foreach (UnityEngine.Object r in All(tRes))
+                    if (fResType != null && Convert.ToString(fResType.GetValue(r)) == "Human")
+                    {
+                        if (humanPrice > 0) Scale(r, fResBase, delegate (double v) { return humanPrice; }, "Resource " + IdOf(r));
+                        else ScaleBy(r, fResBase, "Resource " + IdOf(r));
+                    }
 
                 foreach (UnityEngine.Object o in All(tFacility))
                 {
@@ -1157,7 +1168,7 @@ namespace RealisticEconomy
 
     // The game's formatter only abbreviates (K/M/B) whole-number values above 9,999. Negative ones
     // (a monthly deficit) are printed in full via a 32-bit int conversion, which overflows below
-    // -2.147B. Vanilla never got there; at x200 it does. Format negatives like positives, with a sign.
+    // -2.147B. Vanilla never got there; at MoneyScale 2000 it does. Format negatives like positives, with a sign.
     [HarmonyPatch]
     internal static class NegativeNumberFormatPatch
     {
@@ -1317,7 +1328,7 @@ namespace RealisticEconomy
         private static readonly Dictionary<string, int> loggedYear = new Dictionary<string, int>();
 
         // Set by the balance patch for the tooltip patch (dollars a month).
-        internal static double ShownFunding, ShownOther, ShownCommSat, ShownColonists;
+        internal static double ShownFunding, ShownOther, ShownCommSat, ShownColonists, ShownUpkeep;
         internal static bool ShownValid;
 
         internal static void Parse(string id, string s)
@@ -1437,6 +1448,10 @@ namespace RealisticEconomy
                 // The service satellites are paid in the "other" income; the tooltip gives them their own row.
                 try { ServiceSats.ShownMonthly = gm != null ? ServiceSats.MonthlyFor(gm.Player) : 0; }
                 catch (Exception) { ServiceSats.ShownMonthly = 0; }
+                try { ServiceSats.ShownUpkeep = gm != null ? ServiceSats.UpkeepMonthlyFor(gm.Player) : 0; }
+                catch (Exception) { ServiceSats.ShownUpkeep = 0; }
+                FieldInfo fUpkeep = AccessTools.Field(t, "totalUpkeep");
+                Funding.ShownUpkeep = fUpkeep != null ? Convert.ToDouble(fUpkeep.GetValue(summary)) : 0;
                 double monthly = gm != null ? Funding.PerDay(gm.Player) * 30.0 : 0;
                 if (monthly == 0) return;
                 fOther.SetValue(incomes, other + monthly);
@@ -1496,25 +1511,45 @@ namespace RealisticEconomy
                 if (rows == null) return;
                 // The game prints the income rows as raw integers ("$1541666666"); the expense rows above them
                 // use the short format ("$1.54B"). Use the short format for every income row.
-                Reformat(rows, "CommSat", Funding.ShownCommSat);
                 Reformat(rows, "Colonists", Funding.ShownColonists);
-                // The "Other" row holds the funding and the service satellites' income (ServiceSats.cs): split it into
-                // "Funding", "Satellites and data centres" and what is left.
+                // One income row and one expense row for all satellites (the user's request). Income: the game's
+                // communication-satellite row (subscribers and relay fees) plus the service satellites' income, which
+                // is paid inside "Other" (ServiceSats.cs). "Other" also holds the funding: it is split into "Funding"
+                // and what is left. Expense: the satellites' share of "Upkeep" (ServiceSats.ShownUpkeep).
                 double services = Math.Max(0.0, Math.Min(ServiceSats.ShownMonthly, Funding.ShownOther));
                 double rest = Funding.ShownOther - services;
+                double satIncome = Funding.ShownCommSat + services;
+                string satLabel = Bullet + "Satellites";
+                string commLabel = Bullet + Language.LEManager.Get("UIManager.UpkeepAndIncome.CommSat", null);
                 string otherLabel = Bullet + Language.LEManager.Get("UIManager.UpkeepAndIncome.Other", null);
-                for (int i = 0; i < rows.Count; i++)
+                int commAt = rows.FindIndex(r => r.Item1 == commLabel);
+                if (commAt >= 0) rows.RemoveAt(commAt);
+                int otherAt = rows.FindIndex(r => r.Item1 == otherLabel);
+                if (otherAt >= 0)
                 {
-                    if (rows[i].Item1 != otherLabel) continue;
-                    rows.RemoveAt(i);
-                    int at = i;
+                    rows.RemoveAt(otherAt);
+                    int at = otherAt;
                     if (Funding.ShownFunding != 0)
                         rows.Insert(at++, new ValueTuple<string, string>(Bullet + "Funding", Money(Funding.ShownFunding)));
-                    if (services >= 1.0)
-                        rows.Insert(at++, new ValueTuple<string, string>(Bullet + "Satellites and data centres", Money(services)));
                     if (Math.Abs(rest) >= 1.0)
                         rows.Insert(at++, new ValueTuple<string, string>(otherLabel, Money(rest)));
-                    break;
+                }
+                if (Math.Abs(satIncome) >= 1.0)
+                {
+                    int at = commAt >= 0 ? Math.Min(commAt, rows.Count) : (otherAt >= 0 ? Math.Min(otherAt, rows.Count) : rows.Count);
+                    rows.Insert(at, new ValueTuple<string, string>(satLabel, Money(satIncome)));
+                }
+                double satUpkeep = ServiceSats.ShownUpkeep;
+                if (satUpkeep >= 1.0)
+                {
+                    string upkeepLabel = Bullet + Language.LEManager.Get("UIManager.UpkeepAndIncome.Upkeep", null);
+                    int up = rows.FindIndex(r => r.Item1 == upkeepLabel);
+                    if (up >= 0)
+                    {
+                        double total = Funding.ShownUpkeep;
+                        rows[up] = new ValueTuple<string, string>(upkeepLabel, Money(Math.Max(0.0, total - satUpkeep)));
+                        rows.Insert(up + 1, new ValueTuple<string, string>(satLabel, Money(satUpkeep)));
+                    }
                 }
             }
             catch (Exception e) { Plugin.Log.LogError("Funding row in the balance tooltip failed: " + e); }

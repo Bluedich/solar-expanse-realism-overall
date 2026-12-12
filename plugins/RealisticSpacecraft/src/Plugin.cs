@@ -8,16 +8,21 @@
 //      and +425 %, e.g. a solid-core nuclear engine reaching 43 km/s). The game reads these live, so the
 //      change also applies to research already completed.
 //   3. Unlocks: the game applies a research's unlocks only when it completes; on load it just copies the
-//      saved unlock list. So an unlock added to research a company already has (Centaur on Early Launch
-//      Systems) never arrives. After each company loads, missing unlocks of its completed research are
-//      granted.
+//      saved unlock list. So an unlock added to research a company already has (a ship that Realistic
+//      Rockets moves onto an older research) never arrives. After each company loads, missing unlocks of its
+//      completed research are granted ([Unlocks] ExtraUnlocks adds more).
+//      Early creation: Teddit's new ships and research (Hestia, Perseus, Centaur, Artemis) are created before
+//      the new-game start save is edited and before companies load, so start rules and saves can refer to them.
 //   4. Launch rules: mission-planner fixes for the player's launches (payload and fuel checks, fuel from
 //      orbit, no-rocket launches, tooltips). They live in LaunchRules.cs.
 //   5. Crew mass: a person aboard a crew module counts 0.1 t of payload instead of vanilla's 1 t.
 //      Supplies: a person housed on a body consumes 10 kg of supplies a day (vanilla 0.45 kg); the rates of
 //      people without habitat room and of ship crews are scaled by the same factor.
-//   6. Build rules: build times x4, Improved Stack Assembly's build bonus, Solex's company bonus. They live
-//      in BuildRules.cs.
+//   6. Build rules: build times and materials x4, Improved Stack Assembly's build bonus, Solex's company
+//      bonus, space-module build times, ship build days, the Ctrl+click shortfall fix. They live in
+//      BuildRules.cs.
+//   7. Ship recipes: whole-ship recipes on hull designs, He-3 removed from parts.
+//   8. Cyclical missions carry space modules. They live in CyclicalCargo.cs.
 // All values are absolute, so re-applying is harmless. Written for C# 5 (.NET Framework csc.exe).
 
 using System;
@@ -163,7 +168,7 @@ namespace RealisticSpacecraft
 
             CrewMass = Config.Bind("Crew", "MassPerPersonTonnes", 0.1,
                 "Payload mass of one person aboard a crew module, in tonnes. Vanilla counts 1 t per person. " +
-                "0.1 t is a person with suit, seat and personal effects; supplies are separate cargo. 1 leaves the game unpatched.").Value;
+                "0.1 t is a person with suit and personal effects; the seat is the crew module's own mass and supplies are separate cargo. 1 leaves the game unpatched.").Value;
             if (CrewMass < 0) CrewMass = 0;
 
             ColonistSupplyKg = Config.Bind("Crew", "ColonistSupplyKgPerDay", 10.0,
@@ -427,7 +432,7 @@ namespace RealisticSpacecraft
             if (!ResolveRecipes()) return;
             if (fLvPrice != null)
                 foreach (UnityEngine.Object lv in Resources.FindObjectsOfTypeAll(typeof(Data.ScriptableObject.LaunchVehicleType)))
-                    ScaleMaterials(fLvPrice.GetValue(lv), Id(lv));
+                    if (!BuildRules.IsPlaceholder(Id(lv))) ScaleMaterials(fLvPrice.GetValue(lv), Id(lv));
             Dictionary<string, object> resById = new Dictionary<string, object>();
             foreach (UnityEngine.Object r in Resources.FindObjectsOfTypeAll(tRes))
             {
@@ -442,14 +447,15 @@ namespace RealisticSpacecraft
                 string id = Id(s);
                 object hull = fShipHull.GetValue(s);
                 if (id == null) continue;
-                if (hull == null) { if (fShipPrice != null) ScaleMaterials(fShipPrice.GetValue(s), id); continue; }
+                bool placeholder = BuildRules.IsPlaceholder(id);
+                if (hull == null) { if (fShipPrice != null && !placeholder) ScaleMaterials(fShipPrice.GetValue(s), id); continue; }
                 object hullPrice = fHullPrice.GetValue(hull);
                 if (hullPrice == null) continue;
                 Dictionary<string, double> target;
                 if (!Plugin.ShipRecipes.TryGetValue(id, out target))
                 {
                     StripPrice(hullPrice, resById, "Hull " + id);
-                    ScaleMaterials(hullPrice, id);
+                    if (!placeholder) ScaleMaterials(hullPrice, id);
                     continue;
                 }
 
@@ -813,7 +819,7 @@ namespace RealisticSpacecraft
         private static MethodBase TargetMethod()
         {
             foreach (MethodInfo m in AccessTools.GetDeclaredMethods(typeof(Game.Company)))
-                if (m.Name.EndsWith("ExtractFromSaveGameData", StringComparison.Ordinal)) return m;
+                if (m.Name.EndsWith("ExtractFromSaveGameData", StringComparison.Ordinal) && !m.Name.Contains("<")) return m;
             throw new MissingMethodException("Company.ExtractFromSaveGameData not found");
         }
 

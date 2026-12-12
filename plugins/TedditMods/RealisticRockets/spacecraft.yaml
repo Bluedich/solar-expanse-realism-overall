@@ -22,7 +22,7 @@ spacecraft_chem_small:     # IRIS = Fregat-class storable upper stage + probe bu
                            # 0.9 for every lander without a heat shield (Iris, Centaur, Artemis): nothing burns away
 
 spacecraft_chem_mid:       # CENTAUR = hydrolox upper stage / space tug, designed to ride a Hawk (25 t)
-  isLocked: false          # unlocked by Early Launch Systems together with the Hawk (research.yaml)
+  isLocked: false          # vanilla true (hidden). Unlocked by its own research, Centaur (research_sc_centaur, research.yaml)
   canByBuildByUser: true
   engineType: chemical
   fuelType: id_resource_fuel
@@ -106,7 +106,7 @@ spacecraft_chem_lander:        # PERSEUS = robotic lander: hydrolox transfer sta
   orbitSC: false
   solarSC: false
   solarParameter: 10
-  isLocked: true             # unlocked by Early Launch Systems (research.yaml)
+  isLocked: true             # unlocked by its own research, Perseus (research_sc_perseus, research.yaml)
   canByBuildByUser: true
   needLaunchVehicleToGoToMoon: true
   buildOnlyLowOrbit: false
@@ -147,7 +147,7 @@ spacecraft_chem_heavylander:   # ARTEMIS = crewed lunar lander, hydrolox, single
   orbitSC: false
   solarSC: false
   solarParameter: 10
-  isLocked: true             # unlocked by Improved Capsule Construction (research.yaml)
+  isLocked: true             # unlocked by its own research, Artemis (research_sc_artemis, research.yaml)
   canByBuildByUser: true
   needLaunchVehicleToGoToMoon: true
   buildOnlyLowOrbit: false

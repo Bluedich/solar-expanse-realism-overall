@@ -357,6 +357,24 @@ for b in re.split(r'\n(?=# )', txt):
     rows.append((fid, name, kind, res, mass, vval, tpl))
     if tpl == 'UNMAPPED': unmapped.append(fid)
 
+# The dump must hold this game version's vanilla recipes. A modded dump (a later load of a session) or a dump
+# from another game build fails here. These are the values in Solar Expanse_Data\sharedassets0.assets
+# (game files of 2026-12-05). The dump that came with the Teddit update of 2026-12-09 differs from them all but
+# Construction Equipment: it gave the carbon plant 70 alloy and the crew compartments other recipes.
+VANILLA_CHECK = {
+    'module_construction': {'steel': 50, 'chips': 5},
+    'build_power_carbon': {'steel': 730},
+    'build_power_hydrogen': {'steel': 500, 'chips': 70},
+    'module_crew_compartment': {'steel': 5, 'metal': 10},
+    'module_crew_medium': {'steel': 15, 'plastic': 5},
+    'module_crew_large': {'steel': 60, 'plastic': 15},
+}
+_dumped = dict((r[0], r[3]) for r in rows)
+_bad = ['%s: dump %s, vanilla %s' % (f, _dumped.get(f), want) for f, want in sorted(VANILLA_CHECK.items())
+        if _dumped.get(f) != dict((k, float(v)) for k, v in want.items())]
+if _bad:
+    sys.exit('The dump is not this game version\'s vanilla data; nothing written.\n  ' + '\n  '.join(_bad))
+
 # Hand-written definitions of facilities this mod adds; appended to facilities.yaml as they are.
 EXTRA = '''
 # ---- hand-written (kept by tools/gen_recipes.py, EXTRA block): new facilities

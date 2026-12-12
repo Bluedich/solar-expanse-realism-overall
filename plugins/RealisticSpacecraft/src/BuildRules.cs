@@ -63,6 +63,18 @@ namespace RealisticSpacecraft
         // Ships built from a completed hull: total build days before the factor
         private static readonly Dictionary<string, float> ShipDays = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
 
+        // Types nobody builds, which keep their vanilla time and materials: the kinetic launchers' stand-in rockets and
+        // hulls (id_LV_launch_*_Fake, SpacecraftFake*), the cheat types, the hidden Eagle twin of cyclical missions and
+        // the asteroid engine's stand-in ship (its module is in ModuleExceptions).
+        internal static bool IsPlaceholder(string id)
+        {
+            if (id == null) return false;
+            return id.IndexOf("Fake", StringComparison.OrdinalIgnoreCase) >= 0
+                || id.IndexOf("Cheat", StringComparison.OrdinalIgnoreCase) >= 0
+                || id.IndexOf("asteroid_engine", StringComparison.OrdinalIgnoreCase) >= 0
+                || string.Equals(id, "id_Rocket_ForCycleMision", StringComparison.OrdinalIgnoreCase);
+        }
+
         internal static void Bind(ConfigFile cfg)
         {
             TimeScale = cfg.Bind("Production", "BuildTimeScale", 4f,
@@ -315,7 +327,8 @@ namespace RealisticSpacecraft
             int parts = 0;
             if (TimeScale != 1f)
             {
-                foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tLv)) ScaleField(o, fTime, Apply.Id(o));
+                foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tLv))
+                    if (!IsPlaceholder(Apply.Id(o))) ScaleField(o, fTime, Apply.Id(o));
                 if (tPart != null)
                     foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tPart))
                         if (ScaleField(o, fPartTime, null)) parts++;
@@ -327,7 +340,7 @@ namespace RealisticSpacecraft
                 object hull = fShipHull != null ? fShipHull.GetValue(o) : null; // boxed Hull (or null)
                 float days;
                 if (id != null && ShipDays.TryGetValue(id, out days)) { SetShipDays(o, id, hull, days * TimeScale); continue; }
-                if (TimeScale == 1f) continue;
+                if (TimeScale == 1f || IsPlaceholder(id)) continue;
                 ScaleField(o, fTime, hull == null ? id : null);
                 if (hull == null || fHullTime == null) continue;
                 float cur = Convert.ToSingle(fHullTime.GetValue(hull)), want;

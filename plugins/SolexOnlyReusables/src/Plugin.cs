@@ -1,4 +1,4 @@
-// Solex-Only Reusable Rockets (now "Starting Tech Rules"; see README.md for every rule)
+// Starting Tech Rules (folder and GUID keep the old name, Solex-Only Reusable Rockets; see README.md for every rule)
 // BepInEx 5 plugin for Solar Expanse.
 //
 // Besides the starting-tech edits below (all-companies, per-company and Solex-only rules), FacilityLocks puts
@@ -40,7 +40,7 @@ namespace SolexOnlyReusables
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "hugos.solarexpanse.solexonlyreusables";
-        public const string Name = "Solex-Only Reusable Rockets";
+        public const string Name = "Starting Tech Rules";
         public const string Version = "1.0.0";
 
         internal static ManualLogSource Log;
@@ -104,7 +104,7 @@ namespace SolexOnlyReusables
                 "except Name); the World Government is never included. Default: Solex loses Improved Reusable Rockets and " +
                 "Space Telescopes (telescopes, observation and navigation satellites: agency work; it still gets the telescope " +
                 "First Orbit hands out); NASA and ESA lose Improved Stack Assembly " +
-                "(-20 % rocket build cost: their rockets were the expensive ones); ESA loses Crewed Flight (it has never flown " +
+                "(with Realistic Spacecraft, half the build cost and time of every launch vehicle and spacecraft: their rockets were the expensive ones); ESA loses Crewed Flight (it has never flown " +
                 "its own crew vehicle).");
             PerCompanyAdd = Config.Bind("PerCompany", "AddResearch",
                 "Solex:research_commsats,!Solex:research_station_modular,NASA:research_sc_centaur,ESA:research_sc_centaur,CNSA:research_sc_centaur,NASA:research_sc_perseus,CNSA:research_sc_perseus",
@@ -1177,8 +1177,8 @@ namespace SolexOnlyReusables
     {
         private static FieldInfo fSprite, fLandscape, fSpriteId;
         private static readonly HashSet<string> done = new HashSet<string>(StringComparer.Ordinal);
-        private static float next;
-        private static bool failed;
+        private static float next, interval = 1f, firstMiss = -1f;
+        private static bool failed, warned;
 
         [HarmonyPriority(Priority.Last)]
         private static void Postfix()
@@ -1186,7 +1186,7 @@ namespace SolexOnlyReusables
             if (failed) return;
             float now = UnityEngine.Time.unscaledTime;
             if (now < next) return;
-            next = now + 1f;
+            next = now + interval;
             try
             {
                 string cfg = (Plugin.TreeBorrowIcons.Value ?? "").Trim();
@@ -1198,6 +1198,7 @@ namespace SolexOnlyReusables
                     if (kv.Length == 2 && !done.Contains(kv[0].Trim())) todo.Add(new[] { kv[0].Trim(), kv[1].Trim() });
                 }
                 if (todo.Count == 0) return;
+                int before = done.Count;
                 if (fSprite == null)
                 {
                     fSprite = AccessTools.Field(typeof(ResearchDefinition), "sprite");
@@ -1235,6 +1236,27 @@ namespace SolexOnlyReusables
                     if (fLandscape != null) fLandscape.SetValue(target, fLandscape.GetValue(source));
                     if (fSpriteId != null) fSpriteId.SetValue(target, fSpriteId.GetValue(source));
                     Plugin.Log.LogInfo("Tech tree: " + t[0] + " uses the icon of " + t[1] + ".");
+                }
+                // An entry whose research or source does not exist yet (Teddit creates research on a game load) is
+                // retried, less often after each pass that resolved nothing: every second at first, every 10 s at most.
+                if (done.Count > before) { interval = 1f; firstMiss = -1f; }
+                else
+                {
+                    interval = Math.Min(10f, interval * 2f);
+                    if (firstMiss < 0f) firstMiss = now;
+                    else if (!warned && now - firstMiss > 600f)
+                    {
+                        // Only entries whose research exists: their icon source is missing (a missing research just
+                        // means no game has been loaded yet, or the mod that creates it is not installed).
+                        List<string> left = new List<string>();
+                        foreach (string[] t in todo) if (!done.Contains(t[0]) && all.ContainsKey(t[0])) left.Add(t[0] + "=" + t[1]);
+                        if (left.Count > 0)
+                        {
+                            warned = true;
+                            Plugin.Log.LogWarning("Tech tree: no icon source found for " + string.Join(", ", left.ToArray()) +
+                                " ([TechTree] BorrowIcons); still retrying every 10 s.");
+                        }
+                    }
                 }
             }
             catch (Exception e)

@@ -3,7 +3,7 @@
     "name": "Realistic Rockets",
     "version": "0.1.0",
     "author": "local",
-    "description": "Real-world launch propellant per tonne to orbit, realistic spacecraft masses/tanks/cargo, and a buildable Centaur for the Hawk. Companion plugins: RealisticEconomy (money) and RealisticSpacecraft (engines, research bonuses, unlocks).",
+    "description": "Real resource prices, launch propellant per tonne to orbit, realistic spacecraft and new landers (Centaur, Hestia, Perseus, Artemis), realistic build recipes, worker counts and build times, a reworked research tree with tech-gated facilities, service satellites, and each company's 2020 starting assets and staff. Companion plugins: Realistic Economy, Realistic Spacecraft and Starting Tech Rules.",
     "workshopId": "",
     "preview": "",
     "tags": []

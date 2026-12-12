@@ -63,6 +63,10 @@ How it works:
   dropped; progress on the kept objectives is preserved. If only removed steps were still open, the game
   completes the contract on load and pays it.
 - A contract whose objective count differs from vanilla's (a game update) is left alone, with a warning.
+- Hooks: prefixes on `CompanyContractData`'s constructor `(Company, ContractDefinition)` and on
+  `CompanyContractData.CopyFromSave`. The plugin does not include `LeaveFix.cs` (CLAUDE.md, "Gotchas"); both
+  methods were checked and their try blocks end with a `leave` that points right behind the block, so the
+  patches change no exit.
 
 Log lines, once per game session and contract: `Contract objectives: contract_tutorial_moonlanding keeps 2
 of 5 (removed: MakeResearch research_sc_helios, CreateSpaceCraft spacecraft_chem_large, CreateVehicle

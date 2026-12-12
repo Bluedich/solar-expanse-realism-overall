@@ -47,8 +47,9 @@ At ×2000 many values land on realistic figures:
 - HQ: about $73M a year;
 - starting money (World Government): $200B.
 
-Two amounts are set in real dollars instead: research (each company's R&D budget) and the starting money of the five
-funded companies (one month of funding). See "Research" and "Funding" below.
+Some amounts are set in real dollars instead: research (each company's R&D budget), funding and the starting money
+of the five funded companies (one month of funding), satellites, colonist income, the price of a person, and probes
+and space telescopes. See the table under "What is multiplied by 2000" and the sections it points to.
 
 Contract rewards end up higher than real ones, because vanilla is generous.
 
@@ -75,7 +76,7 @@ Contract rewards end up higher than real ones, because vanilla is generous.
 | Chips | 3,250 | **300,000** | bulk electronics, ~$300/kg |
 | Uranium | 1,000 | **150,000** | uranium oxide; matches the game's consumption rates |
 | Supplies | 750 | **5,000** | packaged food and consumables |
-| Humans | 200 | **400,000** | MoneyScale × vanilla, set by this plugin (cost of recruiting crew or colonists) |
+| Humans | 200 | **5,000** per person | set by this plugin (`HumanPrice`): the cost of recruiting crew or colonists, see "Colonist income" |
 
 Energy is left alone because its units are unclear.
 
@@ -272,10 +273,10 @@ rockets of that launch (`src\FeeUi.cs`).
 | Facility upkeep (typical) | $10/day | $20,000/day (about $7M a year) |
 | HQ upkeep | $100/day | $200,000/day |
 | Research | $300/day | not scaled: each company's real R&D budget, see "Research" |
-| Colonist income | $0.50 per person per day | $1,000 (÷ the purchasing-power factor) |
+| Colonist income | $0.50 per person per day | not scaled: tourists, then residents, see "Colonist income" |
 | Commsat income | income curve | not scaled: real Starlink figures, see below |
 | Observation, navigation, data centres | none (new) | not scaled: real figures, see "Service satellites" |
-| Price of humans | $200 | $400,000 |
+| Price of humans | $200 | not scaled: $5,000, the cost of recruiting one person |
 | Fixed monthly costs, overdraft limit | 0 in this game version | scaled if a future version uses them |
 
 **The World Government is included** because it is the market's counterparty and has to afford real-price
@@ -317,7 +318,7 @@ How the game uses these (unchanged game logic):
   linear up to the market size, so every unit earns the same until then.
 - People with coverage grow up to 10 % faster (vanilla value, unchanged). Only the player's population grows.
 - Off Earth subscribers alone only pay where 25,000 people live: $100 a month is small next to colonist income
-  ($1,000 per person per day). Around planets and large moons units also earn relay fees, so a few pay even
+  ($35 to $35,000 per person per day, see "Colonist income"). Around planets and large moons units also earn relay fees, so a few pay even
   where nobody lives (see "Service satellites", `[SatelliteMarkets]`).
 
 The satellites come as a cargo module (`module_commsat`, defined by Realistic Rockets) that is built on the
@@ -346,8 +347,8 @@ are in Realistic Rockets; prices, upkeep and income are here, in real dollars li
 than the one before: income(n) = ceiling × (1 − e^(−n × first / ceiling)). A unit is worth adding while the
 next one earns more than its upkeep, up to n = (ceiling / first) × ln(first / upkeep): the "best fleet"
 column (the Earth figures). Income is divided by the company's purchasing-power factor. The game has no income
-for a plain facility, so a postfix on `Facility.GetFinalIncomePerDay` pays it; the balance tooltip shows it as
-"Satellites and data centres".
+for a plain facility, so a postfix on `Facility.GetFinalIncomePerDay` pays it; the balance tooltip adds it to
+the "Satellites" income row, with the communication satellites (see "UI fixes included").
 
 **Every large body is a market (`[SatelliteMarkets]`, the user's decision).** Satellites earn around Earth and
 around every body at least 400 km in radius: the planets, the large moons and the round mid-size moons (Tethys,
@@ -377,8 +378,8 @@ Around one body, before purchasing power and before the trip there (transport ca
 | Communication relay | 3, $0.02B net | 3, $0.02B | 8, $0.05B | 35, $0.24B | $12M, 2.1 years (plus subscribers) |
 
 Fully served, each extra person at a body is worth about $122k a year of satellite profit to a company
-(navigation $30k, observation $70k, data centres $19k, relay $3k), a third on top of the $365k a year a
-colonist earns. Each company has its own market around a body, as around Earth. Data centres pay back slowly
+(navigation $30k, observation $70k, data centres $19k, relay $3k), on top of what the colonist pays (about
+$13k a year in a large colony, much more in a small one: "Colonist income"). Each company has its own market around a body, as around Earth. Data centres pay back slowly
 everywhere: their thin margin is the user's earlier decision. Raise `PeoplePerExtraUnit` to make colonies
 matter less, lower it to make them matter more.
 
@@ -444,6 +445,44 @@ Rockets lists the facilities first; the plugin also sets a missing link itself a
 **Balance.** Payback of a first unit, Solex prices, launch included: navigation about 2 years, observation 3,
 data centre 6. Agencies without Improved Stack Assembly pay 4× for the rocket, so a navigation pair on a
 $300M Sparrow takes about 3.5 years. AI companies do not build them (the AI only builds for contracts).
+
+## Colonist income (`[Colonists]`, `src\Colonists.cs`)
+
+The game pays each company, every day and at each location (a body's surface or its orbit), people housed ×
+the location's multiplier (0 on Earth, 1 elsewhere) × a flat rate. People housed = the company's people there,
+up to its habitat places. Vanilla's rate was $0.50 a person a day, and MoneyScale made it a flat $1,000.
+
+The flat rate is replaced (the user's design) by two parts:
+
+- **Tourists.** The first people at a location are visitors paying for the experience: **$35,000 a person a
+  day**. That is what NASA charged in 2019 for a private stay on the ISS, without the ride; the game charges the
+  launch separately. Few people can pay that, so tourism at one location levels off at **$5B a year** per company:
+  tourism a year = 5B × (1 − e^(−N × 35,000 × 365.25 / 5B)). It bends at about 400 people.
+- **Residents.** Every person also pays **$35 a day**: 2020 US rent, utilities, food and other consumables per
+  person (BLS Consumer Expenditure Survey: about $31k a year per household of 2.5 people). This is what a person
+  earns in a large colony.
+
+| People at the location | Per person a day | Total a year |
+|---|---|---|
+| 1 | $34,990 | $12.8M |
+| 10 | $34,600 | $126M |
+| 100 | $30,900 | $1.13B |
+| 1,000 | $12,700 | $4.6B |
+| 10,000 | $1,400 | $5.1B |
+| 100,000 | $171 | $6.3B |
+| 1,000,000 | $49 | $17.8B |
+
+Both parts are divided by the company's purchasing-power factor. Earth's surface still earns nothing. The AI
+companies follow the same rule. Jobs play no part: an employment effect was considered and dropped (the user's
+decision). Large colonies are meant to live in cities, whose upkeep per person is lower than a Habitat's; a
+research also cuts upkeep by 20 %.
+
+**The price of a person** is only the cost of recruiting them: **$5,000** (`[General] HumanPrice`; an average US
+hire cost about $4,700 in 2022). It was MoneyScale × vanilla ($400,000) while each person earned a flat $1,000 a
+day. Training and transport are paid elsewhere.
+
+The log has one line per company and location whenever the number of people housed there changes ("Colonist
+income: NASA at MOON (...): 12 people housed earn ..."), with the location's multiplier.
 
 ## Funding
 
@@ -648,7 +687,7 @@ these mods (ESA no longer starts with a research lab, Solex no longer has Improv
 plugin replaces them, in English, for the five funded companies:
 
 - **Funding line:** the 2020 amount and, for a company with a purchasing-power factor, the reduction of its
-  build costs, upkeep and fees ("−43 %" for Roscosmos's 1.75).
+  costs, contract rewards and satellite and colonist income ("−43 %" for Roscosmos's 1.75).
 - **Research line:** the yearly fee, the speed, the efficiency per dollar and the laboratory size and upkeep,
   each as a percentage of Solex's (the reference company).
 - **Lines written in the config, one entry per company:** what the other mods give it: Solex's −50 % build
@@ -722,7 +761,8 @@ custom designs are priced consistently, and the hull carries the rest of the shi
    heavy expendable at about 0.8× the Sparrow's cost per tonne (Atlas V 551 vs a 401-class rocket).
 3. **Build costs include money even when you mined the materials yourself.** That money stands for labour
    and equipment. Set `BuildCostScale` to `0` to go back to vanilla totals.
-4. **Humans are priced like a service.** Colonist income is scaled, so their price is too.
+4. **Humans are cheap, colonies pay by size.** A person costs only their recruitment ($5,000); what a colony
+   earns follows the number of people there ("Colonist income").
 5. **The AI is unaffected by costs.** Every AI company gets infinite money from the game. What does reach
    the AI: each company's research speed factor ("Research"), and the longer vehicle build times and the
    starting Vehicle Assemblies set by the other mods.
@@ -745,7 +785,11 @@ existing values when defaults change, so the file was updated by hand for the ×
 | `MoneyScale` | 2000 | x. |
 | `BuildCostScale` | 1 | Build total = (1 + (x − 1) × this) × vanilla cost. 0 = vanilla totals. |
 | `VehicleBuildCostScale` | 4 | Multiplies the total build cost (materials + money) of every launch vehicle and spacecraft. 1 = everyone pays the listed prices. The materials have their own factor in Realistic Spacecraft. |
-| `ScaleHumanPrice` | true | Scale the price of humans. |
+| `HumanPrice` | 5000 | Market price of one person, in dollars (recruitment). 0 = MoneyScale × vanilla ($400,000). |
+| `[Colonists] Enabled` | true | Colonist income by location size. false = MoneyScale × vanilla, flat $1,000 a person a day. |
+| `[Colonists] TouristRatePerDay` | 35000 | What the first person at a location pays a day. |
+| `[Colonists] TourismMarketPerYear` | 5e9 | Ceiling of tourism income per company and location. 0 = no ceiling. |
+| `[Colonists] ResidentRatePerDay` | 35 | What every person pays a day on top: US living costs. |
 | `ScaleMoneyOfNextLoadedSave` | true | One-shot conversion of an old save, described above. |
 | `LogLaunchFees` | true | Log each per-flight fee. |
 | `FeesFollowBuildCost` | true | Fees are multiplied by `VehicleBuildCostScale` and by the company's build-cost bonuses. false = the listed fees for everyone. |
@@ -756,7 +800,7 @@ existing values when defaults change, so the file was updated by hand for the ×
 | `[CommSats] IncomePerHumanPerMonth` | 100 | Monthly income per person served. |
 | `[CommSats] MarketSize` | 50000000 | People served at the full price, per company and body. Income stops growing at 5× this. |
 | `[CommSats] UpkeepPerDay` | 40000 | Upkeep of one unit in orbit. |
-| `[ObservationSats]`, `[NavigationSats]`, `[DataCenters]` `Enabled` | true | Real prices and an income around Earth for that kind ("Service satellites"). false = 2000 × the YAML values and no income. |
+| `[ObservationSats]`, `[NavigationSats]`, `[DataCenters]` `Enabled` | true | Real prices and an income around Earth and the other `[SatelliteMarkets]` bodies for that kind ("Service satellites"). false = 2000 × the YAML values and no income. |
 | same sections: `BuildCost`, `UpkeepPerDay` | see "Service satellites" | Total build cost of one unit (module or orbit facility); upkeep of one unit in orbit. |
 | same sections: `FirstUnitIncomePerYear`, `MaxIncomePerYear` | see "Service satellites" | What the first unit earns a year, and the ceiling of a company's income from that kind around one body: Earth's market (0 = none). |
 | `[SatelliteMarkets] Enabled` | true | Satellites earn around every body of `MinBodyRadiusKm` or more, tied to its population. false = observation, navigation and data centres around Earth only, no relay fees. |
@@ -786,6 +830,7 @@ existing values when defaults change, so the file was updated by hand for the ×
 | `[Market] GovernmentMoney` | 1e13 | Floor of the World Government's money. |
 | `[Funding] Enabled` | true | Pay the player's company its yearly budget. |
 | `[Funding] Scale` | 1 | Multiplies every funding amount. |
+| `[Funding] StartingMoneyMonths` | 1 | New games: a funded company starts with this many months of its yearly funding. 0 = MoneyScale × vanilla starting money for everyone. |
 | `[Funding] <company id>` (`NASA` or `id_company_NASA`) | see table | `year: billions a year, year: billions a year, ...` Empty = no funding. |
 
 ## UI fixes included
@@ -797,7 +842,12 @@ existing values when defaults change, so the file was updated by hand for the ×
   full through a 32-bit integer, which overflowed below −$2.1B.
 - **Income rows in the balance tooltip** (funding, communication satellites, colonists, other) use the
   short format ("$1.52B") like the expense rows. The game printed them as raw integers. The game's "Other"
-  row is split into "Funding", "Satellites and data centres" (the service satellites) and what is left.
+  row is split into "Funding" and what is left.
+- **One "Satellites" row on each side of the balance tooltip** (the user's request). Income: the game's
+  communication-satellite row (subscribers and relay fees) plus the observation, navigation and data-centre
+  income, which the game pays inside "Other". Expenses: the upkeep of every satellite the player has in any orbit
+  (communication, navigation, observation, data centres, space telescopes), taken out of the "Upkeep" row and
+  computed with the game's own upkeep method (`Facility.GetFinalUpkeepAndLicenseCost`, 30 days).
 - **Market offers** show the price per unit in the short format ("20M") instead of a raw integer
   (postfix on `OfferUIRow.SetData`), and amounts of 100,000 t or more in the same format ("18.8M").
 - **Diagnostics:** the monthly balance breakdown is written to `LogOutput.log` (at most once a minute),
@@ -838,7 +888,12 @@ N patched method(s)"). The full explanation is in the Realistic Spacecraft READM
   `PopUpWindowYesNo.ForContractSetRewards` (rewards) and `ResourcePrice.ToStringTranslation` (cost text).
 - Prefix on `MyExtensions.ToPostfixString(float, ...)`: negative numbers.
 - Postfix on `Facility.GetFinalIncomePerDay` (the base method, which returns zero; the communication satellite
-  overrides it): income of the service satellites, added to the "other" income.
+  overrides it): income of the service satellites, added to the "other" income. Postfix on
+  `CommSatFacility.GetFinalIncomePerDay`: relay fees away from Earth. Prefix on `CommSatFacility.OnAfterLoadState`
+  and `set_Enabled`: the satellite's capacity before it registers. Postfix on the
+  `FacilityBaseDescriptor.Description` getter: the best-fleet paragraph of every satellite.
+- Colonist income: postfix on `ObjectInfoData.CalculateMaintenanceCostAndIncome` replaces the colonist part of
+  the income the game computed for one company at one location.
 - Purchasing power has no hook: the periodic scaling pass writes the reduced values (build money, upkeep)
   for the played company, and `Econ.LaunchFee` divides the fee. The same pass writes the research fee and the
   laboratory sizes. A value is written again when its target changes (another company played).

@@ -10,6 +10,9 @@ Companion plugins:
   per-flight fee for reusable rockets.
 - **Realistic Spacecraft** (`plugins\RealisticSpacecraft`): engine exhaust velocity and thrust, research
   bonus caps, and unlocks. Teddit can't edit those.
+- **Starting Tech Rules** (`plugins\SolexOnlyReusables`): the research prerequisites and facility locks of
+  `research.yaml` applied early, starting research per company, and the Debug Agency this mod's start files
+  equip.
 
 ---
 
@@ -18,7 +21,7 @@ Companion plugins:
 ### How the game charges a launch
 
 ```
-launch fuel = costLaunch x (mass lifted / maxPayload) x (surface g / Earth g)^2 x atmosphere factor x bonuses
+launch fuel = costLaunch x (mass lifted / maxPayload) x (surface g / Earth g) x atmosphere factor x bonuses
 ```
 
 - `costLaunch` is the rocket's whole propellant load, all stages and boosters. On Earth, fuel per tonne
@@ -150,8 +153,9 @@ Units: tonnes (dry, propellant, cargo); "/" separates full cargo from no cargo.
   - 5.1 km/s with that cargo is enough for a lunar transfer plus capture, or a Mars transfer; 9.4 km/s
     empty.
   - Unlocked by its own research, **Centaur**, in the Spacecraft branch (see "Research").
-  - Costs 40 t of steel and 3 t of rare metal plus money (Realistic Economy rule), and takes 60 days to
-    build.
+  - Costs 3.5 t of steel, 0.6 t of alloy, 0.3 t of plastic and 0.2 t of electronics plus money (Realistic
+    Economy rule), and takes 60 days to build. Both are base figures: the vehicle build rule (Realistic
+    Spacecraft, [Production]) multiplies them by 4, halved by Improved Stack Assembly and again for Solex.
   - Life support as Hestia (60), so it can carry the capsule with its crew for a short trip.
   - Reusability 0.9 (0 in vanilla for Iris and Centaur). At 0 the game deletes the ship the moment it lands
     on a surface (`SpacecraftType.DestroyOnLand`), which strands whatever it carried: a crew landed that way
@@ -221,8 +225,11 @@ the Realistic Economy README. Examples:
 
 ## Build recipes
 
-The money part of every build is added by the Realistic Economy plugin: total = 2000 × vanilla cost. This
-mod only changes what each thing is made of.
+The money part of every build is added by the Realistic Economy plugin: for facilities and modules, total =
+2000 × vanilla cost; rockets get their real price (`[LaunchVehicles]` in its config) and ships 2000 × vanilla,
+both then × 4 (`VehicleBuildCostScale`). This mod only changes what each thing is made of. The rocket and ship
+recipes here are real amounts: in game the Realistic Spacecraft plugin multiplies them by 4, halved by Improved
+Stack Assembly and again for Solex ([Production] `BuildMaterialScale`).
 
 ### Rockets (`launch_vehicles.yaml`)
 
@@ -412,7 +419,7 @@ parallel soften it. Crewed flight is slower for the agencies (Hestia 2 years for
 
 ## Workers
 
-`facilities.yaml` sets `needWorkersToWork` for 55 facilities and modules (the `WORKERS` table in
+`facilities.yaml` sets `needWorkersToWork` for 54 facilities and modules (the `WORKERS` table in
 `tools/gen_recipes.py`). Workers are the humans a company has on the same body; a facility's output scales
 with the share of its staff it gets, and research can cut the requirement by up to 35 %.
 
@@ -508,14 +515,14 @@ nothing is being built, which frees its crew.
   Construction Module does the same job, so it has the same crew. The interstellar shipyard's built-in
   Orbital Construction needs its 10 as well.
 
-Both figures are estimates, good to about a factor of two. Every company starts with one Construction
-Equipment on Earth (`facility_placements.yaml`), because the equipment itself cannot be built without
-one.
+Both figures are estimates, good to about a factor of two. Every company starts with Construction
+Equipment on Earth (`facility_placements.yaml`; ten of them, see "Starting Construction Equipment"),
+because the equipment itself cannot be built without one.
 
 ### Starting staff on Earth
 
-Every company starts with a Vehicle Assembly, an Observatory, a Launch Pad and one Construction Equipment
-on Earth, which now need about 1,170 people against 30-45 in vanilla. `starting_resources.yaml` adds
+Every company starts with a Vehicle Assembly, an Observatory, a Launch Pad and a first Construction
+Equipment on Earth, which now need about 1,170 people against 30-45 in vanilla. `starting_resources.yaml` adds
 **1,230 humans on Earth to each of the five companies** in new games. Old saves get nothing: there the
 player has to recruit the staff (about 1,100 people), and the company has to have a Construction Equipment
 already.
@@ -628,8 +635,8 @@ What housing does in the game (read from `ObjectInfoData`):
 
   Kept in step with this file: Realistic Spacecraft creates the researches before a save is read and grants
   their ships (`[Unlocks] ExtraUnlocks`); Starting Tech Rules hands them out at the start (`[PerCompany]
-  AddResearch`), sets Stratos' prerequisite itself (`[TechTree] Requirements`) and lends them the icons of Iris
-  and Stratos (`[TechTree] BorrowIcons`). A save made before this change keeps the ships it had unlocked.
+  AddResearch`), sets Stratos' prerequisite itself (`[TechTree] Requirements`) and gives them their ships'
+  pictures (`[TechTree] BorrowIcons`). A save made before this change keeps the ships it had unlocked.
 - **Launch Vehicles prerequisites.** Aluminium-Ice Rockets and Reusable Launch Vehicles both need only
   **Early Launch Systems**; Condor needs Improved Reusable Rockets (and Polynitrogen Fuel); Modular Rocket
   Construction needs Superheavy Launch (and On-Site 3D Printing), as does Improved Reusable Rockets. Improved Stack Assembly, which now
@@ -645,8 +652,8 @@ What housing does in the game (read from `ObjectInfoData`):
   the observation and navigation satellites.
 - **Orbital Data Centres** (`research_orbital_datacenters`) is a new research, created by Teddit (which can
   add research: it appends the node to the tree under its `newViewResearchTreeParent`, here Communication
-  Satellites, its prerequisite). It costs 4,080,000 work-hours, like Superheavy Launch, whose Eagle it needs
-  anyway, and unlocks the orbital data centre (module and orbit facility). Teddit takes a new research's icon
+  Satellites, its prerequisite). It costs 4,080,000 work-hours, vanilla's cost of Superheavy Launch (which
+  now costs 1,500,000), whose Eagle it needs anyway, and unlocks the orbital data centre (module and orbit facility). Teddit takes a new research's icon
   only from an image file, so the Starting Tech Rules plugin gives it the Communication Satellites icon
   (`[TechTree] BorrowIcons`).
 - **Tech-gated facilities.** It says which research unlocks the facilities and modules that vanilla lets
@@ -675,7 +682,10 @@ What housing does in the game (read from `ObjectInfoData`):
   modules and facilities (communication, navigation, observation, data centre).
 - `launch_vehicles.yaml`: rocket propellant and recipes.
 - `spacecraft.yaml`: ship masses, tanks and cargo; the Centaur's full definition; the three added landers.
-- `research.yaml`: Centaur and lander unlocks; Aluminium-Ice Rockets prerequisite; which research unlocks each tech-gated facility; Life Support tree changes.
+- `research.yaml`: the new Centaur, Perseus, Artemis and Orbital Data Centres researches; Stratos, Selene and
+  Hermes prerequisites; Hestia on Crewed Flight; the Launch Vehicles prerequisites (Superheavy Launch for Eagle,
+  Improved Stack Assembly cost); the satellite unlocks; which research unlocks each tech-gated facility;
+  Modular Microgravity Infrastructure as the Colonization root.
 - `starting_resources.yaml` (new games): the World Government's population on Earth is 8 billion instead of
   8 million. One human resource is one person, and this is the market communication satellites around Earth
   serve. Only the player's population uses life support or grows, so the larger stock has no upkeep.

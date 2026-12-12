@@ -1,10 +1,26 @@
 # Starting Tech Rules (folder: SolexOnlyReusables)
 
+The log and the cfg header call it "Starting Tech Rules"; the folder, the DLL and the GUID
+(`hugos.solarexpanse.solexonlyreusables`, hence the cfg file name) keep the old name, Solex-Only Reusable Rockets.
+
 A BepInEx 5 plugin for Solar Expanse that edits each company's starting tech on a new game, puts the
 facilities and modules that vanilla gives everyone for free behind research, and reshapes the start of the
 Colonization tech branch. Rules 1–3 only apply to new games; rules 4–5 apply to every game. It also gives the
 player a year of supplies ([Earth start](#earth-start)) and adds a test company, the
 [Debug Agency](#debug-agency).
+
+Over time it has taken on rules that have little to do with starting tech, so the name no longer covers all of it:
+
+| Feature | Source | Games |
+|---|---|---|
+| Starting tech (rules 1–3), starting rockets and station names (`[StartAssets]`) | `Plugin.cs` | new games |
+| Tech tree: prerequisites, moved unlocks, branch root, draw order, borrowed icons (rule 4, `[TechTree]`) | `Plugin.cs` | every game |
+| Facility locks (rule 5, `[FacilityLocks]`) | `Plugin.cs` | every game |
+| No free construction on stations (`[Stations]`) | `StationRules.cs` | every game |
+| [Earth start](#earth-start) supplies | `EarthStart.cs` | new games |
+| [Cyclical missions from the start](#cyclical-missions-from-the-start) | `CyclicalMissions.cs` | every game |
+| [Space Dock contract removed](#space-dock-contract-removed), [First Orbit hands out a Hawk](#first-orbit-hands-out-a-hawk) | `ContractRules.cs` | every game |
+| [Debug Agency](#debug-agency) | `DebugAgency.cs` | games started as it |
 
 1. **Reusable rockets for Solex only, and only Falcon.** It removes **Reusable Launch Vehicles**
    (`research_lv_main3`) from every company except Solex. In 2020 only SpaceX (the game's Solex) flew
@@ -34,8 +50,9 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
    **Dependents are removed too.** Any starting tech that requires one of these goes as well, or the tech
    tree would have holes. In the 2020 start that is only CNSA's **Regolith Sifting**, which needs ISRU.
 
-   **Facilities a company already owns at the start stay** (ESA, for example, starts with 3 solar plants and
-   a lab). You just can't build new ones until you research the tech again.
+   **Facilities a company already owns at the start stay** (ESA, for example, starts with 3 solar plants).
+   You just can't build new ones until you research the tech again. ESA's start-save lab is removed by
+   Realistic Economy (`[Research] RemoveStartingLabs`), not by this plugin.
 
 3. **Per-company changes.** These are applied after the two rules above:
    - **Space-station experience for the agencies.** NASA, ESA, CNSA and Roscosmos start with **Modular
@@ -78,6 +95,12 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
      and research.yaml): communication satellites owe nothing to space telescopes (Telstar flew in 1962,
      Hubble in 1990), and Solex no longer has Space Telescopes. Teddit creates that module only when it applies its
      YAML, so the plugin rescans the facility list for 90 seconds after each load before locking and granting.
+   - **NASA, ESA and CNSA gain Centaur** (`research_sc_centaur`), **NASA and CNSA gain Perseus**
+     (`research_sc_perseus`). Both are new Spacecraft-branch researches of Realistic Rockets (its README has the
+     table): a hydrolox upper stage (Centaur, Ariane 5's ESC-A, Long March 5's second stage) and robotic landers
+     (Curiosity, Perseverance, Chang'e 3 to 5) were in service at those agencies in 2020. Realistic Spacecraft
+     creates the two researches before the start save is edited; without it they do not exist yet on the first
+     load and the log says "research ... not found; not added".
 
    A tech is only given if the company has all its prerequisites; otherwise it is skipped, with a warning
    in the log.
@@ -164,7 +187,9 @@ player a year of supplies ([Earth start](#earth-start)) and adds a test company,
 
 ## Earth start
 
-New games only (`src\EarthStart.cs`).
+New games only (`src\EarthStart.cs`). Like the starting rockets and station names (`[StartAssets]`), it is set
+up by the starting-tech edit, so it is off when `[General] Enabled` is false or the start date is after
+`MaxStartYear`.
 
 **Supplies for a year** (the user's decision). Only the player's staff eat
 (`ObjectInfoData.UpdateLifeSupport` returns for every other company), and with the realistic worker
@@ -398,17 +423,33 @@ builds the company from the donor in five places:
 Things that work on company IDs need no change: Teddit's placements and starting resources, the facility
 unlock grants above, Realistic Spacecraft's ship unlock grants.
 
+**Game hooks.** The plugin does not include `LeaveFix.cs` (CLAUDE.md, "Gotchas"). Every method it patches
+was checked: those with try blocks end each block with a `leave` that points right behind the block, so
+patching them changes no exit. Check again before adding a patch.
+
+| Method | Patch | Used by | try blocks |
+|---|---|---|---|
+| `GameManager.EndGameToStartLoadFromFileAndModifySaveGameData` | prefix ×2 (Debug Agency: priority Last) | starting tech, Debug Agency start save | 1, fine |
+| `Company.ExtractFromSaveGameData` (interface method) | prefix, postfix | tech tree, unlock strip/grant, start assets, Earth start, facility grants | 24, fine |
+| `ObjectInfoManager.Update` | 7 postfixes, each on its own timer | late unlock strip, facility locks, tree UI, start assets, Earth start, station rules, cyclical missions, Space Dock, First Orbit, icons | none |
+| `ResearchTreeTypeStageUIElement.SetData` | prefix, finalizer | `[TechTree] DisplayParents` | 2, fine |
+| `Contract.FinishContractForCompany` | prefix | Space Dock never pays out | none |
+| `CorporationSelectUI.Awake` | prefix | Debug Agency menu entry | 1, fine |
+| `GameManager.Awake` | prefix | Debug Agency scene object | none |
+| `ScriptableObjectStringReferenceResolver.TryResolveReference` | prefix | Debug Agency in saves | none |
+| `LEManager.GetLocString` | prefix | Debug Agency texts | none |
+
 ## Config
 
 `BepInEx\config\hugos.solarexpanse.solexonlyreusables.cfg`
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `Enabled` | true | Turns rules 1–3 on or off (new games only). |
+| `Enabled` | true | Turns rules 1–3, `[StartAssets]` and the Earth-start supplies on or off (new games only). The other rules have their own switches. |
 | `AllowedCompanies` | Solex | Companies that keep Reusable Launch Vehicles. |
 | `ResearchIds` | research_lv_main3 | Research removed from everyone else. |
 | `VehicleIds` | id_Rocket_RocketType3, id_Rocket_RocketType4 | Falcon and Eagle. Solex keeps only those its starting research unlocks. |
-| `MaxStartYear` | 2030 | Later start dates keep vanilla tech (rules 1–3). 0 = apply to every start. |
+| `MaxStartYear` | 2030 | Later start dates keep vanilla tech (rules 1–3) and get no `[StartAssets]` or Earth-start supplies. 0 = apply to every start. |
 | `[AllCompanies] RemoveResearch` | research_power_solar1, research_mine_1, research_lifesup_9, research_agriculture_1, SubBranch_Material, research_launch_pad | Removed from everyone. Research IDs, or a sub-branch name for the whole branch. |
 | `[AllCompanies] RemoveDependents` | true | Also remove starting techs that require a removed one. If false, those companies are skipped. |
 | `[PerCompany] RemoveResearch` | Solex:research_lv_upgr3, Solex:research_observation_3, NASA:research_lv_upgr1, ESA:research_lv_upgr1, ESA:research_lifesup_1 | `Company:researchId`, comma-separated. `*` = every company, `!Name` = every company except Name (never the World Government). |
@@ -423,11 +464,11 @@ unlock grants above, Realistic Spacecraft's ship unlock grants.
 | `[Missions] CyclicalFromStart` | true | Cyclical missions for every company from the first day. `false` = vanilla (reward of the Space Dock contract); it does not take the unlock back from a game that already has it. |
 | `[Contracts] RemoveSpaceDock` | true | Takes the Space Dock contract out of the chain (Lunar Landing opens Moonbase Alpha directly). `false` = vanilla chain, after a restart. Keep `CyclicalFromStart` on while this is on. |
 | `[Contracts] FirstOrbitLaunchVehicle` | id_Rocket_RocketType7 | The rocket First Orbit hands out with its space telescope (vanilla: a Sparrow). Empty = vanilla. |
-| `[TechTree] BorrowIcons` | research_orbital_datacenters=research_commsats; Perseus, Centaur and Artemis = their spacecraft (the source may be a spacecraft id: its picture becomes the icon) | `research=iconSource`, separated by `;`: a research without an icon (Teddit gives one it creates an icon only from an image file) shows another one's. Its sprite, landscape sprite and sprite id are copied once the research exists; log line `Tech tree: <research> uses the icon of <source>.` |
+| `[TechTree] BorrowIcons` | research_orbital_datacenters=research_commsats; Perseus, Centaur and Artemis = their spacecraft (the source may be a spacecraft id: its picture becomes the icon) | `research=iconSource`, separated by `;`: a research without an icon (Teddit gives one it creates an icon only from an image file) shows another one's. Its sprite, landscape sprite and sprite id are copied once the research exists; log line `Tech tree: <research> uses the icon of <source>.` (`... uses the picture of the spacecraft <source>.` for a spacecraft source). A missing research or source is retried, every second at first and every 10 s at most; after 10 minutes the log warns once about a research that exists but whose source does not |
 | `[TechTree] DisplayParents` | the branch order of the Launch Vehicles layout above | `child>parent`, separated by `;`: where a research is drawn, without changing what it needs. Optional `@n` sets its order among the parent's branches. Same sub-branch only. Empty = off. |
 | `[FacilityLocks] Enabled` | true | Turns rule 5 on or off (every game). |
 | `[FacilityLocks] Facilities` | the list in rule 5 | Facilities to lock besides those some research unlocks. |
-| `[FacilityLocks] KeepFree` | the ground mines and extractors, vehicle assembly | Facilities the plugin never locks. |
+| `[FacilityLocks] KeepFree` | the ground mines and extractors, vehicle assembly, Construction Equipment (`module_construction`) | Facilities the plugin never locks. |
 | `[FacilityLocks] Unlock` | build_power_carbon | Facilities vanilla locks behind research that everyone can build here. Take the unlock off the research in research.yaml too. |
 | `[DebugAgency] Enabled` | true | Show the Debug Agency on the new-game screen. Saves made with it load either way. |
 | `[DebugAgency] StartMoney` | 100000000000 | Its starting money in dollars, used as written. |

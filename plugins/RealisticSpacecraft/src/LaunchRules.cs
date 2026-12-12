@@ -1,8 +1,8 @@
 // Launch rules - mission-planner fixes for player missions (part of Realistic Spacecraft).
 //
 // Our own implementation of the behaviour of the third-party "Launch Fix" mod (com.launchfix 0.1.0), so
-// the mods do not depend on it. Every rule is a toggle in the [LaunchRules] config section. AI companies
-// are never affected: the AI plans with the vanilla rules.
+// the mods do not depend on it. Every rule is a toggle in the [LaunchRules] config section. The rules apply
+// to the player's missions only (the AI plans with the vanilla rules), except AiCampaignLaunchers below.
 //
 // LvFullTanks (a rocket burns its whole propellant load whatever it carries) is our own addition.
 //
@@ -1104,9 +1104,12 @@ namespace RealisticSpacecraft
                 double load = min;
                 if (p.TryLeveLeftOver) load = Math.Max(min, (p.LevelLeftOver + dry) * ratio - dry);
                 p.CargoAll.cargoFuel.cargoMassPotencjal = load;
-                object ui = FuelUiField == null ? null : FuelUiField.GetValue(tab);
-                if (ui != null) Traverse.Create(ui).Method("SetMinSlider", new object[] { min, true }).GetValue();
             }
+            // As the game's own calculation does for every other trip, whether or not fuel is trimmed to the
+            // minimum: the slider learns its minimum, shows it, and moves up to it when it sits below. Without
+            // this the slider stayed at 0 with "minimum 0 t" and the mission could not be confirmed.
+            object ui = FuelUiField == null ? null : FuelUiField.GetValue(tab);
+            if (ui != null) Traverse.Create(ui).Method("SetMinSlider", new object[] { min, true }).GetValue();
             double wet = dry + p.CargoAll.cargoFuel.cargoMassPotencjal;
             double after = wet / ratio;
             double burned = wet - after;

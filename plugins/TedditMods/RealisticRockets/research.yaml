@@ -309,7 +309,7 @@ research_observation_3:    # SPACE TELESCOPES
 
 # Orbital data centres: a new research after Communication Satellites (the user's decision). A data centre in orbit is
 # a satellite network that sells computing instead of bandwidth: SpaceX's plans build on Starlink, and Starcloud flew
-# the first data-centre GPU in 2025. 4,080,000 work-hours, the cost of Superheavy Launch, whose Eagle it needs anyway
+# the first data-centre GPU in 2025. 4,080,000 work-hours, vanilla's cost of Superheavy Launch (now 1,500,000), whose Eagle it needs anyway
 # (one unit is a full Eagle load, 300 t). Nobody starts with it.
 # Teddit creates it and appends it to the research tree under newViewResearchTreeParent, which must be a node the tree
 # shows. Teddit takes a new research's icon only from an image file, so it has none here: the Starting Tech Rules

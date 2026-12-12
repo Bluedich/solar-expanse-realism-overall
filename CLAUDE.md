@@ -12,8 +12,8 @@ mod, and update it (with the real-world reasoning) in the same change.
 |---|---|
 | `plugins/TedditMods/RealisticRockets/` | Teddit YAML: prices, launch vehicles, spacecraft, recipes, research unlocks, starting placements |
 | `plugins/RealisticEconomy/` | Plugin: rocket prices, per-flight fees, MoneyScale, funding, purchasing power (`BUDGETS.md` holds the reference budget table) |
-| `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation, launch rules (`LaunchRules.cs`, our rewrite of the Launch Fix mod), crew mass, build rules (`BuildRules.cs`), module delivery on cyclical missions (`CyclicalCargo.cs`) |
-| `plugins/SolexOnlyReusables/` | Plugin "Starting Tech Rules": starting tech, facility locks, tech-tree changes, the Debug Agency test company (`DebugAgency.cs`) |
+| `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation, early creation of Teddit's new ships and research, launch rules (`LaunchRules.cs`, our rewrite of the Launch Fix mod), crew mass and supplies, build rules (`BuildRules.cs`), module delivery on cyclical missions (`CyclicalCargo.cs`) |
+| `plugins/SolexOnlyReusables/` | Plugin "Starting Tech Rules": starting tech, facility locks, tech-tree changes and icons, starting assets and supplies (`EarthStart.cs`), station, contract-chain and cyclical-mission rules, the Debug Agency test company (`DebugAgency.cs`) |
 | `plugins/ResultOnlyContracts/` | Plugin: contracts keep only their end-result objectives (`ContractObjectives.cs`); stands alone |
 | `plugins/SpacecraftStatsDump/` | Temporary diagnostic plugin |
 | `config/*.cfg` | Our plugins' configs (tracked) |
@@ -47,8 +47,9 @@ look for in the logs:
   Do not download or run external decompilers; the permission classifier blocked `ilspycmd`.
 - Vanilla data and IDs: Teddit's dump, `plugins\3830119104\dump\*.yaml`. Teddit rewrites it on every load: it
   holds vanilla values only after the first load of a game session, and our modded values after later loads.
-  Check a known value (`module_construction` needs `id_resource_steel: 50` in vanilla) before running
-  `gen_recipes.py`.
+  The dump files present since the Teddit update of 2026-12-09 do not match this game version (crew compartments,
+  carbon and hydrogen plants differ from `sharedassets0.assets`). `gen_recipes.py` checks six known vanilla
+  recipes (`VANILLA_CHECK`) and writes nothing if the dump differs.
 - Teddit's own code: `tools\inspect_il.ps1 -Assembly plugins830119104\Teddit.dll`. Its
   `gameplay_patches.yaml` already makes construction equipment work at its staff and power share.
 - Serialized values missing from the dump (e.g. `FacilityBaseDescriptor.isLocked`) can be parsed from
@@ -161,7 +162,8 @@ look for in the logs:
   reverted the hydrolox fix).
 - **Tech gating:** facilities nobody had in 2020 are locked behind research. The mapping lives in
   `research.yaml` and the SolexOnlyReusables README. Modular Microgravity Infrastructure is the Colonization
-  root. The agencies start with it and with a station core in Earth orbit; Solex does not. Ground mines,
+  root. The agencies start with it, and NASA, CNSA and Roscosmos with a station core in Earth orbit (ESA has
+  none: Columbus is a module on the US segment); Solex has neither. Ground mines,
   extractors, the vehicle assembly and Construction Equipment are **not** gated (the user reverted that):
   their realistic staff and costs are the early-game brake. Every company starts with ten Construction
   Equipment on Earth; nothing can be built on a body without one.
@@ -169,6 +171,10 @@ look for in the logs:
   the start saves' Solar Arrays: a carbon plant for every company was tried and reverted (the user's
   decision; it burns fuel every day, which the AI does not manage). The player starts with a year of
   supplies for its staff on Earth (`SolexOnlyReusables/src/EarthStart.cs`).
+- **Colonist income follows the number of people at a location:** the first pay as tourists ($35,000 a day, the
+  ISS stay price), with tourism levelling off at $5B a year per company and location, and everyone also pays $35 a
+  day (US rent, utilities and consumables), which is what a large colony earns. No employment effect (rejected).
+  A person costs $5,000 (recruitment only). RealisticEconomy `[Colonists]`, `src/Colonists.cs`.
 - **Supplies:** a person in a habitat consumes 10 kg a day (vanilla 0.45); people without habitat room and
   ship crews are scaled by the same factor (RealisticSpacecraft `[Crew] ColonistSupplyKgPerDay`).
 - **Falcon and Eagle are separate research:** Reusable Launch Vehicles (Falcon), then Superheavy Launch
