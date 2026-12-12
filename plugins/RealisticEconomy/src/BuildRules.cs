@@ -1,9 +1,9 @@
-// Realistic Spacecraft - build rules: how long launch vehicles and spacecraft take to build, and who builds
+// Realistic Economy - build rules (moved from Realistic Spacecraft): how long launch vehicles and spacecraft take to build, and who builds
 // them faster and cheaper.
 //
 //   1. Build time: every launch vehicle, spacecraft hull and spacecraft part takes BuildTimeScale (4) times
 //      longer to build, and needs BuildMaterialScale (4) times the materials (applied with the ship recipes
-//      in Plugin.cs). Realistic Economy multiplies their total price by the same factor.
+//      in Production.cs). The total price is multiplied by VehicleBuildCostScale ([General]).
 //   2. Turnaround: the game derives a reusable vehicle's turnaround from its build time,
 //      (1 - reusability) x build time, so it is 4 times longer too. With ScaleTurnaround = false a transpiler
 //      divides the factor back out there, so that only building is slower.
@@ -36,12 +36,12 @@ using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
 
-namespace RealisticSpacecraft
+namespace RealisticEconomy
 {
     internal static class BuildRules
     {
         public static float TimeScale = 4f;      // read by the turnaround transpiler
-        public static double MaterialScale = 4.0; // read by Apply.RunRecipes
+        public static double MaterialScale = 4.0; // read by Production.RunRecipes
         private static bool scaleTurnaround;
 
         // research id -> { cost percent, time percent }
@@ -84,7 +84,7 @@ namespace RealisticSpacecraft
                 "true = space modules (station modules, crew compartments, probes, telescope, satellite batches, mobile habitats, " +
                 "mining modules...) follow the build-time rule of launch vehicles: x BuildTimeScale, the time percent of " +
                 "ResearchBuildBonus and the time factor of CompanyBuildBonus. Only build time: their price and materials " +
-                "are unchanged. Realistic Rockets' facilities.yaml holds their times before the factor.").Value;
+                "are unchanged. This plugin's facilities.yaml holds their times before the factor.").Value;
             foreach (string x in cfg.Bind("Production", "ModuleExceptions",
                 "module_construction, module_contractitem, build_asteroid_engine_module",
                 "Space modules that keep their build time as written, for every company. Default: Construction Equipment " +
@@ -210,7 +210,7 @@ namespace RealisticSpacecraft
             return k;
         }
 
-        // ---- periodic work (from Apply.Run, after Teddit) ----
+        // ---- periodic work (from Production.Run, after Teddit) ----
 
         private static bool resolved;
         private static FieldInfo fTime, fShipHull, fHullTime, fPartTime;
@@ -270,7 +270,7 @@ namespace RealisticSpacecraft
             foreach (KeyValuePair<object, List<object>> kv in unlocks)
             {
                 float[] pct;
-                string rid = Apply.Id(kv.Key);
+                string rid = Production.Id(kv.Key);
                 if (rid != null && ResearchBonus.TryGetValue(rid, out pct) && pct[1] > 0f && kv.Value.Count > 0)
                     markers.Add(new KeyValuePair<float, List<object>>(pct[1], kv.Value));
             }
@@ -315,7 +315,7 @@ namespace RealisticSpacecraft
             if (ModuleRules && tModule != null)
                 foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tModule))
                 {
-                    string id = Apply.Id(o);
+                    string id = Production.Id(o);
                     if (id == null || ModuleExceptions.Contains(id)) continue;
                     mods.Add(o.GetInstanceID());
                     if (TimeScale != 1f && ScaleField(o, fTime, id)) scaledMods++;
@@ -328,14 +328,14 @@ namespace RealisticSpacecraft
             if (TimeScale != 1f)
             {
                 foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tLv))
-                    if (!IsPlaceholder(Apply.Id(o))) ScaleField(o, fTime, Apply.Id(o));
+                    if (!IsPlaceholder(Production.Id(o))) ScaleField(o, fTime, Production.Id(o));
                 if (tPart != null)
                     foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tPart))
                         if (ScaleField(o, fPartTime, null)) parts++;
             }
             foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tShip))
             {
-                string id = Apply.Id(o);
+                string id = Production.Id(o);
                 // Ships built from a hull take hull time + parts time; the others use the plain field.
                 object hull = fShipHull != null ? fShipHull.GetValue(o) : null; // boxed Hull (or null)
                 float days;
@@ -395,10 +395,10 @@ namespace RealisticSpacecraft
             foreach (UnityEngine.Object rd in Resources.FindObjectsOfTypeAll(tRd))
             {
                 float[] pct;
-                string id = Apply.Id(rd);
+                string id = Production.Id(rd);
                 if (id == null || !ResearchBonus.TryGetValue(id, out pct)) continue;
 
-                List<object> all = new List<object>(Apply.UnlocksOf(rd));
+                List<object> all = new List<object>(Production.UnlocksOf(rd));
                 Array arr = fRdList.GetValue(rd) as Array;
                 List<object> listed = new List<object>();
                 if (arr != null) foreach (object u in arr) listed.Add(u);
@@ -506,7 +506,7 @@ namespace RealisticSpacecraft
                             added++;
                         }
                         if (added > 0)
-                            Plugin.Log.LogInfo(id + ": already completed " + Apply.Id(rd) + "; granted its " + added + " new build bonus(es).");
+                            Plugin.Log.LogInfo(id + ": already completed " + Production.Id(rd) + "; granted its " + added + " new build bonus(es).");
                     }
                 }
                 catch (Exception e)

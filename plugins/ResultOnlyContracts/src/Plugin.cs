@@ -51,7 +51,7 @@ namespace ResultOnlyContracts
                 "only source of cyclical missions.");
             FirstOrbitLaunchVehicle = Config.Bind("Contracts", "FirstOrbitLaunchVehicle", "id_Rocket_RocketType7",
                 "The rocket the First Orbit contract hands out with its space telescope, when a company accepts it. Vanilla " +
-                "gives a Sparrow (10 t); with Realistic Rockets the telescope is a 25 t module, so the default is the Hawk " +
+                "gives a Sparrow (10 t); with Realistic Economy's Teddit data the telescope is a 25 t module, so the default is the Hawk " +
                 "(id_Rocket_RocketType7, 25 t). Empty = vanilla. Contracts already accepted keep what they handed out.");
 
             Harmony h = new Harmony(Guid);

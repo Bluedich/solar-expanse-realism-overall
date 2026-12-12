@@ -1,4 +1,4 @@
-# Realistic Rockets - facility & module recipes
+# Realistic Economy (Teddit data) - facility & module recipes
 #
 # Generated: each facility keeps roughly its vanilla construction mass (provisions such as supplies and
 # fuel such as helium-3 are no longer counted as building materials), but the mix of materials follows a
@@ -1417,14 +1417,14 @@ module_commsat:
 # with the people living there) are set by the Realistic Economy plugin ([NavigationSats], [ObservationSats],
 # [DataCenters], [SatelliteMarkets] in its config), which also adds the income figures and the best fleet size to
 # these descriptions. Unlocked by Space Telescopes (observation, navigation) and Orbital Data
-# Centres, a new research after Communication Satellites (data centres): research.yaml. Data centres use the
-# communication satellite's icon.
+# Centres, a new research after Communication Satellites (data centres): research.yaml. Each kind has its own
+# icon (icons/, drawn in the game's style); a module shares its facility's icon, as in vanilla.
 build_navsat_orbit:
   facilityType: Other
   possiblePlacement: Orbit
   name: Navigation Satellites
   description: Navigation satellites (GPS, Galileo, GLONASS, BeiDou class), paid by a government navigation programme. A global constellation needs about 24 satellites.
-  iconRef: build_comm_sats
+  icon: icons/navsat.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -1453,7 +1453,7 @@ module_navsat:
   possiblePlacement: Surface
   name: Navigation Satellite Pair
   description: Two medium-orbit navigation satellites with the stage that takes them to their orbit (10 t, a Sparrow load). Deliver them to the orbit of Earth or of another planet or large moon.
-  iconRef: build_comm_sats
+  icon: icons/navsat.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -1489,7 +1489,7 @@ build_obssat_orbit:
   possiblePlacement: Orbit
   name: Observation Satellites
   description: Imaging satellites selling imagery and intelligence to governments, armed forces and businesses.
-  iconRef: build_space_telescope
+  icon: icons/obssat.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -1518,7 +1518,7 @@ module_obssat:
   possiblePlacement: Surface
   name: Observation Satellite
   description: A large imaging satellite for intelligence and Earth observation (25 t, a Hawk load), the size of the reconnaissance satellites built on Hubble's design. Deliver it to the orbit of Earth or of another planet or large moon.
-  iconRef: build_space_telescope
+  icon: icons/obssat.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -1554,7 +1554,7 @@ build_datacenter_orbit:
   possiblePlacement: Orbit
   name: Orbital Data Centres
   description: Solar-powered AI computing in orbit, selling computing time.
-  iconRef: build_comm_sats
+  icon: icons/datacenter.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -1583,7 +1583,7 @@ module_datacenter:
   possiblePlacement: Surface
   name: Orbital Data Centre
   description: About 10 MW of AI computing with its solar arrays and radiators, a full Eagle load (300 t). Deliver it to the orbit of Earth or of another planet or large moon.
-  iconRef: build_comm_sats
+  icon: icons/datacenter.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0

@@ -1,0 +1,10 @@
+{
+    "id": "local.realistic-techs",
+    "name": "Realistic Techs",
+    "version": "0.2.0",
+    "author": "local",
+    "description": "The Launch Vehicles research tree, tech-gated facilities, the Colonization root and the satellite research. The data half of the Realistic Techs plugin.",
+    "workshopId": "",
+    "preview": "",
+    "tags": []
+}

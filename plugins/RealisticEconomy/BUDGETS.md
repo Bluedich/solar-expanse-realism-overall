@@ -88,5 +88,5 @@ Billions of 2020 dollars a year, only the spending that is in the game's scope.
    and too uneven between companies), and labs specialised by location.
 7. **Vehicle Assemblies at the start = rockets in parallel production**, middle of the range: Solex 12,
    NASA 11, Roscosmos 11, CNSA 15, ESA 12. NASA's count includes its contractors (United Launch Alliance,
-   Northrop Grumman), the figure in brackets (`facility_placements.yaml` in Realistic Rockets).
+   Northrop Grumman), the figure in brackets (`facility_placements.yaml`, in this folder).
 8. **Infrastructure** is funded but hardly charged yet: see "Infrastructure" in this folder's README.

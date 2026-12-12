@@ -2,7 +2,7 @@
 
 A BepInEx 5 plugin for Solar Expanse that adds a test company. It was part of Starting Tech Rules (now
 Realistic Techs) until it was split out (the user's decision): it is a developer tool, not a realism rule. It
-needs only the game; the realism pack's Realistic Rockets gives it its base on Earth and its stock in orbit.
+needs only the game; Realistic Economy's Teddit data gives it its base on Earth and its stock in orbit.
 
 
 A sixth company on the new-game screen, for testing: **every research finished and $100B**. It is not part
@@ -13,7 +13,7 @@ price without first playing through the research tree.
 |---|---|
 | Research | Everything in the research tree is finished, so every facility, rocket, ship, component and bonus it unlocks is available. The roughly 30 research entries the game hides (cut content that nothing unlocks) are left out; `IncludeHiddenResearch` adds them. |
 | Money | $100,000,000,000, exactly. The difficulty setting and Realistic Economy's MoneyScale do not change it. It gets no yearly funding (Realistic Economy has no `[Funding]` entry for it). |
-| Base on Earth | Headquarters, 16 habitats (housing for its whole staff), observatory with the space telescope, 7 solar plants, vehicle assembly, launch pad, 1,600 staff, and 10 Construction Equipment modules (to test bases on other bodies without building the equipment first). Set in Realistic Rockets' `facility_placements.yaml` and `starting_resources.yaml`, so it can be changed there. |
+| Base on Earth | Headquarters, 16 habitats (housing for its whole staff), observatory with the space telescope, 7 solar plants, vehicle assembly, launch pad, 1,600 staff, and 10 Construction Equipment modules (to test bases on other bodies without building the equipment first). Set in Realistic Economy's `facility_placements.yaml` and `starting_resources.yaml`, so it can be changed there. |
 | Earth orbit | 10 Orbital Construction facilities with their 100 staff, and 1,000,000 t of every material and propellant (19 resources), so stations, shipyards and ships can be built and fuelled in orbit without launching anything. Set in the same two files. |
 | Ships and rockets | None. Build them. |
 | Who can be it | The player only. It never appears as an AI rival, and it only exists in games started as the Debug Agency. Every other game, and every save you already have, is unchanged. |

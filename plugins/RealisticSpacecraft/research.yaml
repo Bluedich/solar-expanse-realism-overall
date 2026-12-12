@@ -1,0 +1,107 @@
+# Realistic Spacecraft - research (Teddit): the ships of the Spacecraft branch.
+#
+# replaceUnlocks: false appends to the existing unlocks; true replaces them.
+#
+# Research unlocks only take effect at the moment a research completes. Companies that already finished a
+# research (e.g. in the start save) get the new ship unlocks from this plugin on load ([Unlocks] ExtraUnlocks),
+# and it creates the new researches before a save is read ([Ships] TedditModFolder).
+
+# ---------------------------------------------------------------- ships of the Spacecraft branch
+# Each ship added or made buildable by spacecraft.yaml has its own research in the Spacecraft branch, like every
+# vanilla ship (the user's decision), except Hestia, which stays with the crew compartment it carries.
+#   Spacecraft -> Iris -> Perseus
+#   Spacecraft -> Centaur -> Stratos
+#                         -> Artemis      (the alternative to Stratos for the Moon)
+# Teddit creates the three researches (researchType present = new) and hangs each under newViewResearchTreeParent.
+# Three other places must stay in step with this block:
+#   - Realistic Spacecraft creates them before a save is read (as it does the ships) and grants their ships to
+#     companies that already have them ([Unlocks] ExtraUnlocks);
+#   - Realistic Techs gives them to the companies that had such a vehicle in 2020 ([PerCompany] AddResearch),
+#     sets Stratos' prerequisite itself ([TechTree] Requirements) and lends them icons ([TechTree] BorrowIcons).
+# Until this change Centaur and Perseus came with Early Launch Systems and Artemis with Improved Capsule Construction.
+
+research_sc_perseus:       # PERSEUS (new): the robotic lander, after Iris, the probe bus it grows out of
+  name: Perseus
+  description: A robotic lander with an aeroshell on a hydrolox transfer stage. Unlocks the Perseus spacecraft, which lands a probe or a tonne of cargo on the Moon or, through the atmosphere, on Mars.
+  researchType: Engineering
+  researchSubType: SubBranch_Spacecraft
+  isLocked: false
+  isLockedForUI: false
+  workHourToComplete: 1200000      # as Iris
+  stage: 0
+  subStage: -1
+  showInTree: false
+  newViewResearchTreeParent: research_sc_iris
+  requirementsResearch:
+    - research_sc_iris
+  unlocks:
+    - action: UnlockSpacecraftType
+      id: spacecraft_chem_lander
+
+research_sc_centaur:       # CENTAUR (new): the hydrolox upper stage as a spacecraft; the step before Stratos and Artemis
+  name: Centaur
+  description: A hydrogen and oxygen upper stage flown as a spacecraft. Unlocks the Centaur, which rides a Hawk and carries 5.5 t between orbits or down to the Moon.
+  researchType: Engineering
+  researchSubType: SubBranch_Spacecraft
+  isLocked: false
+  isLockedForUI: false
+  workHourToComplete: 250000       # about 6 months at the game-start speed: a hydrolox upper stage is 1960s technology
+                                   # (Centaur first flew in 1962), and it must not delay Stratos by years (the user's decision)
+  stage: 0
+  subStage: -80                    # Stratos' place among the branches of Spacecraft
+  showInTree: false
+  newViewResearchTreeParent: research_category_sc
+  requirementsResearch:
+    - research_category_sc
+  unlocks:
+    - action: UnlockSpacecraftType
+      id: spacecraft_chem_mid
+
+research_sc_artemis:       # ARTEMIS (new): the crewed lunar lander, the other ship that grows out of the hydrolox stage
+  name: Artemis
+  description: A reusable hydrogen and oxygen lunar lander, refuelled in lunar orbit. Unlocks the Artemis spacecraft, which lands a crew compartment or 30 t of cargo on the Moon and climbs back.
+  researchType: Engineering
+  researchSubType: SubBranch_Spacecraft
+  isLocked: false
+  isLockedForUI: false
+  workHourToComplete: 1500000      # as Stratos alone: half the research of the Stratos + Eagle route
+  stage: 0
+  subStage: -1
+  showInTree: false
+  newViewResearchTreeParent: research_sc_centaur
+  requirementsResearch:
+    - research_sc_centaur
+  unlocks:
+    - action: UnlockSpacecraftType
+      id: spacecraft_chem_heavylander
+
+research_sc_helios:        # STRATOS (was: Spacecraft): a refuellable deep-space stage comes after the plain upper stage
+  workHourToComplete: 1500000      # 144000 -> 1500000. Eagle and Stratos together take about 6 years at the game-start
+                                   # research speed (57 work-hours an hour = 500,000 a year), the user's figure: 3 years
+                                   # each, Superheavy Launch below costing the same. Starship: 2019 to about 2026.
+                                   # Vanilla's 144000 is about 3 months
+  newViewResearchTreeParent: research_sc_centaur
+  requirementsResearch:
+    - research_sc_centaur
+    - research_lv_main2            # Superheavy Launch: Stratos only flies on an Eagle (the user's decision)
+
+# The electric ships are their own line from the Spacecraft root (the user's decision): Spacecraft -> Selene ->
+# Hermes -> Athena. Vanilla hangs Selene under Iris and Hermes under Stratos, which would put ion tugs behind the
+# Starship research; solar-electric propulsion owes nothing to either (Dawn flew in 2007, on a Delta II).
+# Athena keeps its vanilla prerequisites (Hermes and its electric propulsion research). Realistic Techs sets the
+# same two prerequisites itself ([TechTree] Requirements).
+research_sc_orion:         # SELENE (was: Iris)
+  newViewResearchTreeParent: research_category_sc
+  requirementsResearch:
+    - research_category_sc
+
+research_sc_hermes:        # HERMES (was: Stratos)
+  newViewResearchTreeParent: research_sc_orion
+  requirementsResearch:
+    - research_sc_orion
+
+research_lifesup_1:        # CREWED FLIGHT: the Crew Compartment Type-S (vanilla) and Hestia, the capsule that
+  replaceUnlocks: false    # carries it. ESA starts without this research, as Europe has no crew vehicle.
+  unlocks:
+    - action: UnlockSpacecraftType
+      id: spacecraft_chem_crewcapsule

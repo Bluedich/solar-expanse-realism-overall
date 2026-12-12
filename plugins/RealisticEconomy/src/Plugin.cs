@@ -2,7 +2,7 @@
 //
 // Goal: real-world prices and cost structure without breaking the game's balance.
 //   - Physical goods (fuel, metal, chips, ...) cost what they cost in reality: set by the Teddit mod
-//     Realistic Rockets (resources.yaml).
+//     this plugin's Teddit data (resources.yaml).
 //   - Rockets cost what real rockets cost (config section [LaunchVehicles]); reusable rockets also pay a
 //     per-flight refurbishment fee when they launch (the game has no per-flight cost otherwise).
 //   - A launch thus costs thousands of times its vanilla price per tonne (x = MoneyScale = 2000 was the
@@ -132,7 +132,7 @@ namespace RealisticEconomy
                 "dollars instead: research ([Research]), funding and the funded companies' starting money ([Funding]), " +
                 "satellites ([CommSats], [ObservationSats], [NavigationSats], [DataCenters]), colonist income ([Colonists]), " +
                 "the price of a person (HumanPrice) and probes and telescopes. " +
-                "Resource prices are real-world values set by the Realistic Rockets Teddit mod.");
+                "Resource prices are real-world values set by this plugin's Teddit data (resources.yaml).");
             BuildCostScale = Config.Bind("General", "BuildCostScale", 1f,
                 "Share of MoneyScale applied to facility/spacecraft/part build costs: total = (1 + (MoneyScale - 1) x this) x " +
                 "vanilla cost. Materials are paid at market price and the rest is money. 0 = vanilla total.");
@@ -267,6 +267,7 @@ namespace RealisticEconomy
             }
 
             Colonists.Bind(Config);
+            Production.Bind(Config);
             CompanyScreen.Bind(Config);
             WorldMarket.Bind(Config);
 
@@ -287,11 +288,14 @@ namespace RealisticEconomy
                                typeof(CompanyScreenPatch), typeof(WorldMarketOffersPatch), typeof(WorldMarketPricePatch),
                                typeof(OfferAmountTextPatch), typeof(ServiceSatIncomePatch), typeof(SatelliteDescriptionPatch),
                                typeof(CommSatRelayIncomePatch), typeof(ColonistIncomePatch) };
-            foreach (Type p in patches)
+            List<Type> all = new List<Type>(patches);
+            all.AddRange(BuildRules.PatchTypes());
+            foreach (Type p in all)
             {
                 try { h.PatchAll(p); }
                 catch (Exception e) { Log.LogError("Patch " + p.Name + " failed (that part of the economy stays vanilla): " + e); }
             }
+            BuildRules.LogApplied();
             try { SolarExpanseShared.LeaveFix.Apply(h, Log); } catch (Exception e) { Log.LogError("Leave fix failed: " + e); }
             Log.LogInfo(Name + " " + Version + " loaded, MoneyScale = " + MoneyScale.Value.ToString(CultureInfo.InvariantCulture) +
                 ", VehicleBuildCostScale = " + VehicleBuildCostScale.Value.ToString(CultureInfo.InvariantCulture) +
@@ -706,7 +710,7 @@ namespace RealisticEconomy
         // ---- communication satellites: real (Starlink) prices instead of MoneyScale x vanilla ----
 
         internal const string CommSatFacilityId = "build_commsat_orbit";
-        internal const string CommSatModuleId = "module_commsat";   // created by Realistic Rockets (facilities.yaml)
+        internal const string CommSatModuleId = "module_commsat";   // created by this plugin's facilities.yaml
         private static FieldInfo fCommSatCapacity;
 
         // Returns true when the descriptor is a communication satellite and was handled here. Also called before a
@@ -1035,6 +1039,8 @@ namespace RealisticEconomy
                 }
                 if (now >= nextApply)
                 {
+                    try { Production.Run(); }   // materials and build times first: the money part follows the materials
+                    catch (Exception e) { Plugin.Log.LogError("Production rules failed: " + e); }
                     Econ.ApplyAll();
                     nextApply = now + (now - since < 30f ? 1f : 15f);
                 }

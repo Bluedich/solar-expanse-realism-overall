@@ -1,0 +1,10 @@
+{
+    "id": "local.realistic-spacecraft",
+    "name": "Realistic Spacecraft",
+    "version": "0.2.0",
+    "author": "local",
+    "description": "Launch propellant per tonne to orbit and real payloads, realistic spacecraft masses, tanks and cargo, new landers (Centaur, Hestia, Perseus, Artemis) and their research. The data half of the Realistic Spacecraft plugin.",
+    "workshopId": "",
+    "preview": "",
+    "tags": []
+}

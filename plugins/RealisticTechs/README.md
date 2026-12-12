@@ -42,7 +42,7 @@ Three features moved out to their own plugins: the contract-chain rules and cycl
    | Materials | `research_category_mat` | alloy smelter, glass factory |
    | Space-Worthy Fibers | `research_mat_fibre1` | polymer factory |
    | Debris Shields (CNSA only) | `research_mat_upgr1` | — |
-   | Launch Pad | `research_launch_pad` | launch pad (every company instead **starts with one pad on Earth**, placed by the Realistic Rockets mod) |
+   | Launch Pad | `research_launch_pad` | launch pad (every company instead **starts with one pad on Earth**, placed by Realistic Economy's Teddit data) |
 
    **Dependents are removed too.** Any starting tech that requires one of these goes as well, or the tech
    tree would have holes. In the 2020 start that is only CNSA's **Regolith Sifting**, which needs ISRU.
@@ -54,7 +54,7 @@ Three features moved out to their own plugins: the contract-chain rules and cycl
 3. **Per-company changes.** These are applied after the two rules above:
    - **Space-station experience for the agencies.** NASA, ESA, CNSA and Roscosmos start with **Modular
      Microgravity Infrastructure** (ISS and Tiangong heritage). NASA, Roscosmos and CNSA also start with a
-     **finished station core in Earth orbit** (placed by the Realistic Rockets mod,
+     **finished station core in Earth orbit** (placed by Realistic Economy's Teddit data,
      `facility_placements.yaml`), which the plugin names **ISS (Unity)**, **ISS (Zvezda)** and **Tiangong**
      (`[StartAssets] StationNames`; the game shows names in capitals). ESA has no station of its own: its ISS
      part, Columbus, is a module on the US segment. It keeps the tech, so it can add modules once it has a
@@ -67,7 +67,7 @@ Three features moved out to their own plugins: the contract-chain rules and cycl
      for Falcon and Eagle. Nothing it starts with depends on it.
    - **Solex loses Space Telescopes** (`research_observation_3`, the user's decision). It is the
      satellite-applications tech of the 2020 agencies: the space telescope module, and the observation and
-     navigation satellites (Realistic Rockets). SpaceX built none of them in 2020. Solex still receives the
+     navigation satellites (Realistic Economy's Teddit data). SpaceX built none of them in 2020. Solex still receives the
      telescope the First Orbit contract hands out (with a Hawk: Result-Only Contracts, "First Orbit hands out a Hawk"). Exoplanet
      Detection, which needs it, goes with it if Solex had it.
    - **NASA and ESA lose Improved Stack Assembly** (`research_lv_upgr1`): half the build cost and twice the
@@ -86,14 +86,14 @@ Three features moved out to their own plugins: the contract-chain rules and cycl
      from SpaceX. NASA still cannot build Falcons. The game gives Falcon a reusability of 0.5, so this one
      rocket lasts a few flights, each at the Realistic Economy per-flight fee.
    - **Solex gains Communication Satellites** (`research_commsats`), which unlocks the commsat facility and
-     the Communication Satellite Batch cargo module (`module_commsat`, added by Realistic Rockets): Starlink.
-     Realistic Rockets also starts it with 2 satellite units in Earth orbit.
+     the Communication Satellite Batch cargo module (`module_commsat`, added by Realistic Economy's Teddit data): Starlink.
+     Realistic Economy's Teddit data also starts it with 2 satellite units in Earth orbit.
      Its prerequisite is now the Observation root instead of Space Telescopes (`[TechTree] Requirements`
      and research.yaml): communication satellites owe nothing to space telescopes (Telstar flew in 1962,
      Hubble in 1990), and Solex no longer has Space Telescopes. Teddit creates that module only when it applies its
      YAML, so the plugin rescans the facility list for 90 seconds after each load before locking and granting.
    - **NASA, ESA and CNSA gain Centaur** (`research_sc_centaur`), **NASA and CNSA gain Perseus**
-     (`research_sc_perseus`). Both are new Spacecraft-branch researches of Realistic Rockets (its README has the
+     (`research_sc_perseus`). Both are new Spacecraft-branch researches of Realistic Spacecraft (its DATA.md has the
      table): a hydrolox upper stage (Centaur, Ariane 5's ESC-A, Long March 5's second stage) and robotic landers
      (Curiosity, Perseverance, Chang'e 3 to 5) were in service at those agencies in 2020. Realistic Spacecraft
      creates the two researches before the start save is edited; without it they do not exist yet on the first
@@ -147,9 +147,9 @@ Three features moved out to their own plugins: the contract-chain rules and cycl
    **vehicle assembly**, as in vanilla. **Construction Equipment** is free too: it was locked behind
    Planetary Habitats for a while, but the game needs one on a body to build anything there, Earth
    included, so nobody could build at all. It is in `KeepFree`, every company starts with ten on Earth,
-   and what slows building on other bodies is its 50 t mass and 30-person crew (Realistic Rockets
+   and what slows building on other bodies is its 50 t mass and 30-person crew (Realistic Economy's Teddit data
    README, "Construction crews"). They were locked behind Regolith Sifting and On-Site 3D Printing for
-   a while; that was reverted (the user's decision) because Realistic Rockets' staff numbers and build
+   a while; that was reverted (the user's decision) because Realistic Economy's staff numbers and build
    costs already make them hard to exploit early, so a research gate on top is not needed. No research
    lists them any more, and `KeepFree` makes sure the plugin never locks them: vanilla's ISRU lists four of
    the mines until Teddit has patched it, and a lock set in that window would stay. The station lab
@@ -226,7 +226,7 @@ Realistic Economy now multiplies each company's speed by its research speed (Sol
 | Spin-Grav Habitation (needs the station tech) | 3,000,000 | ~72 | ~41 |
 | Regolith Sifting (needs ISRU; mining bonus only) | 2,160,000 | ~52 | ~30 |
 | Reusable Launch Vehicles (Falcon; everyone but Solex) | 4,800,000 | ~115 | ~66 |
-| Superheavy Launch (Eagle; needs the one above) | 1,500,000 (vanilla 4,080,000; with Stratos at the same cost, about 6 years: Realistic Rockets `research.yaml`) | ~36 | ~21 |
+| Superheavy Launch (Eagle; needs the one above) | 1,500,000 (vanilla 4,080,000; with Stratos at the same cost, about 6 years: this plugin's `research.yaml`) | ~36 | ~21 |
 | Modular Microgravity Infrastructure (Solex only) | 2,160,000 | ~52 | ~30 |
 | Improved Stack Assembly (NASA and ESA; 4,080,000 in vanilla) | 1,200,000 | ~29 | ~16.5 |
 | Hydrolox (everyone but Solex) | 1,200,000 | ~29 | ~16.5 |
@@ -257,7 +257,7 @@ stripped from each company right after it loads, and kept removed for the first 
 
 Loading an existing save never goes through this code.
 
-**Tech tree (rule 4).** Prerequisites are set by Teddit (`TedditMods\RealisticRockets\research.yaml`), but
+**Tech tree (rule 4).** Prerequisites are set by Teddit (this plugin's `research.yaml`), but
 on the first load after launching the game Teddit only applies them after the new game's starting tech has
 been edited. So the plugin sets the same prerequisites itself first (`[TechTree] Requirements`). It also
 moves the branch root: in the game's tree, a research is a branch root when its `showInTree` flag is set,
@@ -336,15 +336,15 @@ patching them changes no exit. Check again before adding a patch.
 | `[AllCompanies] RemoveResearch` | research_power_solar1, research_mine_1, research_lifesup_9, research_agriculture_1, SubBranch_Material, research_launch_pad | Removed from everyone. Research IDs, or a sub-branch name for the whole branch. |
 | `[AllCompanies] RemoveDependents` | true | Also remove starting techs that require a removed one. If false, those companies are skipped. |
 | `[PerCompany] RemoveResearch` | Solex:research_lv_upgr3, Solex:research_observation_3, NASA:research_lv_upgr1, ESA:research_lv_upgr1, ESA:research_lifesup_1 | `Company:researchId`, comma-separated. `*` = every company, `!Name` = every company except Name (never the World Government). |
-| `[PerCompany] AddResearch` | Solex:research_commsats, !Solex:research_station_modular, NASA/ESA/CNSA:research_sc_centaur, NASA/CNSA:research_sc_perseus | Same format; prerequisites required. The ship researches are created by Realistic Rockets (its README has the table and the reasons): a hydrolox upper stage and robotic landers were in service at those agencies in 2020. |
-| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Spin-Grav Habitation → station tech; Aluminium-Ice Rockets and Reusable Launch Vehicles → Early Launch Systems; Superheavy Launch → Reusable Launch Vehicles; Improved Reusable Rockets → Superheavy Launch; Condor → Polynitrogen Fuel + Improved Reusable Rockets; Modular Rocket Construction → Superheavy Launch + On-Site 3D Printing; Communication Satellites → Observation (root); Stratos → Centaur + Superheavy Launch, Selene → Spacecraft, Hermes → Selene (the Spacecraft branch of Realistic Rockets) | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
+| `[PerCompany] AddResearch` | Solex:research_commsats, !Solex:research_station_modular, NASA/ESA/CNSA:research_sc_centaur, NASA/CNSA:research_sc_perseus | Same format; prerequisites required. The ship researches are created by Realistic Spacecraft's Teddit data (its README has the table and the reasons): a hydrolox upper stage and robotic landers were in service at those agencies in 2020. |
+| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Spin-Grav Habitation → station tech; Aluminium-Ice Rockets and Reusable Launch Vehicles → Early Launch Systems; Superheavy Launch → Reusable Launch Vehicles; Improved Reusable Rockets → Superheavy Launch; Condor → Polynitrogen Fuel + Improved Reusable Rockets; Modular Rocket Construction → Superheavy Launch + On-Site 3D Printing; Communication Satellites → Observation (root); Stratos → Centaur + Superheavy Launch, Selene → Spacecraft, Hermes → Selene (the Spacecraft branch of Realistic Spacecraft) | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
 | `[TechTree] MoveUnlocks` | id_Rocket_RocketType4:research_lv_main3>research_lv_main2 | `unlockedId:fromResearch>toResearch`, separated by `;`. Moves an unlock and un-hides the target research. Keep in step with research.yaml. |
 | `[TechTree] SwapRoot` | research_lifesup_9>research_station_modular | `old>new` branch root swap. Empty = off. |
 | `[StartAssets] LaunchVehicles` | NASA:id_Rocket_RocketType3 | Launch vehicles owned on Earth at the start of a new game. `Company:launchVehicleId` or `Company:launchVehicleId*count`, comma-separated. |
 | `[StartAssets] StationNames` | NASA=ISS (Unity);Roscosmos=ISS (Zvezda);CNSA=Tiangong | Names of the starting stations. `Company=name`, separated by `;`. |
 | `[StartAssets] SupplyDays` | 365 | The player starts with the supplies its staff on Earth eat in this many days. 0 = off. |
 | `[Stations] FreeConstruction` | false | `true` gives stations back vanilla's hidden, free Orbital Construction facility. Applies to saves; switching back takes effect within seconds. |
-| `[TechTree] BorrowIcons` | research_orbital_datacenters=research_commsats; Perseus, Centaur and Artemis = their spacecraft (the source may be a spacecraft id: its picture becomes the icon) | `research=iconSource`, separated by `;`: a research without an icon (Teddit gives one it creates an icon only from an image file) shows another one's. Its sprite, landscape sprite and sprite id are copied once the research exists; log line `Tech tree: <research> uses the icon of <source>.` (`... uses the picture of the spacecraft <source>.` for a spacecraft source). A missing research or source is retried, every second at first and every 10 s at most; after 10 minutes the log warns once about a research that exists but whose source does not |
+| `[TechTree] BorrowIcons` | Perseus, Centaur and Artemis = their spacecraft (the source may be a spacecraft id: its picture becomes the icon) | `research=iconSource`, separated by `;`: a research without an icon (Teddit gives one it creates an icon only from an image file) shows another one's. Its sprite, landscape sprite and sprite id are copied once the research exists; log line `Tech tree: <research> uses the icon of <source>.` (`... uses the picture of the spacecraft <source>.` for a spacecraft source). A missing research or source is retried, every second at first and every 10 s at most; after 10 minutes the log warns once about a research that exists but whose source does not |
 | `[TechTree] DisplayParents` | the branch order of the Launch Vehicles layout above | `child>parent`, separated by `;`: where a research is drawn, without changing what it needs. Optional `@n` sets its order among the parent's branches. Same sub-branch only. Empty = off. |
 | `[FacilityLocks] Enabled` | true | Turns rule 5 on or off (every game). |
 | `[FacilityLocks] Facilities` | the list in rule 5 | Facilities to lock besides those some research unlocks. |

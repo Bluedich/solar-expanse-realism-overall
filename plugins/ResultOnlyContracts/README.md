@@ -130,7 +130,7 @@ Turning the setting off needs a game restart and does not bring back a cancelled
 
 `src\ContractRules.cs`, `[Contracts] FirstOrbitLaunchVehicle`. First Orbit, the first contract, gives a company a
 Sparrow and a space telescope when it accepts the contract, and asks for the telescope in Earth orbit. The
-telescope is now a 25 t module (Realistic Rockets: a Hubble-class observatory needed a 15–20 t-to-LEO launcher),
+telescope is now a 25 t module (Realistic Economy's Teddit data: a Hubble-class observatory needed a 15–20 t-to-LEO launcher),
 which a Sparrow (10 t) cannot lift, so the contract hands out a Hawk (25 t) instead. This matters most for
 Solex, which no longer has Space Telescopes: the contract's telescope is the only one it gets without the
 research.
@@ -149,7 +149,7 @@ telescope is a 25 t module).`
 | `[General] Enabled` | true | Contracts keep only their end-result objectives (table above). `false` = vanilla objectives, after a restart. |
 | `[Missions] CyclicalFromStart` | true | Cyclical missions for every company from the first day. `false` = vanilla (reward of the Space Dock contract); it does not take the unlock back from a game that already has it. |
 | `[Contracts] RemoveSpaceDock` | true | Takes the Space Dock contract out of the chain (Lunar Landing opens Moonbase Alpha directly). `false` = vanilla chain, after a restart. Keep `CyclicalFromStart` on while this is on. |
-| `[Contracts] FirstOrbitLaunchVehicle` | id_Rocket_RocketType7 | The rocket First Orbit hands out with its space telescope (vanilla: a Sparrow). Empty = vanilla. The Hawk is needed because Realistic Rockets makes the telescope a 25 t module; on vanilla data set it empty. |
+| `[Contracts] FirstOrbitLaunchVehicle` | id_Rocket_RocketType7 | The rocket First Orbit hands out with its space telescope (vanilla: a Sparrow). Empty = vanilla. The Hawk is needed because Realistic Economy's Teddit data makes the telescope a 25 t module; on vanilla data set it empty. |
 
 ## Build
 

@@ -11,7 +11,7 @@
 // launchers listed, AI companies therefore get the payload and propellant of a whole refuelling campaign in
 // one launch, while the player flies each launch. None by default; the realism pack lists Eagle in its config.
 //
-// Works on the game alone; Realistic Rockets' real payloads and propellant loads are what the defaults are
+// Works on the game alone; Realistic Spacecraft's real payloads and propellant loads are what the defaults are
 // tuned for (see LvDryMass below).
 //
 // Two rules are off by default:
@@ -209,7 +209,7 @@ namespace SolarLaunchRules
             ScDryMassTooltip = cfg.Bind(S, "ScDryMassTooltip", true, "Spacecraft tooltips show the dry mass.").Value;
             LvDryMass = cfg.Bind(S, "LvDryMass", false,
                 "Count the rocket's own dry mass (LvDryMassRatio) against its payload capacity and in its launch fuel, " +
-                "and show it in rocket tooltips. Keep this off with Realistic Rockets: its payload figures are real " +
+                "and show it in rocket tooltips. Keep this off with Realistic Spacecraft's Teddit data: its payload figures are real " +
                 "payload to orbit, already net of the rocket's own mass, and with realistic propellant loads the " +
                 "default ratios exceed the whole capacity (Hawk: 25 t dry vs 25 t payload).").Value;
             string ratios = cfg.Bind(S, "LvDryMassRatio",

@@ -23,6 +23,6 @@ $csc     = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     "/reference:$managed\Sirenix.OdinInspector.Attributes.dll" `
     "/reference:$core\BepInEx.dll" `
     "/reference:$core\0Harmony.dll" `
-    "$src\Plugin.cs" "$src\VanillaValues.cs" "$src\FeeUi.cs" "$src\Research.cs" "$src\CompanyScreen.cs" "$src\Market.cs" "$src\ServiceSats.cs" "$src\Colonists.cs" "$src\..\..\..\shared\LeaveFix.cs"
+    "$src\Plugin.cs" "$src\VanillaValues.cs" "$src\FeeUi.cs" "$src\Research.cs" "$src\CompanyScreen.cs" "$src\Market.cs" "$src\ServiceSats.cs" "$src\Colonists.cs" "$src\Production.cs" "$src\BuildRules.cs" "$src\..\..\..\shared\LeaveFix.cs"
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 Write-Host "Built $out"

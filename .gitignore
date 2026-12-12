@@ -25,9 +25,6 @@
 !/plugins/LaunchRules/
 !/plugins/CyclicalModuleDelivery/
 !/plugins/DebugAgency/
-!/plugins/TedditMods/
-/plugins/TedditMods/*
-!/plugins/TedditMods/RealisticRockets/
 
 # Build outputs (rebuild with each plugin's src\build.ps1)
 *.dll

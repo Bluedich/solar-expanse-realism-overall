@@ -1,4 +1,4 @@
-# Realistic Rockets - launch vehicles
+# Realistic Spacecraft (Teddit data) - launch vehicles
 #
 # How the game charges a launch (PMTabSchedule.CalculateCostStart):
 #   fuel = costLaunch x (mass lifted / maxPayload) x (surface g / Earth g) x atmosphere factor x bonuses

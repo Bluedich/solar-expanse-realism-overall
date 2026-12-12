@@ -110,7 +110,7 @@ namespace RealisticTechs
 
             LockEnabled = Config.Bind("FacilityLocks", "Enabled", true,
                 "Lock the facilities below so they need research. Applies to every game, saves included (facilities already " +
-                "built stay). Which research unlocks each one is set in TedditMods\\RealisticRockets\\research.yaml.");
+                "built stay). Which research unlocks each one is set in this plugin's research.yaml (plugins\\RealisticTechs).");
             LockFacilities = Config.Bind("FacilityLocks", "Facilities", FacilityLocks.DefaultList,
                 "Comma-separated facility/module IDs that are buildable without research in vanilla and are locked here. " +
                 "Every facility that some research unlocks is locked as well, whether or not it is listed. " +
@@ -145,18 +145,17 @@ namespace RealisticTechs
                 "prerequisites (the tech panel still lists those). Optional @n sets the child's order among the parent's " +
                 "branches (the game's subStage; lower is higher up, most research has -1). Both must be in the same " +
                 "sub-branch. Default: only orders the Launch Vehicles branch (every parent listed is a real prerequisite). Empty = off.");
-            TreeBorrowIcons = Config.Bind("TechTree", "BorrowIcons", "research_orbital_datacenters=research_commsats;research_sc_perseus=spacecraft_chem_lander;research_sc_centaur=spacecraft_chem_mid;research_sc_artemis=spacecraft_chem_heavylander",
+            TreeBorrowIcons = Config.Bind("TechTree", "BorrowIcons", "research_sc_perseus=spacecraft_chem_lander;research_sc_centaur=spacecraft_chem_mid;research_sc_artemis=spacecraft_chem_heavylander",
                 "A research without an icon takes another one's. Format research=iconSource, separated by ';'. Teddit gives a " +
-                "research it creates an icon only from an image file. Default: Orbital Data Centres (created by Realistic " +
-                "Rockets) shows the Communication Satellites icon; the Perseus, Centaur and Artemis researches show the picture of " +
-                "their spacecraft (the source may be a spacecraft id instead of a research). Empty = off.");
+                "research it creates an icon only from an image file. Default: the Perseus, Centaur and Artemis researches show the " +
+                "picture of their spacecraft (the source may be a spacecraft id instead of a research). Empty = off.");
 
             StartLaunchVehicles = Config.Bind("StartAssets", "LaunchVehicles", "NASA:id_Rocket_RocketType3",
                 "Launch vehicles a company owns on Earth at the start of a new game, whether or not it can build them. " +
                 "Format Company:launchVehicleId or Company:launchVehicleId*count, comma-separated. Default: NASA has one " +
                 "Falcon (the Falcon 9 flights it buys from SpaceX). Empty = off.");
             StartStationNames = Config.Bind("StartAssets", "StationNames", "NASA=ISS (Unity);Roscosmos=ISS (Zvezda);CNSA=Tiangong",
-                "Names of the stations the companies start a new game with (placed by Realistic Rockets' " +
+                "Names of the stations the companies start a new game with (placed by Realistic Economy's " +
                 "facility_placements.yaml). Format Company=name, separated by ';'. The game shows names in capitals. Empty = off.");
 
             StartSupplyDays = Config.Bind("StartAssets", "SupplyDays", 365,
@@ -1280,7 +1279,7 @@ namespace RealisticTechs
 
     // Facilities that vanilla lets everyone build without research are locked here (FacilityBaseDescriptor.isLocked,
     // the flag Company.IsUnlockFacility checks). The research that unlocks each one comes from Teddit
-    // (RealisticRockets\research.yaml). The game only applies a research's unlocks when it completes, and on the first
+    // (RealisticTechs\research.yaml). The game only applies a research's unlocks when it completes, and on the first
     // load after launch Teddit patches the research data only after the companies have loaded, so for a while after
     // every load this class also grants the facility unlocks of research each company has already finished.
     internal static class FacilityLocks
@@ -1476,7 +1475,7 @@ namespace RealisticTechs
                 if (!unlockable.Contains(id) && !free.Contains(id)) orphans.Add(id);
             if (orphans.Count > 0)
                 Plugin.Log.LogWarning("Facility locks: no research unlocks " + string.Join(", ", orphans.ToArray()) +
-                    " (check TedditMods\\RealisticRockets\\research.yaml). They cannot be built until one does.");
+                    " (check plugins\\RealisticTechs\\research.yaml). They cannot be built until one does.");
             else
                 Plugin.Log.LogInfo("Facility locks: every locked facility is unlocked by some research.");
         }

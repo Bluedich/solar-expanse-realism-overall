@@ -17,7 +17,7 @@
 //                   only knows its own assets, so that reference is resolved here.
 //   6. Names        the texts the game looks up for a company.
 //
-// Its base on Earth comes from the Realistic Rockets Teddit mod (facility_placements.yaml,
+// Its base on Earth comes from Realistic Economy's Teddit data (facility_placements.yaml,
 // starting_resources.yaml), which addresses companies by ID. Without it the agency starts with the donor's
 // start-save entry minus its ships, rockets and missions.
 //

@@ -194,7 +194,7 @@ NON_MATERIAL = {'supply', 'hel3', 'water', 'volatile'}   # provisions / fuel, no
 
 # Workers needed per enabled unit (needWorkersToWork). Basis: the staff a real plant of this kind needs at
 # the game's output, with everything that can be done remotely done from Earth, so what is left is mostly
-# hands-on maintenance. The reasoning behind each figure is in the Realistic Rockets README, "Workers".
+# hands-on maintenance. The reasoning behind each figure is in plugins/RealisticEconomy/DATA.md, "Workers".
 # Facilities not listed keep their vanilla value: uncrewed items, habitats, the other free-standing orbital
 # facilities, hidden "_big" variants, and (the user's decisions) the Research Laboratory and Laboratory
 # Module at 18 and the Helium-3 Extractor at 20.
@@ -229,7 +229,7 @@ WORKERS = {
 
 # Build time in days (timeToBuildInDays): id -> (days, reason). Construction only, from the start of work to
 # operation, at the size the game gives the facility (a 125 t extractor, a 500 MW reactor); design and development
-# are what research stands for. The reasoning is in the Realistic Rockets README, "Build times".
+# are what research stands for. The reasoning is in plugins/RealisticEconomy/DATA.md, "Build times".
 # Facilities: the time every company waits. Space modules: the BASE time, before the Realistic Spacecraft build
 # rules ([Production] in its config): x4 for everyone, halved by Improved Stack Assembly, halved again for Solex,
 # as for launch vehicles and spacecraft. So the figure here is Solex's with the research, and NASA and ESA at
@@ -372,6 +372,17 @@ VANILLA_CHECK = {
 _dumped = dict((r[0], r[3]) for r in rows)
 _bad = ['%s: dump %s, vanilla %s' % (f, _dumped.get(f), want) for f, want in sorted(VANILLA_CHECK.items())
         if _dumped.get(f) != dict((k, float(v)) for k, v in want.items())]
+# Plugins edit some values in memory before Teddit dumps them, even on the first load of a session: Realistic
+# Economy's build rules multiply build times and launch-vehicle materials by 4. So check one of each too.
+if VANILLA_DAYS.get('module_station_power_batery') != 100.0:
+    _bad.append('module_station_power_batery timeToBuildInDays: dump %s, vanilla 100' % VANILLA_DAYS.get('module_station_power_batery'))
+_lv = io.open(os.path.join(DUMP, 'launch_vehicles.yaml'), encoding='utf-8').read()
+_m = re.search(r'(?m)^id_Rocket_RocketType1:\n((?:  .*\n)+)', _lv)
+_br = re.search(r'\n  buildResources:\n((?:    \S+: \S+\n)+)', '\n' + _m.group(1)) if _m else None
+_sparrow = sum(VANILLA_PRICES.get(k.replace('id_resource_', ''), 0) * float(v)
+               for k, v in re.findall(r'    (\S+): (\S+)', _br.group(1))) if _br else None
+if _sparrow != 10000.0:
+    _bad.append('id_Rocket_RocketType1 materials at vanilla prices: dump %s, vanilla 10000' % _sparrow)
 if _bad:
     sys.exit('The dump is not this game version\'s vanilla data; nothing written.\n  ' + '\n  '.join(_bad))
 
@@ -430,14 +441,14 @@ module_commsat:
 # with the people living there) are set by the Realistic Economy plugin ([NavigationSats], [ObservationSats],
 # [DataCenters], [SatelliteMarkets] in its config), which also adds the income figures and the best fleet size to
 # these descriptions. Unlocked by Space Telescopes (observation, navigation) and Orbital Data
-# Centres, a new research after Communication Satellites (data centres): research.yaml. Data centres use the
-# communication satellite's icon.
+# Centres, a new research after Communication Satellites (data centres): research.yaml. Each kind has its own
+# icon (icons/, drawn in the game's style); a module shares its facility's icon, as in vanilla.
 build_navsat_orbit:
   facilityType: Other
   possiblePlacement: Orbit
   name: Navigation Satellites
   description: Navigation satellites (GPS, Galileo, GLONASS, BeiDou class), paid by a government navigation programme. A global constellation needs about 24 satellites.
-  iconRef: build_comm_sats
+  icon: icons/navsat.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -466,7 +477,7 @@ module_navsat:
   possiblePlacement: Surface
   name: Navigation Satellite Pair
   description: Two medium-orbit navigation satellites with the stage that takes them to their orbit (10 t, a Sparrow load). Deliver them to the orbit of Earth or of another planet or large moon.
-  iconRef: build_comm_sats
+  icon: icons/navsat.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -502,7 +513,7 @@ build_obssat_orbit:
   possiblePlacement: Orbit
   name: Observation Satellites
   description: Imaging satellites selling imagery and intelligence to governments, armed forces and businesses.
-  iconRef: build_space_telescope
+  icon: icons/obssat.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -531,7 +542,7 @@ module_obssat:
   possiblePlacement: Surface
   name: Observation Satellite
   description: A large imaging satellite for intelligence and Earth observation (25 t, a Hawk load), the size of the reconnaissance satellites built on Hubble's design. Deliver it to the orbit of Earth or of another planet or large moon.
-  iconRef: build_space_telescope
+  icon: icons/obssat.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -567,7 +578,7 @@ build_datacenter_orbit:
   possiblePlacement: Orbit
   name: Orbital Data Centres
   description: Solar-powered AI computing in orbit, selling computing time.
-  iconRef: build_comm_sats
+  icon: icons/datacenter.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -596,7 +607,7 @@ module_datacenter:
   possiblePlacement: Surface
   name: Orbital Data Centre
   description: About 10 MW of AI computing with its solar arrays and radiators, a full Eagle load (300 t). Deliver it to the orbit of Earth or of another planet or large moon.
-  iconRef: build_comm_sats
+  icon: icons/datacenter.png
   isLocked: true
   maintenanceCostPerDay: 0
   energyConsumption: 0
@@ -631,7 +642,7 @@ module_datacenter:
 
 # ---------- facilities.yaml ----------
 out = io.StringIO()
-out.write('''# Realistic Rockets - facility & module recipes
+out.write('''# Realistic Economy (Teddit data) - facility & module recipes
 #
 # Generated: each facility keeps roughly its vanilla construction mass (provisions such as supplies and
 # fuel such as helium-3 are no longer counted as building materials), but the mix of materials follows a
@@ -691,7 +702,7 @@ io.open(os.path.join(OUT_TEDDIT, 'facilities.yaml'), 'w', encoding='utf-8', newl
 
 # ---------- resources.yaml ----------
 r = io.StringIO()
-r.write('''# Realistic Rockets - resource prices
+r.write('''# Realistic Economy (Teddit data) - resource prices
 #
 # Market base prices set to real-world values (USD per tonne, ~2020). Vanilla prices were 3-150x
 # below reality (fuel $70, metal $200, uranium $1,000...). Humans are priced by the Realistic Economy
@@ -719,7 +730,7 @@ for k, v in recipes('spacecraft.yaml').items():
     if v < 1e10: vals[k] = v
 vals['id_Spacecraft_InterstellarShip'] = vals.get('id_Spacecraft_InterstellarShip', 0) + 1500
 vals['spacecraft_chem_mid'] = 12000.0   # Centaur: never buildable in vanilla; assigned between Iris (6k) and Stratos (84k)
-# Ships added by Realistic Rockets (spacecraft.yaml): no vanilla value, assigned on the same scale (x2000 = reference price).
+# Ships added by Realistic Spacecraft (spacecraft.yaml): no vanilla value, assigned on the same scale (x2000 = reference price).
 vals['spacecraft_chem_crewcapsule'] = 20000.0   # Hestia crew capsule: $40M (Soyuz class)
 vals['spacecraft_chem_lander'] = 18000.0        # Perseus robotic lander: $36M (hydrolox transfer stage + aeroshell lander)
 vals['spacecraft_chem_heavylander'] = 60000.0   # Artemis crewed lunar lander: $120M

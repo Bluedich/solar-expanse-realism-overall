@@ -1,4 +1,4 @@
-# Realistic Rockets - spacecraft
+# Realistic Spacecraft (Teddit data) - spacecraft
 #
 # How the game builds a ship's stats (completed hull designs):
 #   mass / fuel / cargo / life support = hull base values (the parts add nothing)
@@ -60,7 +60,7 @@ spacecraft_chem_crewcapsule:   # HESTIA = crew capsule: heat shield + service mo
   cloneFrom: spacecraft_chem_mid
   name: HESTIA
   description: Crew capsule with a heat shield and a small service module. Carries one Crew Compartment Type-S between the ground, low orbit and a station, and brings it back through the atmosphere.
-  iconRef: orbital_payload_container
+  icon: icons/hestia.png        # capsule under its parachutes, heat shield glowing
   engineType: chemical
   fuelType: id_resource_fuel
   orbitSC: false
@@ -100,7 +100,7 @@ spacecraft_chem_lander:        # PERSEUS = robotic lander: hydrolox transfer sta
   cloneFrom: spacecraft_chem_small   # (Atlas V Centaur + Mars 2020; Chang'e 3 on the Moon)
   name: PERSEUS
   description: Robotic lander with an aeroshell on a hydrolox transfer stage. Lands a probe or a tonne of cargo on the Moon or, through the atmosphere, on Mars.
-  iconRef: iris
+  icon: icons/perseus.png       # aeroshell entry vehicle on its transfer stage
   engineType: chemical
   fuelType: id_resource_fuel
   orbitSC: false
@@ -141,7 +141,7 @@ spacecraft_chem_heavylander:   # ARTEMIS = crewed lunar lander, hydrolox, single
   cloneFrom: spacecraft_chem_mid
   name: ARTEMIS
   description: Crewed lunar lander, hydrogen and oxygen, no heat shield. Lands a crew compartment or 30 t of cargo on the Moon from lunar orbit and climbs back. It reaches lunar orbit empty and is refuelled there, and cannot land on Earth.
-  iconRef: centaur
+  icon: icons/artemis.png       # two propellant spheres, crew cabin, legs
   engineType: chemical
   fuelType: id_resource_fuel
   orbitSC: false

@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Realism mods for **Solar Expanse** (Unity 2022.3, Mono) built on BepInEx 5.4 + HarmonyX and the Teddit data-mod
-framework (Workshop item `plugins/3830119104`, v1.14.7). The goal is full realism while the game stays
+framework (Workshop item `plugins/3830119104`, v1.14.9). The goal is full realism while the game stays
 balanced.
 
 The git repo root is the game's `BepInEx` folder. `.gitignore` tracks only our own mods; `README.md` has the
@@ -10,20 +10,37 @@ mod, and update it (with the real-world reasoning) in the same change.
 
 | Folder | Kind |
 |---|---|
-| `plugins/TedditMods/RealisticRockets/` | Teddit YAML: prices, launch vehicles, spacecraft, recipes, research unlocks, starting placements |
-| `plugins/RealisticEconomy/` | Plugin: rocket prices, per-flight fees, MoneyScale, funding, purchasing power (`BUDGETS.md` holds the reference budget table) |
-| `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation, early creation of Teddit's new ships and research, crew mass and supplies, build rules (`BuildRules.cs`) |
-| `plugins/RealisticTechs/` | Plugin "Realistic Techs" (formerly Starting Tech Rules, folder SolexOnlyReusables): starting tech, facility locks, tech-tree changes and icons, starting assets and supplies (`EarthStart.cs`), station rules |
+| `plugins/RealisticEconomy/` | Plugin + Teddit data: rocket prices, per-flight fees, MoneyScale, funding, purchasing power (`BUDGETS.md` holds the reference budget table), build rules (`BuildRules.cs`) and ship recipes (`Production.cs`); YAML: prices, facility recipes, workers, build times, satellites, starting placements and staff (`DATA.md`) |
+| `plugins/RealisticSpacecraft/` | Plugin + Teddit data: engines, research bonus caps, unlock reconciliation, early creation of the new ships and research, crew mass and supplies; YAML: launch vehicles, spacecraft, ship research (`DATA.md`) |
+| `plugins/RealisticTechs/` | Plugin + Teddit data "Realistic Techs" (formerly Starting Tech Rules, folder SolexOnlyReusables): starting tech, facility locks, tech-tree changes and icons, starting assets and supplies (`EarthStart.cs`), station rules; YAML: Launch Vehicles tree, tech gating, satellite research (`DATA.md`) |
 | `plugins/ResultOnlyContracts/` | Plugin, stands alone: contracts keep only their end-result objectives (`ContractObjectives.cs`), contract-chain rules (`ContractRules.cs`), cyclical missions from the start (`CyclicalMissions.cs`) |
 | `plugins/LaunchRules/` | Plugin, stands alone: launch rules, our rewrite of the Launch Fix mod |
 | `plugins/CyclicalModuleDelivery/` | Plugin, stands alone: module delivery on cyclical missions |
 | `plugins/DebugAgency/` | Plugin, stands alone: the Debug Agency test company |
 | `shared/` | `LeaveFix.cs`, compiled into each plugin that needs it (listed in its `build.ps1`) |
 | `config/*.cfg` | Our plugins' configs (tracked) |
-| `tools/` | `gen_recipes.py`, `patch_economy_cfg.py`, `inspect_il.ps1` (usage in README.md) |
+| `tools/` | `gen_recipes.py`, `patch_economy_cfg.py`, `inspect_il.ps1`, `game_version.py`, `icons/` (icon drawing; usage in README.md) |
 
 Game names: Solex = SpaceX; Falcon and Eagle are the reusable rockets (`id_Rocket_RocketType3`/`4`, Eagle =
 Super Heavy), Stratos = Starship. The companies are Solex, NASA, ESA, CNSA, Roscosmos and the World Government.
+
+## Game version (check first)
+
+The mods are built against this version (the user plays the open beta branch):
+
+| | |
+|---|---|
+| Version | `0.26.12.2.15 BETA` |
+| Steam build | `27091798` |
+| Branch | selected `open_beta`; Steam's manifest says `experimental` is the one installed |
+| Installed | 2026-12-05 22:10 |
+
+**Before answering any request, run `python tools/game_version.py`** (it reads the version string from
+`Solar Expanse_Data\globalgamemanagers` and the build, branch and date from Steam's
+`steamapps\appmanifest_1369700.acf`) and compare with this table. **If anything changed, tell the user first**,
+before doing the request: a game update can move or rename the game methods our patches target, change vanilla
+values (the Teddit dump, `gen_recipes.py`'s `VANILLA_CHECK`) and the start saves. Update this table once the
+user has seen it.
 
 ## Build and install
 
@@ -51,8 +68,10 @@ look for in the logs:
 - Vanilla data and IDs: Teddit's dump, `plugins\3830119104\dump\*.yaml`. Teddit rewrites it on every load: it
   holds vanilla values only after the first load of a game session, and our modded values after later loads.
   The dump files present since the Teddit update of 2026-12-09 do not match this game version (crew compartments,
-  carbon and hydrogen plants differ from `sharedassets0.assets`). `gen_recipes.py` checks six known vanilla
-  recipes (`VANILLA_CHECK`) and writes nothing if the dump differs.
+  carbon and hydrogen plants differ from `sharedassets0.assets`), and Realistic Economy's build rules multiply
+  build times and rocket materials before Teddit dumps, even on a session's first load. `gen_recipes.py` checks
+  known vanilla values (`VANILLA_CHECK`) and writes nothing if the dump differs. For a vanilla dump, launch once
+  with `[Production] BuildTimeScale` and `BuildMaterialScale` at 1.
 - Teddit's own code: `tools\inspect_il.ps1 -Assembly plugins830119104\Teddit.dll`. Its
   `gameplay_patches.yaml` already makes construction equipment work at its staff and power share.
 - Serialized values missing from the dump (e.g. `FacilityBaseDescriptor.isLocked`) can be parsed from
@@ -79,6 +98,13 @@ look for in the logs:
 - **Research unlocks apply only when a research completes.** Companies that finished it earlier (start
   saves, old saves) never get new unlocks, so plugins grant them on load: RealisticSpacecraft for ships,
   RealisticTechs for facilities.
+- **Teddit data lives in the plugin folders.** Teddit loads every folder under `plugins\` that has a
+  `teddit.json` as a mod (then `plugins\TedditMods\*`), in alphabetical order: Realistic Economy (prices,
+  facilities, start files), Realistic Spacecraft (launch vehicles, spacecraft, ship research), Realistic Techs
+  (tech tree, gating). Each folder's files are applied in turn (resources, companies, facilities, spacecraft,
+  launch vehicles, research, ...), and only after all folders are `facility_placements.yaml` and
+  `starting_resources.yaml` applied. So a research can unlock a facility created by a folder before it, not
+  after it.
 - **Teddit creates new facilities in file order** and resolves `facilityOrModuleToInstall` while creating the
   module: list a new orbit facility before the module that installs it, or the module deploys nothing (Teddit
   logs "unknown facility ... in facilityOrModuleToInstall").
@@ -118,14 +144,14 @@ look for in the logs:
 - **Vehicle production:** every launch vehicle and spacecraft costs 4 × its listed (real) price, needs 4 × its
   recipe's materials and takes 4 × the vanilla time to build. Improved Stack Assembly halves all of that, and Solex
   halves it again, so only Solex with that research pays real prices. Total price factor: RealisticEconomy
-  `VehicleBuildCostScale`; the rest: RealisticSpacecraft `[Production]`. Reuse turnaround follows build time
+  `VehicleBuildCostScale`; the rest: RealisticEconomy `[Production]`. Reuse turnaround follows build time
   (× 4 too). Per-flight fees follow the same ×4, ÷2, ÷2. YAML and config recipes hold the amounts before the factor.
   Space modules (station modules, crew compartments, probes, satellites...) follow the build-time part only
   (`ModuleBuildRules`); their price and materials are not scaled.
-- **Build times are real construction times** at the size the game gives each item (Realistic Rockets README,
+- **Build times are real construction times** at the size the game gives each item (Realistic Economy `DATA.md`,
   "Build times"; `BUILD_DAYS` in `tools/gen_recipes.py`). Facilities: the time everyone waits. Vehicles and
   modules: the base time = Solex with Improved Stack Assembly. Ships with a completed hull ignore
-  `timeToBuildInDays`: their times are RealisticSpacecraft `[Production] ShipBuildDays`.
+  `timeToBuildInDays`: their times are RealisticEconomy `[Production] ShipBuildDays`.
 - **Budgets follow the user's 2020 tables** (`plugins/RealisticEconomy/BUDGETS.md`, the reference for any
   rebalance, with the decisions taken and the alternatives rejected). Funding = only what the game models: the
   research fee, then at market rates exploration, infrastructure, stations, launch, and satellite production for
@@ -138,7 +164,7 @@ look for in the logs:
   and the space telescope 25 t (Hawk), communication 20 t (Falcon), orbital data centre 300 t (Eagle). Observation
   and navigation come with Space Telescopes, which the agencies start with and Solex does not (it still gets First
   Orbit's telescope, now with a Hawk); data centres with Orbital Data Centres, a new research after Communication
-  Satellites (created by Teddit, icon borrowed by RealisticTechs `[TechTree] BorrowIcons`). They earn around
+  Satellites (created by Teddit). They earn around
   Earth and every body of 400 km radius or more (not asteroids or small moons), with diminishing returns towards a
   ceiling tied to the people there: 3 units of each kind pay where nobody lives, one more per 2,000 people, capped at
   Earth's market; communication satellites add relay fees away from Earth (RealisticEconomy `[SatelliteMarkets]`,
@@ -162,6 +188,11 @@ look for in the logs:
   colonist income factor is 0 for Earth and 1 for every other body.
 - **Hidden vanilla content stays hidden:** facilities locked in vanilla with nothing unlocking them ("_big"
   bases, single-resource mining modules, release stations, Earth He-3 and fissile facilities, ground probe).
+- **Every new element gets its own icon:** no borrowed vanilla picture (`iconRef`) for a new ship, facility,
+  module or research that is a different thing. Draw 3 options in the game's style with `tools/icons/`
+  (README.md), show them beside the current icon on a review sheet (`board.py`), and let the user choose. Then
+  put the chosen PNG in the mod's `icons/` folder and set Teddit's `icon:` field. A module shares its
+  facility's icon, as in vanilla; a ship research shows its ship's picture (`[TechTree] BorrowIcons`).
 - **Keep out:** Kestrel and Albatross (unused cut content). The refinery recipe stays vanilla (the user
   reverted the hydrolox fix).
 - **Tech gating:** facilities nobody had in 2020 are locked behind research. The mapping lives in

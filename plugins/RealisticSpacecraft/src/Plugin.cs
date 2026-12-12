@@ -1,6 +1,7 @@
 // Realistic Spacecraft - BepInEx 5 plugin for Solar Expanse.
 //
-// Companion of the Teddit mod "Realistic Rockets" (which sets ship masses, tanks and cargo). This plugin
+// Its Teddit data in this folder (spacecraft.yaml, launch_vehicles.yaml, research.yaml) sets ship masses, tanks,
+// cargo and the ship research. This plugin
 // does what Teddit cannot:
 //   1. Engine parts: realistic exhaust velocity and thrust. On completed hull designs the ship's thrust
 //      and exhaust velocity come only from its engine part, which Teddit cannot edit.
@@ -17,11 +18,8 @@
 //   5. Crew mass: a person aboard a crew module counts 0.1 t of payload instead of vanilla's 1 t.
 //      Supplies: a person housed on a body consumes 10 kg of supplies a day (vanilla 0.45 kg); the rates of
 //      people without habitat room and of ship crews are scaled by the same factor.
-//   6. Build rules: build times and materials x4, Improved Stack Assembly's build bonus, Solex's company
-//      bonus, space-module build times, ship build days, the Ctrl+click shortfall fix. They live in
-//      BuildRules.cs.
-//   7. Ship recipes: whole-ship recipes on hull designs, He-3 removed from parts.
-//   (Module delivery on cyclical missions moved to its own plugin, plugins\CyclicalModuleDelivery.)
+//   (Build rules and ship recipes moved to Realistic Economy, Production.cs and BuildRules.cs; module
+//    delivery on cyclical missions to its own plugin, plugins\CyclicalModuleDelivery.)
 // All values are absolute, so re-applying is harmless. Written for C# 5 (.NET Framework csc.exe).
 
 using System;
@@ -50,33 +48,8 @@ namespace RealisticSpacecraft
         internal static readonly Dictionary<string, float> HullExhaustBase = new Dictionary<string, float>();
         internal static readonly Dictionary<string, float> ExhaustBonus = new Dictionary<string, float>();
         internal static readonly List<string[]> ExtraUnlocks = new List<string[]>(); // research, action, id
-        internal static readonly Dictionary<string, Dictionary<string, double>> ShipRecipes = new Dictionary<string, Dictionary<string, double>>();
-        internal static readonly HashSet<string> StripFromParts = new HashSet<string>();
         public static double CrewMass = 0.1; // tonnes per person; read by the CrewMassPatch transpiler
         internal static double ColonistSupplyKg = 10; // kg of supplies a housed person consumes a day; 0 = vanilla
-
-        // Total build materials per completed ship design (~2x dry mass: typical aerospace buy-to-fly ratio),
-        // split by what the ship is really made of. Vanilla piled 20 t of steel into a 1 t probe bus.
-        private static readonly string[][] DefaultShipRecipes =
-        {
-            new[] { "spacecraft_chem_small", "metal:1.2, alloy:0.3, chips:0.1, raremetal:0.05", "Iris (0.9 t dry). Vanilla: steel 20." },
-            new[] { "spacecraft_chem_large", "steel:220, alloy:20, glass:15, chips:5, raremetal:5, plastic:5", "Stratos (120 t dry, stainless + heat-shield tiles). Vanilla: steel 120, raremetal 20, plastic 20." },
-            new[] { "spacecraft_chem_mid2", "metal:5, silicon:2, glass:1, chips:1, raremetal:1, plastic:1", "Selene (6 t dry, solar-electric). Vanilla: steel 30, chips 5." },
-            new[] { "spacecraft_electric_metis", "metal:1, silicon:0.4, chips:0.3, glass:0.2, raremetal:0.1", "Metis (1.2 t ion probe). Vanilla: steel 3." },
-            new[] { "spacecraft_electric_small", "metal:120, steel:40, alloy:30, plastic:20, chips:10, raremetal:10, uran:5, glass:5", "Hermes (150 t, reactor + ring habitat). Vanilla: steel 100, raremetal 40, chips 25, uran 10." },
-            new[] { "spacecraft_electric_mid", "metal:100, steel:60, alloy:40, raremetal:15, chips:10, plastic:10, uran:8", "Hecate (150 t nuclear-electric). Vanilla: steel 100, chips 40, uran 10." },
-            new[] { "spacecraft_nuke_small", "metal:250, steel:50, alloy:40, plastic:30, chips:10, uran:5, glass:5", "Prometheus (220 t, aluminium LH2 tanks, reactor). Vanilla: steel 100, uran 50, raremetal 30." },
-            new[] { "spacecraft_nuke_mid", "metal:300, steel:80, alloy:80, plastic:40, raremetal:20, uran:15, chips:15, glass:10", "Hephaistos (300 t gas core). Vanilla: steel 100, chips 25, uran 50." },
-            new[] { "spacecraft_nuke_large", "metal:400, steel:200, alloy:150, plastic:50, raremetal:40, uran:40, chips:20", "Ariane (500 t). Vanilla: steel 150, alloy 50, uran 100, chips 40." },
-            new[] { "spacecraft_nuke_nolv", "steel:1800, metal:600, alloy:300, plastic:100, uran:100, raremetal:50, chips:30", "Cronos (1,500 t Orion: steel pusher plate and absorbers). Vanilla: steel 400, plastic 400, uran 200." },
-            new[] { "spacecraft_fusion_small", "metal:500, alloy:300, steel:200, raremetal:150, plastic:60, chips:40, glass:20", "Nike (600 t; superconducting magnets). Vanilla: steel 300, alloy 100, chips 50, hel3 50." },
-            new[] { "spacecraft_fusion_mid", "metal:700, alloy:400, steel:250, raremetal:200, plastic:80, chips:50, glass:20", "Sirius (800 t). Vanilla: alloy 200, plastic 400, chips 50, hel3 150." },
-            new[] { "spacecraft_fusion_large", "metal:1200, alloy:800, steel:500, raremetal:400, plastic:150, chips:100, glass:50", "Zeus (1,500 t). Vanilla: alloy 500, plastic 500, chips 100, hel3 400." },
-            new[] { "spacecraft_asteroid_puller", "steel:4000, alloy:1000, raremetal:500, chips:200", "Atlas (5,500 t). Vanilla: same plus 500 t of helium-3 (fuel, not a material)." },
-            new[] { "spacecraft_sail_small", "plastic:1.5, metal:0.5, chips:0.1", "Daedalus sail (1 t): aluminised polymer film. Vanilla: plastic 120, metal 20." },
-            new[] { "spacecraft_sail_mid", "plastic:12, metal:6, chips:0.5", "Talos sail (10 t). Vanilla: plastic 250, steel 50." },
-            new[] { "spacecraft_sail_long", "plastic:18, metal:9, chips:1", "Zephyr sail (15 t). Vanilla: raremetal 200, chips 25." },
-        };
 
         private static readonly string[][] DefaultEngines =
         {
@@ -131,32 +104,13 @@ namespace RealisticSpacecraft
                 ExhaustBonus[d[0]] = v;
             }
 
-            foreach (string[] d in DefaultShipRecipes)
-            {
-                string v = Config.Bind("ShipRecipes", d[0], d[1], d[2] + "  Format: resource:tonnes, comma-separated " +
-                    "(resource = id without the id_resource_ prefix). This is the whole ship's recipe; parts' own costs are subtracted.").Value;
-                Dictionary<string, double> r = new Dictionary<string, double>();
-                foreach (string part in v.Split(','))
-                {
-                    string[] kv = part.Trim().Split(':');
-                    double amount;
-                    if (kv.Length == 2 && double.TryParse(kv[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out amount))
-                        r["id_resource_" + kv[0].Trim()] = amount;
-                }
-                if (r.Count > 0) ShipRecipes[d[0]] = r;
-            }
-            foreach (string x in Config.Bind("ShipRecipes", "StripFromParts", "hel3",
-                "Resources removed from every spacecraft part and hull recipe (helium-3 is fuel, not a building material; at " +
-                "real prices it would add billions to fusion ships).").Value.Split(','))
-                if (x.Trim().Length > 0) StripFromParts.Add("id_resource_" + x.Trim());
-
             string extra = Config.Bind("Unlocks", "ExtraUnlocks",
                 "research_sc_centaur:UnlockSpacecraftType:spacecraft_chem_mid, " +
                 "research_sc_perseus:UnlockSpacecraftType:spacecraft_chem_lander, " +
                 "research_lifesup_1:UnlockSpacecraftType:spacecraft_chem_crewcapsule, " +
                 "research_sc_artemis:UnlockSpacecraftType:spacecraft_chem_heavylander",
                 "Unlocks granted to every company that has completed the research, on new and loaded games. " +
-                "Format research:Action:id, comma-separated. Keep in step with Realistic Rockets' research.yaml. Default: " +
+                "Format research:Action:id, comma-separated. Keep in step with this plugin's research.yaml. Default: " +
                 "the Centaur, Perseus and Artemis researches of the Spacecraft branch -> their ship, Crewed Flight -> the " +
                 "Hestia capsule.").Value;
             foreach (string part in extra.Split(','))
@@ -175,20 +129,16 @@ namespace RealisticSpacecraft
                 "difficulty setting and the body's habitability. Vanilla is 0.45 kg. The consumption of people without " +
                 "habitat room and of crews aboard ships is scaled by the same factor. 0 = vanilla.").Value;
 
-            EarlyShips.ModFolder = Config.Bind("Ships", "TedditModFolder", "TedditMods\\RealisticRockets",
+            EarlyShips.ModFolder = Config.Bind("Ships", "TedditModFolder", "RealisticSpacecraft",
                 "Folder, under BepInEx\\plugins, of the Teddit mod whose spacecraft.yaml adds new ships (entries with " +
                 "cloneFrom). Teddit creates them only after a save has been read on the first load of a game session, " +
                 "which is too late for a save that already has such a ship. This plugin has Teddit create them just " +
                 "before the save is read. Empty = off.").Value;
 
-            BuildRules.Bind(Config);
-
             if (!enabled.Value) { Log.LogInfo(Name + " disabled in config."); return; }
             Harmony h = new Harmony(Guid);
             List<Type> patches = new List<Type> { typeof(ApplyPatch), typeof(UnlockReconcilePatch), typeof(EarlyShipsPatch) };
             if (CrewMass != 1.0) { patches.Add(typeof(CrewMassPatch)); patches.Add(typeof(CrewMassTextPatch)); }
-            patches.AddRange(BuildRules.PatchTypes());
-            BuildRules.LogApplied();
             foreach (Type t in patches)
             {
                 try { h.PatchAll(t); }
@@ -271,9 +221,6 @@ namespace RealisticSpacecraft
                     if (logged.Add(id + ".hull.exhaustVBase")) Plugin.Log.LogInfo(id + ".hull.exhaustVBase: " + cur + " -> " + ve);
                 }
 
-            try { RunRecipes(); }
-            catch (Exception ex) { Plugin.Log.LogError("Ship recipes failed: " + ex); }
-
             if (tRd != null && fRdList != null)
                 foreach (UnityEngine.Object r in Resources.FindObjectsOfTypeAll(tRd))
                 {
@@ -287,204 +234,6 @@ namespace RealisticSpacecraft
                         Set(u, fUParam, cap, id + " exhaust bonus");
                     }
                 }
-
-            BuildRules.Run();
-        }
-
-        // ---- ship recipes ----
-        private static Type tPrice, tPriceOne, tRes, tCount;
-        private static FieldInfo fHullPrice, fPriceList, fOneAmount, fCompPrice, fPartComp, fPartCount, fShipPrice, fLvPrice;
-        private static PropertyInfo pOneRes;
-        private static ConstructorInfo ctorOne;
-        private static MethodInfo mHullParts;
-
-        private static bool ResolveRecipes()
-        {
-            if (ctorOne != null) return true;
-            tPrice = AccessTools.TypeByName("Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePrice");
-            tPriceOne = AccessTools.TypeByName("Game.UI.Windows.Elements.SpaceCraftConstructElements.ResourcePriceOne");
-            tRes = AccessTools.TypeByName("ScriptableObjectScripts.ResourceDefinition");
-            tCount = AccessTools.TypeByName("Game.ObjectInfoDataScripts.SpaceComponentCount");
-            Type tHull = AccessTools.TypeByName("Game.ObjectInfoDataScripts.Hull");
-            fHullPrice = AccessTools.Field(tHull, "priceBase");
-            fShipPrice = AccessTools.Field(tShip, "priceBase");
-            fLvPrice = AccessTools.Field(typeof(Data.ScriptableObject.LaunchVehicleType), "priceBase");
-            fPriceList = AccessTools.Field(tPrice, "listResources");
-            fOneAmount = AccessTools.Field(tPriceOne, "price");
-            pOneRes = AccessTools.Property(tPriceOne, "ResourceDefinition");
-            fCompPrice = AccessTools.Field(tComp, "buildCost");
-            fPartComp = AccessTools.Field(tCount, "spaceComponent");
-            fPartCount = AccessTools.Field(tCount, "count");
-            mHullParts = AccessTools.Method(tHull, "get_AllSpaceComponentCount");
-            ctorOne = AccessTools.Constructor(tPriceOne, new[] { tRes, typeof(double) });
-            if (ctorOne == null || fPriceList == null || fHullPrice == null || pOneRes == null)
-            {
-                Plugin.Log.LogError("Ship recipe fields not found; recipes not applied.");
-                ctorOne = null;
-                return false;
-            }
-            return true;
-        }
-
-        private static string ResId(object res)
-        {
-            try { PropertyInfo p = res.GetType().GetProperty("ID"); return p != null ? Convert.ToString(p.GetValue(res, null)) : null; }
-            catch { return null; }
-        }
-
-        private static Dictionary<string, double> Contents(object price)
-        {
-            Dictionary<string, double> d = new Dictionary<string, double>();
-            IList list = price != null ? fPriceList.GetValue(price) as IList : null;
-            if (list == null) return d;
-            foreach (object one in list)
-            {
-                object res = null;
-                try { res = pOneRes.GetValue(one, null); } catch { }
-                string id = res != null ? ResId(res) : null;
-                if (id == null) continue;
-                double a;
-                d.TryGetValue(id, out a);
-                d[id] = a + Convert.ToDouble(fOneAmount.GetValue(one));
-            }
-            return d;
-        }
-
-        private static bool SameContents(Dictionary<string, double> a, Dictionary<string, double> b)
-        {
-            if (a.Count != b.Count) return false;
-            foreach (KeyValuePair<string, double> kv in a)
-            {
-                double v;
-                if (!b.TryGetValue(kv.Key, out v) || Math.Abs(v - kv.Value) > 1e-6 * Math.Max(1.0, Math.Abs(v))) return false;
-            }
-            return true;
-        }
-
-        private static void SetContents(object price, Dictionary<string, double> want, Dictionary<string, object> resById)
-        {
-            IList list = fPriceList.GetValue(price) as IList;
-            if (list == null) return;
-            list.Clear();
-            foreach (KeyValuePair<string, double> kv in want)
-            {
-                object res;
-                if (kv.Value <= 0 || !resById.TryGetValue(kv.Key, out res)) continue;
-                list.Add(ctorOne.Invoke(new object[] { res, kv.Value }));
-            }
-        }
-
-        private static void StripPrice(object price, Dictionary<string, object> resById, string label)
-        {
-            if (price == null || Plugin.StripFromParts.Count == 0) return;
-            Dictionary<string, double> have = Contents(price);
-            bool any = false;
-            foreach (string id in Plugin.StripFromParts) if (have.Remove(id)) any = true;
-            if (!any) return;
-            SetContents(price, have, resById);
-            if (logged.Add(label + "#strip")) Plugin.Log.LogInfo(label + ": removed " + string.Join(", ", new List<string>(Plugin.StripFromParts).ToArray()));
-        }
-
-        // ---- build materials x BuildMaterialScale, for recipes that do not come from [ShipRecipes] ----
-        // A recipe is multiplied when it is not the one written last: on first sight, or after Teddit set it again
-        // from its YAML on a game load. Keyed by the price object, so a recipe shared by two vehicles is scaled once.
-        private sealed class RefComparer : IEqualityComparer<object>
-        {
-            public new bool Equals(object a, object b) { return ReferenceEquals(a, b); }
-            public int GetHashCode(object o) { return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(o); }
-        }
-        private static readonly Dictionary<object, string> lastRecipe = new Dictionary<object, string>(new RefComparer());
-
-        private static string Signature(Dictionary<string, double> d)
-        {
-            List<string> keys = new List<string>(d.Keys);
-            keys.Sort(StringComparer.Ordinal);
-            System.Text.StringBuilder sb = new System.Text.StringBuilder();
-            foreach (string k in keys) sb.Append(k).Append('=').Append(d[k].ToString("R", CultureInfo.InvariantCulture)).Append(';');
-            return sb.ToString();
-        }
-
-        private static void ScaleMaterials(object price, string label)
-        {
-            double k = BuildRules.MaterialScale;
-            if (price == null || k == 1.0) return;
-            Dictionary<string, double> have = Contents(price);
-            if (have.Count == 0) return;
-            string last;
-            if (lastRecipe.TryGetValue(price, out last) && last == Signature(have)) return;
-            IList list = fPriceList.GetValue(price) as IList;
-            if (list == null) return;
-            foreach (object one in list)
-                if (one != null) fOneAmount.SetValue(one, Convert.ToDouble(fOneAmount.GetValue(one)) * k);
-            lastRecipe[price] = Signature(Contents(price));
-            if (logged.Add(label + "#materials"))
-                Plugin.Log.LogInfo(label + ": build materials x" + k.ToString(CultureInfo.InvariantCulture));
-        }
-
-        internal static void RunRecipes()
-        {
-            if (!ResolveRecipes()) return;
-            if (fLvPrice != null)
-                foreach (UnityEngine.Object lv in Resources.FindObjectsOfTypeAll(typeof(Data.ScriptableObject.LaunchVehicleType)))
-                    if (!BuildRules.IsPlaceholder(Id(lv))) ScaleMaterials(fLvPrice.GetValue(lv), Id(lv));
-            Dictionary<string, object> resById = new Dictionary<string, object>();
-            foreach (UnityEngine.Object r in Resources.FindObjectsOfTypeAll(tRes))
-            {
-                string id = ResId(r);
-                if (id != null) resById[id] = r;
-            }
-            foreach (UnityEngine.Object c in Resources.FindObjectsOfTypeAll(tComp))
-                StripPrice(fCompPrice.GetValue(c), resById, "Part " + Id(c));
-
-            foreach (UnityEngine.Object s in Resources.FindObjectsOfTypeAll(tShip))
-            {
-                string id = Id(s);
-                object hull = fShipHull.GetValue(s);
-                if (id == null) continue;
-                bool placeholder = BuildRules.IsPlaceholder(id);
-                if (hull == null) { if (fShipPrice != null && !placeholder) ScaleMaterials(fShipPrice.GetValue(s), id); continue; }
-                object hullPrice = fHullPrice.GetValue(hull);
-                if (hullPrice == null) continue;
-                Dictionary<string, double> target;
-                if (!Plugin.ShipRecipes.TryGetValue(id, out target))
-                {
-                    StripPrice(hullPrice, resById, "Hull " + id);
-                    if (!placeholder) ScaleMaterials(hullPrice, id);
-                    continue;
-                }
-
-                // whole-ship recipe (x BuildMaterialScale) minus what the parts already cost
-                Dictionary<string, double> want = new Dictionary<string, double>();
-                foreach (KeyValuePair<string, double> kv in target) want[kv.Key] = kv.Value * BuildRules.MaterialScale;
-                IEnumerable parts = mHullParts != null ? mHullParts.Invoke(hull, null) as IEnumerable : null;
-                if (parts != null)
-                    foreach (object pc in parts)
-                    {
-                        object comp = fPartComp.GetValue(pc);
-                        if (comp == null) continue;
-                        double n = Convert.ToDouble(fPartCount.GetValue(pc));
-                        foreach (KeyValuePair<string, double> kv in Contents(fCompPrice.GetValue(comp)))
-                        {
-                            double w;
-                            want.TryGetValue(kv.Key, out w);
-                            want[kv.Key] = w - n * kv.Value;
-                        }
-                    }
-                List<string> neg = new List<string>();
-                foreach (string k in new List<string>(want.Keys))
-                    if (want[k] <= 1e-9) { if (want[k] < -1e-9) neg.Add(k); want.Remove(k); }
-                if (neg.Count > 0 && logged.Add(id + "#neg"))
-                    Plugin.Log.LogWarning(id + ": its parts already use more " + string.Join(", ", neg.ToArray()) + " than the recipe asks for.");
-                if (SameContents(Contents(hullPrice), want)) continue;
-                SetContents(hullPrice, want, resById);
-                if (logged.Add(id + "#recipe"))
-                {
-                    List<string> txt = new List<string>();
-                    foreach (KeyValuePair<string, double> kv in target) txt.Add(kv.Key.Replace("id_resource_", "") + " " + kv.Value.ToString(CultureInfo.InvariantCulture));
-                    Plugin.Log.LogInfo(id + ": recipe set to " + string.Join(", ", txt.ToArray()) +
-                        (BuildRules.MaterialScale != 1.0 ? "  (x" + BuildRules.MaterialScale.ToString(CultureInfo.InvariantCulture) + ")" : ""));
-                }
-            }
         }
 
         internal static IEnumerable<object> UnlocksOf(object rd)
@@ -613,7 +362,7 @@ namespace RealisticSpacecraft
                 (1000.0 / ship / want).ToString("0.##", inv) + " kg (was " + (1000.0 / ship / was).ToString("0.###", inv) + ").");
         }
     }
-    // New ships (Realistic Rockets' spacecraft.yaml entries with cloneFrom) must exist before a save that holds
+    // New ships (this plugin's spacecraft.yaml entries with cloneFrom) must exist before a save that holds
     // one is read. Teddit creates them from its ObjectInfoManager.Update postfix, which on the first load of a
     // game session runs after the save was read. So Teddit's own creator is called here, for the missing ships
     // only, just before the game reads a save. Ship types live for the whole session, so this does something
@@ -697,7 +446,7 @@ namespace RealisticSpacecraft
         }
     }
 
-    // The same for the researches Realistic Rockets adds for ships (research.yaml entries with researchType whose
+    // The same for the researches this plugin's research.yaml adds for ships (research.yaml entries with researchType whose
     // unlocks are all spacecraft: Perseus, Centaur, Artemis). A company's finished research is read from the save by
     // ID, and Realistic Techs hands some of them out when a new game starts, so they must exist by then.
     // Researches that unlock facilities are left to Teddit: their facilities do not exist yet at this point.

@@ -1,7 +1,7 @@
 // Service satellites: Earth-observation satellites, navigation satellites and orbital data centres, and the relay
 // market of communication satellites away from Earth.
 //
-// Each is a cargo module (Realistic Rockets, facilities.yaml) that deploys an orbit facility when delivered, like the
+// Each is a cargo module (this plugin's facilities.yaml) that deploys an orbit facility when delivered, like the
 // communication satellite batch. The game has no income for a plain facility (Facility.GetFinalIncomePerDay returns
 // zero; only the communication satellite overrides it), so the income is added here:
 //

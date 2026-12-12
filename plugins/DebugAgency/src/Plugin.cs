@@ -1,6 +1,6 @@
 // Debug Agency (see README.md)
 // BepInEx 5 plugin for Solar Expanse: a sixth, player-only company for testing, with every research finished
-// and $100B. Needs nothing but the game; the realism pack's Realistic Rockets gives it a base on Earth. The
+// and $100B. Needs nothing but the game; Realistic Economy's Teddit data gives it a base on Earth. The
 // company is built in DebugAgency.cs; ResearchGrant.cs finishes its research. Written for C# 5.
 
 using System;

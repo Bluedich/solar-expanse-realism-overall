@@ -1,0 +1,10 @@
+{
+    "id": "local.realistic-economy",
+    "name": "Realistic Economy",
+    "version": "0.2.0",
+    "author": "local",
+    "description": "Real resource prices, realistic build recipes, worker counts and build times, service satellites, and each company's 2020 starting assets and staff. The data half of the Realistic Economy plugin.",
+    "workshopId": "",
+    "preview": "",
+    "tags": []
+}

@@ -150,7 +150,7 @@ namespace ResultOnlyContracts
 
     // First Orbit hands out a Sparrow and a space telescope when a company accepts it (Contract.StartContract ->
     // GiveRewards with the definition's rewardsStartContract), and asks for the telescope in Earth orbit. The telescope
-    // is a 25 t module here (Realistic Rockets), which a Sparrow (10 t) cannot lift, so the gift becomes the rocket in
+    // is a 25 t module here (Realistic Economy's Teddit data), which a Sparrow (10 t) cannot lift, so the gift becomes the rocket in
     // [Contracts] FirstOrbitLaunchVehicle (default the Hawk, 25 t). Contract definitions live for the whole game
     // session, so this is done once; contracts already accepted keep what they handed out.
     [HarmonyPatch(typeof(ObjectInfoManager), "Update")]
