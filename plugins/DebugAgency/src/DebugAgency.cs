@@ -18,7 +18,8 @@
 //   6. Names        the texts the game looks up for a company.
 //
 // Its base on Earth comes from the Realistic Rockets Teddit mod (facility_placements.yaml,
-// starting_resources.yaml), which addresses companies by ID.
+// starting_resources.yaml), which addresses companies by ID. Without it the agency starts with the donor's
+// start-save entry minus its ships, rockets and missions.
 //
 // C# 5 (see build.ps1).
 
@@ -31,7 +32,7 @@ using HarmonyLib;
 using Manager;
 using ScriptableObjectScripts;
 
-namespace SolexOnlyReusables
+namespace SolarDebugAgency
 {
     // Aliases live inside the namespace so that they win over any same-named type in the game's global namespace.
     using UObject = UnityEngine.Object;
@@ -163,7 +164,7 @@ namespace SolexOnlyReusables
                 t[Id] = DisplayName;
                 t[info + "Name"] = DisplayName;
                 t[info + "Description"] =
-                    "A test agency added by the Starting Tech Rules mod. It is not part of the realism rules: " +
+                    "A test agency added by the Debug Agency mod. It is not part of the realism rules: " +
                     "use it to try things out without playing through the research tree first.";
                 t[info + "TraitsList"] =
                     "- Every research finished\n" +
@@ -413,7 +414,7 @@ namespace SolexOnlyReusables
                 foreach (CompanyDataSave c in copy.companyDataSave)
                 {
                     string id = c != null && c.companyID != null ? c.companyID.id : null;
-                    if (string.IsNullOrEmpty(id) || StartingTechStripper.IsWorldGovernment(id)) continue;
+                    if (string.IsNullOrEmpty(id) || id.IndexOf("WorldGovernment", StringComparison.OrdinalIgnoreCase) >= 0) continue;
                     if (id == donorId) mine = c;
                     if (fallback == null) fallback = c;
                 }
@@ -445,7 +446,7 @@ namespace SolexOnlyReusables
             Clear(research, "startNotFinish");
 
             int had = research.completeResearch.Count;
-            List<string> added = AllCompaniesRule.GiveAll(mine, Id, Plugin.DebugHiddenResearch.Value);
+            List<string> added = ResearchGrant.GiveAll(mine, Id, Plugin.DebugHiddenResearch.Value);
             DropFinishedCandidates(research);
 
             data.companyDataSave.Add(mine);

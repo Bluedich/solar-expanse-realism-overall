@@ -2,9 +2,9 @@
 
 A BepInEx 5 plugin for Solar Expanse. It works together with the Teddit mod **Realistic Rockets**, which
 sets ship masses, tanks and cargo; the full ship table is in that mod's README. This plugin does what
-Teddit cannot: sections 1 to 4 change data, section 5 changes the mission planner's launch rules, section 6
-changes what a crew member weighs and how much supplies people consume, section 7 changes how long vehicles
-take to build and who builds them faster and cheaper, section 8 lets cyclical missions deliver modules.
+Teddit cannot: sections 1 to 4 change data, section 6 changes what a crew member weighs and how much supplies
+people consume, section 7 changes how long vehicles take to build and who builds them faster and cheaper.
+Sections 5 and 8 (launch rules, module delivery on cyclical missions) are now plugins of their own.
 
 ## 1. Engine parts: exhaust velocity and thrust
 
@@ -126,66 +126,14 @@ session, so this happens once, and the log says "New ships created before the sa
 
 The same is done for the researches Realistic Rockets adds for ships (Perseus, Centaur, Artemis: `research.yaml`
 entries with `researchType` whose unlocks are all spacecraft). A company's finished research is read from the
-save by ID, and Starting Tech Rules gives some of them to companies when a new game starts, so they must exist
+save by ID, and Realistic Techs gives some of them to companies when a new game starts, so they must exist
 by then; the log says "New research created before the save is read". Researches that unlock facilities (Orbital
 Data Centres) are left to Teddit, because their facilities do not exist yet at that point.
 
-## 5. Launch rules (mission planner)
+## 5. Launch rules: now their own plugin
 
-Fixes to how the planner checks and prices the **player's** launches. AI companies keep the vanilla rules,
-because the AI plans against them; the one rule for them is `AiCampaignLaunchers`. The code is in
-`src\LaunchRules.cs`.
-
-These rules reproduce the behaviour of the third-party mod **Launch Fix** (`com.launchfix` 0.1.0), rewritten
-here so the mods do not depend on it. **Do not install Launch Fix as well**: both would change the same
-numbers twice. If its DLL is found under `plugins`, the launch rules switch themselves off and the log says
-so.
-
-| Rule (`[LaunchRules]` key) | What it does | Why |
-|---|---|---|
-| `LvPayloadCheck` | A rocket must lift the ship's dry mass, cargo, supplies and the propellant loaded on the ground. When the game trims fuel to the minimum, the fuel slider is also capped at what the rocket can lift. With several rockets on one mission the capacities add up, but a piece that cannot be split must fit on one rocket: the ship itself (empty) and each module in the cargo. The tooltip names the heaviest piece that does not fit. | Vanilla checks cargo only, so a 10 t rocket could launch a 1,470 t Stratos. Realistic Rockets sizes each rocket to its ship, which only means something with this check. Pooling rockets stands for several launches of bulk cargo and propellant, which can be shared out and transferred in orbit; a 60 t module cannot be cut in three for three 25 t rockets. The ship is checked empty because its cargo and propellant can ride on the other rockets, as Stratos does when it refuels in orbit. No packing is attempted: two pieces that each fit alone are not checked against each other. |
-| `OrbitFuelCredit` | A ship launched on a rocket from a body with a low-orbit station fills its tanks from the station's stock first. Only the rest rides on the rocket, counts against its payload and adds launch fuel. | This is orbital refuelling: Starship cannot leave Earth orbit without it. |
-| `LvOrbitTransfer` | No ship delta-v is charged when the rocket launches it to the low orbit of the body it starts from. | The rocket does that whole trip. Vanilla also bills the ship a transfer burn. |
-| `LvGravityCost` | Surface gravity scales a rocket's launch fuel once. | Vanilla divides payload capacity by gravity and also multiplies the fuel by it, so gravity counts squared. |
-| `LvFullTanks` | A rocket burns its propellant load whatever it carries. Launch fuel is charged for at least the `LvMinLoad` share of a full launch (`launcher id:percent`; default 100 % for every rocket). The fuel tooltip says so when it applies. Gravity and research bonuses still scale the result. Kinetic launchers are not affected. | Vanilla scales launch fuel with the mass lifted, so a Falcon carrying 10 t burns half a load. A real Falcon 9 is fuelled with about 520 t for every flight. Not in Launch Fix. |
-| `AiCampaignLaunchers` | **AI companies only.** `launcher id:payload:propellant`: what a launcher lifts and burns when an AI company flies it. Default: Eagle 1,500 t for 45,000 t. The payload replaces the rocket's own when the AI picks a rocket and checks its payload; the launch fuel is scaled to match. Not covered: among rockets that can do a flight the AI prefers the smallest by listed payload, where Eagle now counts as 300 t, so it is preferred over Pelican (1,200 t) when both fit. Empty = same figures as the player. | For the player one Eagle launch is one Starship launch (300 t, 4,600 t), and a Stratos refuels in orbit from tanker flights. The AI flies a ship on a single rocket that must lift ship + cargo + the fuel for the whole trip and cannot plan tanker flights, so it gets the ship's launch and its tanker flights as one launch: the same propellant as the player's nine launches, but one per-flight fee. Not in Launch Fix. |
-| `AtmospherePenalty` | Kinetic launchers lose payload in an atmosphere. `AtmospherePayloadPenalty` lists `launcher id:factor`; payload is multiplied by the factor at `AtmosphereReferencePressure` (1.2), is unchanged in vacuum and is linear in between. Defaults: Rotary Launcher and Magnetic Launch Rails keep 5 %. | A projectile leaving a spin or rail launcher at orbital speed in dense air loses most of it to drag and heating. These launchers belong on airless bodies. |
-| `SelfLaunchFuelCheck` | A ship launching without a rocket is blocked when launch fuel + transfer fuel exceed its tanks. | Vanilla lets it go with fuel it cannot hold. |
-| `SelfLaunchDv` | For a launch without a rocket, fuel comes from two rocket-equation burns on the mass actually loaded: the climb to low orbit (circular orbital speed at the surface), then the transfer. | Vanilla charges a fixed launch cost based on the minimum transfer fuel, whatever the ship carries. |
-| `SelfLaunchCost` | For a launch without a rocket, the launch cost is the loaded fuel minus transfer fuel and leftover. | The total charged then always equals the fuel slider. |
-| `LandingDv` | A ship that lands pays a descent burn, added to the arrival delta-v: the circular orbital speed at the target's surface (Luna 1.68 km/s, Mars 3.55, Earth 7.9; a few m/s on Phobos). For ships in `AerobrakeShips` an atmosphere removes the share `AerobrakeMaxShare` × (1 − exp(−pressure / `AerobrakePressureScale`)), which leaves Stratos about 0.4 km/s on Earth and 0.8 km/s on Mars. An entry `id:share` gives a ship its own largest share: the Hestia capsule and the Perseus robotic lander (Realistic Rockets) have 0.99, as they come down under parachutes and need only a braking pulse (0.08 km/s on Earth, about 0.7 km/s on Mars). From a body's own low orbit the descent is the whole trip. Not charged: orbit-only ships (they unload in low orbit), solar sails, the Orbital Payload Container, and bodies in `NoSurfaceBodies`. The fuel tooltip shows the burn. | Vanilla's delta-v is only the speed difference to the target at departure and arrival, so landing on the Moon cost the same as stopping next to it. The descent mirrors the climb `SelfLaunchDv` charges. Aerobraking needs a heat shield, which only Stratos has among the vanilla ships. The curve saturates early because even Mars's thin air (0.6 % of Earth's pressure) removes most of the speed; a linear rule like `AtmospherePenalty` would give Mars nothing. The game's pressure is the atmosphere as a share of an Earth-like one. Not in Launch Fix. Vanilla also returns zero fuel, before looking at any delta-v, for a flight from a body's low orbit down to that body; the plugin recomputes that case with the game's own arithmetic so the descent burn is charged there too. The fuel tooltip warns when the ship is expendable: vanilla removes a ship with reusability 0 when it lands on a surface (`SpacecraftType.DestroyOnLand`), so it cannot take off again. Vanilla Iris and Centaur had 0; Realistic Rockets gives every lander more (Iris, Centaur and Artemis 0.9, Hestia 0.5, Perseus 0.25), so with its defaults the warning shows for no ship. |
-| `ContainerMaxOrbitalSpeed` | The Orbital Payload Container, the game's free transport between a body's low orbit and its surface, is no longer offered for the way down when the body's circular orbital speed is above this (default 0.05 km/s). It is taken out of the planner's ship lists, mission presets do not resolve to it, and it is not offered for cyclical missions on such a body in either direction (a cycle includes the way down); cyclical missions it already runs there plan no more flights. The way up, AI companies and bodies in `NoSurfaceBodies` are not affected. 0 = vanilla. | With `LandingDv` alone a ship could stop in low orbit and send its cargo down for nothing. Cargo that a tug leaves in low orbit now needs a ship that can land, refuelled from the orbit's stock. The limit is an orbital speed, not a gravity: it is the delta-v the descent costs. 0.05 km/s keeps the container on Phobos (0.007), Deimos and small asteroids, where "landing" is a docking any tug can do; Vesta (0.25), Ceres (0.36), Luna (1.68), Mars and Earth need a lander. Not in Launch Fix. It is blocked in four places: the planner's ship lists, mission presets, cyclical missions, and the Ctrl+Shift shortcut on a body's list (which has the container bring the missing resources down without opening the planner). The same limit applies to dragging a resource or a module from a body's low orbit onto the body, which in vanilla moves it down at once and for free (vanilla asks for a space elevator only for the way up); with a working space elevator the drag is still allowed. The planner's schedule button also refuses any container flight down that still gets through, with a pop-up saying why. |
-| `NoLvFromOrbit` | A mission without a rocket whose ship really departs from somewhere other than the selected start is charged no transfer delta-v. | Kept from Launch Fix as it was. |
-| `SolarSailNoFuel` | Solar sails need no fuel: fuel need and loaded fuel are zero, and the no-rocket fuel check passes. | A sail has no propellant. |
-| `SupplyMassInFuel` | Life-support supplies set with the slider count as mass in the fuel calculation and the payload check. Their mass is shown next to the life-support time. | Supplies are payload like any other. |
-| `FuelSliderDefault` | With a rocket selected, the fuel slider starts at what the rocket can still lift (plus fuel waiting in orbit) and its range covers the whole tank. | The vanilla default of a full tank fails the payload check straight away. |
-| `DetailedTooltips` | When the planner blocks a mission, the tooltip lists the numbers behind it: payload vs capacity, burn time, fuel, supplies. | |
-| `ScDryMassTooltip` | Ship tooltips show the dry mass. | |
-
-**Off by default:**
-
-- **`LvDryMass`** (on by default in Launch Fix). Counts the rocket's own dry mass against its payload and in
-  its launch fuel, and shows it in rocket tooltips. Dry mass = `costLaunch` × the percentage in
-  `LvDryMassRatio` (Launch Fix's 4–13 %, with `default` for rockets not listed). Those ratios were tuned for
-  vanilla's small `costLaunch`. With realistic propellant loads the estimate equals or exceeds the whole
-  capacity (Sparrow 10.5 t vs 10 t, Hawk 25 vs 25, Falcon 28 vs 20, Eagle 322 vs 300, Condor 2,400 vs
-  1,500), so nothing could launch. It is also wrong in principle here: our `maxPayload` values are real
-  payload-to-orbit figures, already net of the rocket's own mass. Leave it off unless the payload figures
-  change meaning.
-- **`FuelCalcDiagnostics`** (off in Launch Fix too). Logs the inputs and results of every fuel calculation in
-  the planner as `[LaunchRules:DIAG]` lines.
-
-**Differences from Launch Fix:**
-
-- Config is in the plugin's cfg instead of `config.yaml`.
-- The "LV dry mass" tooltip lines appear only when `LvDryMass` is on. Launch Fix printed them even with the
-  rule off.
-- `NoLvFromOrbit` and `SolarSailNoFuel` had no switch in Launch Fix.
-- `LvFullTanks`, `AiCampaignLaunchers`, `LandingDv` and `ContainerMaxOrbitalSpeed` are new.
-- A few null checks where Launch Fix would throw.
-
-Where Launch Fix relied on Harmony priorities to order several patches on one method, the rules are merged
-into one patch method that runs them in that order.
+The mission planner's launch rules (our rewrite of the Launch Fix mod) are the **Launch Rules** plugin,
+`plugins\LaunchRules` (its README has every rule). It stands alone; the realism pack installs it.
 
 ## 6. Crew mass
 
@@ -228,12 +176,12 @@ The log line gives all the figures:
 
 - Research bonuses, the difficulty setting and the body's habitability still apply on top, as in vanilla.
 - **Crewed missions carry 22 × the supply mass** for the same crew and duration. With `SupplyMassInFuel`
-  (section 5) that mass counts against the rocket's payload and in the fuel calculation. A ship's life-support
+  (Launch Rules) that mass counts against the rocket's payload and in the fuel calculation. A ship's life-support
   capacity is in units, so the longest mission it can fly is unchanged, and ships already in flight keep
   their days.
 - Only the player's staff on a body consume supplies (`UpdateLifeSupport` returns for other companies), but
   every company's crewed missions load them.
-- The year of starting supplies given by Starting Tech Rules reads the game's demand figure, so it follows
+- The year of starting supplies given by Realistic Techs reads the game's demand figure, so it follows
   (22 × more).
 
 ## 7. Build rules (build time, Improved Stack Assembly, Solex)
@@ -362,56 +310,15 @@ cyclical missions (`id_Rocket_ForCycleMision`) and the asteroid engine's stand-i
   queue checks (0.4 t short of 1 t: it buys 1 t). Each new correction is logged once ("Queued vehicle at …").
   The rounding itself is vanilla and stays: it costs at most one tonne per material per build.
 
-## 8. Cyclical missions deliver modules
+## 8. Module delivery on cyclical missions: now its own plugin
 
-`src\CyclicalCargo.cs`, `[CyclicalMissions] ModuleDelivery` (the user's request: a repeating route should be
-able to carry comsat batches to orbit, the way real constellations are launched).
+**Cyclical Module Delivery**, `plugins\CyclicalModuleDelivery`.
 
-**Vanilla.** A cyclical mission can carry one kind of module, the crew compartment, and treats it as part of
-the route, not as freight: the cargo dropdown lists nothing else; scheduling takes the compartment out of the
-base and remembers only its type; every trip gets a stand-in copy filled with crew; arrival skips modules of
-a cyclical mission (only self-installing ones get through); a ship without life support may carry none.
-Cyclical missions were built as resource pipelines, and the compartment was added so they could move crew.
+## Patched methods keep their try/catch exits
 
-**Here.** Every module that can be cargo can be put on a cyclical route. Crew compartments keep the vanilla
-behaviour. Any other module is freight on the outbound leg (first body to second):
-
-| Step | What happens |
-|---|---|
-| Planning | The dropdown lists every cargo module. Add one row per unit wanted on each trip. |
-| Scheduling | The route remembers the module types; the units stay in the base. |
-| Each departure | One unit per row is taken from the first body's stock. Modules come first: resources are cut back to what still fits (vanilla sizes resources against the whole cargo capacity). |
-| Unit missing | "Wait for cargo to fill" routes wait; "fly with what is available" routes leave without it. |
-| Arrival | Unloaded like any delivered module: a comsat batch installs itself, others go to the destination's stock. |
-| Cancelled flight | The unit goes back to the base (the game's normal cancel code). |
-
-How: a trip's module cargo is bound to a real unit (`Cargo.SourceModule`), so the game's own launch code
-removes it from stock, as for a hand-planned mission. Nothing new is saved: the route already stores its
-module types, and "crew compartment or not" tells the two kinds apart. Only the player makes cyclical
-missions; the AI has no code for them.
-
-**Patched methods keep their try/catch exits (`LeaveFix.cs`).** HarmonyX rebuilds a patched method and does
-not write a `leave` that stands at the edge of an exception block; the `leave` it generates itself goes to the
-instruction right after the block, whatever the original pointed at. Any patch does this, a prefix too. The
-game then runs code it used to skip:
-
-| Patched method | What ran by mistake |
-|---|---|
-| `ObjectInfoData.AddResourcesAndModules` (cyclical cargo) | After unloading a module, the "flight cancelled: give it back" code: every delivered module, on any mission, was also returned to the origin. One extra copy per trip. |
-| `ObjectInfo.GetCountAvailableModulesForCargo` (cyclical cargo) | The second counting loop after the first: modules available as cargo could be counted twice. |
-| `PMMissionParameter.CheckCargoA` | After an exception, the result was set to "cargo fits". |
-| `PMTabSelectSC.GetListLaunchSpacecraft2`, `PMTabSchedule.BeforeGravityEngineCalculate`, `ObjectInfoManager.ExtractFromSaveGameData` | Only a stray log line. |
-
-`LeaveFix` adds a last transpiler to every method this plugin has patched that contains exception handling: a
-no-op after each such `leave` (and the end-of-block marker moved behind it) makes it an ordinary instruction
-again, written with its own target. The log says "Leave fix: N patched method(s) with try/catch keep their
-original exits". Nothing has to be listed by hand: a patch added later is covered. The same file is compiled
-into Realistic Economy.
-
-Limits: freight travels on the outbound leg only (vanilla ignores return-leg modules altogether), and a
-module heavier than the trip's limit is left behind. The log says what each trip does:
-`Cyclical cargo: EARTH -> EARTH [ORBIT]: loads 2 x module_commsat; not in stock: ... (waiting).` (written
-when it changes, not on every retry).
+The plugin compiles `BepInEx\shared\LeaveFix.cs` (CLAUDE.md, "Gotchas"): HarmonyX moves some exits of a
+patched method that has try/catch blocks, and LeaveFix puts them back. Of the methods this plugin patches,
+`ObjectInfoManager.ExtractFromSaveGameData` has such a block (only a stray log line ran by mistake).
 
 ## Config
 
@@ -428,11 +335,8 @@ after editing.
 | `[Ships] TedditModFolder` | `TedditMods\RealisticRockets` | The Teddit mod whose new ships are created before a save is read. Empty = off. |
 | `[ShipRecipes] <ship id>` | `resource:tonnes`, comma-separated | Resource = id without `id_resource_`. Amounts before `BuildMaterialScale`. |
 | `[ShipRecipes] StripFromParts` | resource names | Default `hel3`. |
-| `[LaunchRules]` | `true`/`false` per rule, plus the settings below | `Enabled` is the master switch. See section 5. |
-| `[LaunchRules]` lists and numbers | | `LvMinLoad` (`default:100`), `AiCampaignLaunchers` (`id_Rocket_RocketType4:1500:45000`), `AtmospherePayloadPenalty` (spin and rail launchers 0.05), `AtmosphereReferencePressure` (1.2), `AerobrakeShips` (Stratos; Hestia and Perseus 0.99), `AerobrakeMaxShare` (0.95), `AerobrakePressureScale` (0.0035), `NoSurfaceBodies` (`Sun, Jupiter, Saturn, Uranus, Neptune`), `ContainerMaxOrbitalSpeed` (0.05 km/s), `LvDryMassRatio` (Launch Fix's ratios). |
 | `[Crew] MassPerPersonTonnes` | tonnes | Default 0.1. Vanilla is 1. See section 6. |
 | `[Crew] ColonistSupplyKgPerDay` | kg | Default 10. 0 = vanilla (0.45). Ship crews scale with it. See section 6. |
-| `[CyclicalMissions] ModuleDelivery` | `true`/`false` | Default true. false = vanilla (crew compartments only). See section 8. |
 | `[Production] BuildTimeScale` | number | Default 4. 1 = vanilla build times. See section 7. |
 | `[Production] ModuleBuildRules` | `true`/`false` | Default true: space modules follow the build-time rule (time only). |
 | `[Production] ModuleExceptions` | ids, comma-separated | Default `module_construction, module_contractitem, build_asteroid_engine_module`. |

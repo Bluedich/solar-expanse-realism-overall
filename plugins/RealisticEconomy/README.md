@@ -193,7 +193,7 @@ Realistic Spacecraft).
 **Eagle is one Starship launch** (300 t: a Stratos with 150 t of cargo and almost no fuel). Per tonne of
 cargo that is $132k. A fully fuelled Stratos takes nine launches, the ship plus eight tanker flights to a
 low-orbit station: about $178M. AI companies fly the whole campaign as one launch (1,500 t, 45,000 t of
-propellant, Realistic Spacecraft `AiCampaignLaunchers`) and pay one fee: $36M, or $24k/t.
+propellant, Launch Rules `AiCampaignLaunchers`) and pay one fee: $36M, or $24k/t.
 
 "auto" means MoneyScale × vanilla build cost. Vanilla $/t counts the hardware of expendables and only the
 fuel of reusables.
@@ -691,7 +691,7 @@ plugin replaces them, in English, for the five funded companies:
 - **Research line:** the yearly fee, the speed, the efficiency per dollar and the laboratory size and upkeep,
   each as a percentage of Solex's (the reference company).
 - **Lines written in the config, one entry per company:** what the other mods give it: Solex's −50 % build
-  cost and time (Realistic Spacecraft), starting research (Starting Tech Rules), starting Vehicle Assemblies,
+  cost and time (Realistic Spacecraft), starting research (Realistic Techs), starting Vehicle Assemblies,
   stations and satellites (Realistic Rockets). **These lines are text: edit them when those mods change.**
 
 Every modifier is shown as a percentage, and the list is kept short: the screen has room for a few lines.
@@ -861,13 +861,13 @@ existing values when defaults change, so the file was updated by hand for the ×
 
 ## How it works (technical)
 
-**Patched methods keep their try/catch exits (`src\LeaveFix.cs`).** HarmonyX does not write a `leave` that stands
+**Patched methods keep their try/catch exits (`BepInEx\shared\LeaveFix.cs`).** HarmonyX does not write a `leave` that stands
 at the edge of an exception block when it rebuilds a patched method; its own generated `leave` goes to the
 instruction right after the block. In `Contract.GiveRewards`, which this plugin patches to scale rewards, the
 first reward loop then ran on into the second one instead of jumping to the end, so a contract's rewards could
 be handed out twice; in `OfferUIRow.SetData` only a stray log line resulted. `LeaveFix` adds a last transpiler to
 every method this plugin patches that has exception handling and restores the original exits (log: "Leave fix:
-N patched method(s)"). The full explanation is in the Realistic Spacecraft README; the file is the same.
+N patched method(s)"). The same file is compiled into every plugin that needs it; CLAUDE.md ("Gotchas") explains it.
 
 **Value scaling.** Values are set in memory every few seconds, never in the game files.
 

@@ -23,7 +23,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 
-namespace SolexOnlyReusables
+namespace RealisticTechs
 {
     [HarmonyPatch(typeof(Manager.ObjectInfoManager), "Update")]
     internal static class StationConstructionPass

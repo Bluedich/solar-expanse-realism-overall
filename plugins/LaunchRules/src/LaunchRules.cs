@@ -1,4 +1,4 @@
-// Launch rules - mission-planner fixes for player missions (part of Realistic Spacecraft).
+// Launch rules - mission-planner fixes for player missions (the Launch Rules plugin; see README.md).
 //
 // Our own implementation of the behaviour of the third-party "Launch Fix" mod (com.launchfix 0.1.0), so
 // the mods do not depend on it. Every rule is a toggle in the [LaunchRules] config section. The rules apply
@@ -8,8 +8,11 @@
 //
 // AiCampaignLaunchers is the one rule for AI companies only. The AI flies a spacecraft on a single rocket
 // that must lift ship + cargo + the fuel for the whole trip, and it cannot plan tanker flights. For the
-// launchers listed (Eagle), AI companies therefore get the payload and propellant of a whole refuelling
-// campaign in one launch, while the player flies each launch.
+// launchers listed, AI companies therefore get the payload and propellant of a whole refuelling campaign in
+// one launch, while the player flies each launch. None by default; the realism pack lists Eagle in its config.
+//
+// Works on the game alone; Realistic Rockets' real payloads and propellant loads are what the defaults are
+// tuned for (see LvDryMass below).
 //
 // Two rules are off by default:
 //   - LvDryMass (rocket dry mass counted against payload, as a percentage of costLaunch). Realistic
@@ -46,7 +49,7 @@ using Language;
 using Manager;
 using ScriptableObjectScripts;
 
-namespace RealisticSpacecraft
+namespace SolarLaunchRules
 {
     internal static class LaunchRules
     {
@@ -135,13 +138,14 @@ namespace RealisticSpacecraft
                 "launch's fuel that one launch burns. 'default' covers rockets not listed; 100 = always a full load, " +
                 "0 = vanilla (in proportion to the mass lifted). Kinetic launchers (rails, spin, mass driver, elevator) " +
                 "are never affected.").Value;
-            string aiCampaign = cfg.Bind(S, "AiCampaignLaunchers", "id_Rocket_RocketType4:1500:45000",
+            string aiCampaign = cfg.Bind(S, "AiCampaignLaunchers", "",
                 "For AI companies only. Launch vehicle id:payload:propellant (tonnes), comma-separated: what the " +
                 "launcher lifts and burns when an AI company flies it, instead of its own figures. The AI flies a " +
                 "spacecraft on one rocket that must lift ship + cargo + the fuel for the whole trip, and cannot plan " +
-                "tanker flights. Eagle is one Starship launch for the player (300 t, 4,600 t of propellant); for the AI " +
-                "it stands for the ship's launch plus the tanker flights that fill it: a full Stratos (1,470 t) for " +
-                "45,000 t. Empty = the AI uses the same figures as the player.").Value;
+                "tanker flights. Example (the realism pack's setting): id_Rocket_RocketType4:1500:45000. With Realistic " +
+                "Rockets, Eagle is one Starship launch for the player (300 t, 4,600 t of propellant); for the AI it stands " +
+                "for the ship's launch plus the tanker flights that fill it: a full Stratos (1,470 t) for 45,000 t. " +
+                "Empty (default) = the AI uses the same figures as the player.").Value;
             AtmospherePenalty = cfg.Bind(S, "AtmospherePenalty", true,
                 "Kinetic launchers (AtmospherePayloadPenalty) lose payload in an atmosphere.").Value;
             string pen = cfg.Bind(S, "AtmospherePayloadPenalty", "id_LV_launch_spin_Fake:0.05, id_LV_launch_magrails_Fake:0.05",
@@ -310,6 +314,16 @@ namespace RealisticSpacecraft
                 return false;
             }
             return true;
+        }
+
+        // The module a cargo entry stands for: its own data, or the module it is bound to.
+        internal static SpaceModuleDescriptor DescriptorOf(Cargo c)
+        {
+            if (c == null) return null;
+            SpaceModuleDescriptor d = c.moduleData;
+            if (d != null) return d;
+            SpaceModule src = c.SourceModule;
+            return src != null ? src.facilityDescriptor as SpaceModuleDescriptor : null;
         }
 
         private static string FindLaunchFix()
@@ -537,7 +551,7 @@ namespace RealisticSpacecraft
                     if (i == 2 && c.sendOnOrbitWhenAtoBtoC) continue;      // as CargoAll.CargoCurrent counts them
                     double m = c.cargoMass;
                     if (!(m > limit) || m <= mass) continue;
-                    SpaceModuleDescriptor d = CyclicalCargo.DescriptorOf(c);
+                    SpaceModuleDescriptor d = DescriptorOf(c);
                     mass = m;
                     name = d != null ? d.Name : "Module";
                 }

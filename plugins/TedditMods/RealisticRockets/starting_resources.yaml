@@ -20,7 +20,7 @@ EARTH:
   # the difference with a small margin.
   # On top of that, 1,050 for each Vehicle Assembly added in facility_placements.yaml (Solex and ESA 11, NASA 10,
   # CNSA 14, Roscosmos 10): 1,000 to run it, 1 for its share of a solar array, and a 5 % reserve.
-  # Supplies are not listed here: the Starting Tech Rules plugin gives the player what this staff eats in a year
+  # Supplies are not listed here: the Realistic Techs plugin gives the player what this staff eats in a year
   # (its [StartAssets] SupplyDays), from the game's own consumption figure.
   # And 270 for the nine extra Construction Equipment every company starts with (30 each; facility_placements.yaml).
   # And 1 for each solar array added to power the starting Habitats (Solex and ESA 28, NASA and Roscosmos 26,
@@ -47,7 +47,7 @@ EARTH:
     resources:
       id_resource_human: 12026
 
-  # The Debug Agency (Starting Tech Rules plugin) has no vanilla starting staff to add to, so its whole staff
+  # The Debug Agency (Debug Agency plugin) has no vanilla starting staff to add to, so its whole staff
   # is set here: enough for the base facility_placements.yaml gives it (about 1,140 people) and its 10
   # Construction Equipment (30 each), with a margin. Its 16 Habitats house all 1,600.
   # Skipped by Teddit, with one log line, in a game without the Debug Agency.

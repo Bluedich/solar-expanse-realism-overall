@@ -1,4 +1,4 @@
-// Starting Tech Rules (folder and GUID keep the old name, Solex-Only Reusable Rockets; see README.md for every rule)
+// Realistic Techs, formerly Starting Tech Rules / Solex-Only Reusable Rockets (see README.md for every rule)
 // BepInEx 5 plugin for Solar Expanse.
 //
 // Besides the starting-tech edits below (all-companies, per-company and Solex-only rules), FacilityLocks puts
@@ -34,13 +34,13 @@ using HarmonyLib;
 using Manager;
 using ScriptableObjectScripts;
 
-namespace SolexOnlyReusables
+namespace RealisticTechs
 {
     [BepInPlugin(Guid, Name, Version)]
     public class Plugin : BaseUnityPlugin
     {
-        public const string Guid = "hugos.solarexpanse.solexonlyreusables";
-        public const string Name = "Starting Tech Rules";
+        public const string Guid = "hugos.solarexpanse.realistictechs";
+        public const string Name = "Realistic Techs";
         public const string Version = "1.0.0";
 
         internal static ManualLogSource Log;
@@ -66,13 +66,6 @@ namespace SolexOnlyReusables
         internal static ConfigEntry<string> LockKeepFree;
         internal static ConfigEntry<string> LockUnlock;
         internal static ConfigEntry<int> StartSupplyDays;
-        internal static ConfigEntry<bool> CyclicalFromStart;
-        internal static ConfigEntry<bool> RemoveSpaceDock;
-        internal static ConfigEntry<string> FirstOrbitLaunchVehicle;
-        internal static ConfigEntry<bool> DebugEnabled;
-        internal static ConfigEntry<double> DebugStartMoney;
-        internal static ConfigEntry<bool> DebugHiddenResearch;
-        internal static ConfigEntry<string> DebugDonor;
 
         private void Awake()
         {
@@ -175,39 +168,8 @@ namespace SolexOnlyReusables
                 "any station from the first day. false = it is switched off: a station grows by modules delivered as cargo " +
                 "until it has a Construction Module (In-Orbit Production). true = vanilla. Applies to saves too.");
 
-            CyclicalFromStart = Config.Bind("Missions", "CyclicalFromStart", true,
-                "Every company can plan cyclical (repeating) missions from the first day. false = vanilla: they come as a " +
-                "reward of the Space Dock contract, which needs an orbital shipyard (In-Orbit Production here). Applies to " +
-                "saves too; switching it off does not take the unlock back from a game that already has it.");
-
-            RemoveSpaceDock = Config.Bind("Contracts", "RemoveSpaceDock", true,
-                "Take the Space Dock contract out of the contract chain: Lunar Landing opens Moonbase Alpha directly and " +
-                "hands out Space Dock's part of Humans on Mars. A company that has Space Dock active gets it cancelled and " +
-                "moves on; one that completed it is not touched. Its money reward is dropped. false = vanilla chain (restart " +
-                "the game after changing it); keep [Missions] CyclicalFromStart on while this is on, since Space Dock was the " +
-                "only source of cyclical missions.");
-            FirstOrbitLaunchVehicle = Config.Bind("Contracts", "FirstOrbitLaunchVehicle", "id_Rocket_RocketType7",
-                "The rocket the First Orbit contract hands out with its space telescope, when a company accepts it. Vanilla " +
-                "gives a Sparrow (10 t); the telescope is a 25 t module here (Realistic Rockets), so the default is the Hawk " +
-                "(id_Rocket_RocketType7, 25 t). Empty = vanilla. Contracts already accepted keep what they handed out.");
-
-            DebugEnabled = Config.Bind("DebugAgency", "Enabled", true,
-                "Show the Debug Agency on the new-game screen: a sixth, player-only company for testing, with every research " +
-                "finished and StartMoney in the bank. Games already started with it keep working when this is off.");
-            DebugStartMoney = Config.Bind("DebugAgency", "StartMoney", 100000000000d,
-                "The Debug Agency's starting money, in dollars as the game shows them. It is used as written: neither the " +
-                "difficulty setting nor Realistic Economy's MoneyScale changes it.");
-            DebugHiddenResearch = Config.Bind("DebugAgency", "IncludeHiddenResearch", false,
-                "Also finish the research the game hides (isLocked: cut content that nothing unlocks). Off by default, so the " +
-                "Debug Agency has exactly what a company that finished the whole research tree would have.");
-            DebugDonor = Config.Bind("DebugAgency", "Donor", "NASA",
-                "The company the Debug Agency is copied from: its scene object, its settings and its entry in the start save " +
-                "(ship designs, interface unlocks). Ships, rockets, missions and research in progress are not copied.");
-
             Harmony h = new Harmony(Guid);
-            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay), typeof(StationConstructionPass), typeof(CyclicalMissionPass), typeof(SpaceDockContractPass), typeof(SpaceDockFinishPatch), typeof(FirstOrbitGiftPass), typeof(ResearchIconPass),
-                typeof(DebugAgencyMenuPatch), typeof(DebugAgencyScenePatch), typeof(DebugAgencyStartSavePatch),
-                typeof(DebugAgencyReferencePatch), typeof(DebugAgencyTextPatch) })
+            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay), typeof(StationConstructionPass), typeof(ResearchIconPass) })
             {
                 try { h.PatchAll(t); }
                 catch (Exception e) { Log.LogError("Patch " + t.Name + " failed: " + e); }
@@ -647,54 +609,6 @@ namespace SolexOnlyReusables
             return names;
         }
 
-        // Finishes every research the company does not have yet (the Debug Agency). Research is added in
-        // prerequisite order, the order a company would finish it in, because the game replays the list on load.
-        // Hidden research (isLocked: cut content that nothing unlocks) is left out unless includeHidden.
-        // Returns the IDs added.
-        internal static List<string> GiveAll(CompanyDataSave company, string id, bool includeHidden)
-        {
-            List<string> added = new List<string>();
-            ResearchDataToSave research = company.researchDataToSave;
-            if (research == null || research.completeResearch == null) return added;
-            HashSet<string> done = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (ResearchDefinitionSave s in research.completeResearch) if (s != null && s.id != null) done.Add(s.id);
-
-            FieldInfo fLocked = AccessTools.Field(typeof(ResearchDefinition), "isLocked");
-            List<ResearchDefinition> todo = new List<ResearchDefinition>();
-            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (UnityEngine.Object o in UnityEngine.Resources.FindObjectsOfTypeAll(typeof(ResearchDefinition)))
-            {
-                ResearchDefinition r = o as ResearchDefinition;
-                if (r == null || string.IsNullOrEmpty(r.ID) || done.Contains(r.ID) || !seen.Add(r.ID)) continue;
-                if (!includeHidden && fLocked != null && (bool)fLocked.GetValue(r)) continue;
-                todo.Add(r);
-            }
-            todo.Sort(delegate (ResearchDefinition a, ResearchDefinition b) { return string.CompareOrdinal(a.ID, b.ID); });
-
-            while (todo.Count > 0)
-            {
-                List<ResearchDefinition> ready = new List<ResearchDefinition>();
-                foreach (ResearchDefinition r in todo)
-                {
-                    bool ok = true;
-                    if (r.RequirementsResearch != null)
-                        foreach (ResearchDefinition req in r.RequirementsResearch)
-                            if (req != null && !done.Contains(req.ID)) { ok = false; break; }
-                    if (ok) ready.Add(r);
-                }
-                // What is left needs a research that is not being given (a hidden one): give it anyway.
-                if (ready.Count == 0) ready.AddRange(todo);
-                foreach (ResearchDefinition r in ready)
-                {
-                    Give(company, id, r);
-                    done.Add(r.ID);
-                    added.Add(r.ID);
-                    todo.Remove(r);
-                }
-            }
-            return added;
-        }
-
         internal static void GrantLive(Game.Company c)
         {
             List<KeyValuePair<EActionUnlock, string>> pending;
@@ -824,7 +738,7 @@ namespace SolexOnlyReusables
         private static MethodBase TargetMethod()
         {
             foreach (MethodInfo m in AccessTools.GetDeclaredMethods(typeof(Game.Company)))
-                if (m.Name.EndsWith("ExtractFromSaveGameData", StringComparison.Ordinal)) return m;
+                if (m.Name.EndsWith("ExtractFromSaveGameData", StringComparison.Ordinal) && !m.Name.Contains("<")) return m;
             throw new MissingMethodException("Company.ExtractFromSaveGameData not found");
         }
 

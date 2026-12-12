@@ -23,7 +23,7 @@
 // Nothing new is saved: the route already stores its module types, and "crew compartment or not" tells the
 // two kinds apart. Only the player makes cyclical missions (the AI has no code for them).
 //
-// C# 5 (see build.ps1).
+// Works on the game alone. C# 5 (see build.ps1).
 
 using System;
 using System.Collections.Generic;
@@ -37,7 +37,7 @@ using Game.ObjectInfoDataScripts;
 using Game.UI.Windows.Elements.PlanMissionElements;
 using HarmonyLib;
 
-namespace RealisticSpacecraft
+namespace CyclicalModuleDelivery
 {
     internal static class CyclicalCargo
     {
@@ -46,7 +46,7 @@ namespace RealisticSpacecraft
 
         internal static void Bind(ConfigFile cfg)
         {
-            Enabled = cfg.Bind("CyclicalMissions", "ModuleDelivery", true,
+            Enabled = cfg.Bind("General", "Enabled", true,
                 "Cyclical missions can carry any module that can be cargo, not only crew compartments. Each trip from the " +
                 "route's first body takes one unit per listed module from that body's stock and delivers it; resources fill " +
                 "the space that is left. false = vanilla (crew compartments only); restart the game after changing it.");

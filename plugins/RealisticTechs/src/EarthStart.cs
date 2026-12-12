@@ -18,7 +18,7 @@ using Game.ObjectInfoDataScripts;
 using HarmonyLib;
 using ScriptableObjectScripts;
 
-namespace SolexOnlyReusables
+namespace RealisticTechs
 {
     internal static class EarthStart
     {

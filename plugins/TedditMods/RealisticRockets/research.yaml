@@ -4,7 +4,7 @@
 #
 # Research unlocks only take effect at the moment a research completes. Companies that already finished a
 # research (e.g. in the start save) get its new unlocks from the plugins on load: RealisticSpacecraft for
-# ships, Starting Tech Rules (plugins\SolexOnlyReusables) for the facilities listed below. That plugin also
+# ships, Realistic Techs (plugins\RealisticTechs) for the facilities listed below. That plugin also
 # locks those facilities, which are otherwise buildable without any research.
 
 # ---------------------------------------------------------------- ships of the Spacecraft branch
@@ -17,7 +17,7 @@
 # Three other places must stay in step with this block:
 #   - Realistic Spacecraft creates them before a save is read (as it does the ships) and grants their ships to
 #     companies that already have them ([Unlocks] ExtraUnlocks);
-#   - Starting Tech Rules gives them to the companies that had such a vehicle in 2020 ([PerCompany] AddResearch),
+#   - Realistic Techs gives them to the companies that had such a vehicle in 2020 ([PerCompany] AddResearch),
 #     sets Stratos' prerequisite itself ([TechTree] Requirements) and lends them icons ([TechTree] BorrowIcons).
 # Until this change Centaur and Perseus came with Early Launch Systems and Artemis with Improved Capsule Construction.
 
@@ -89,7 +89,7 @@ research_sc_helios:        # STRATOS (was: Spacecraft): a refuellable deep-space
 # The electric ships are their own line from the Spacecraft root (the user's decision): Spacecraft -> Selene ->
 # Hermes -> Athena. Vanilla hangs Selene under Iris and Hermes under Stratos, which would put ion tugs behind the
 # Starship research; solar-electric propulsion owes nothing to either (Dawn flew in 2007, on a Delta II).
-# Athena keeps its vanilla prerequisites (Hermes and its electric propulsion research). Starting Tech Rules sets the
+# Athena keeps its vanilla prerequisites (Hermes and its electric propulsion research). Realistic Techs sets the
 # same two prerequisites itself ([TechTree] Requirements).
 research_sc_orion:         # SELENE (was: Iris)
   newViewResearchTreeParent: research_category_sc
@@ -107,7 +107,7 @@ research_lifesup_1:        # CREWED FLIGHT: the Crew Compartment Type-S (vanilla
     - action: UnlockSpacecraftType
       id: spacecraft_chem_crewcapsule
 
-# Launch Vehicles branch prerequisites. The Starting Tech Rules plugin sets the same ones itself
+# Launch Vehicles branch prerequisites. The Realistic Techs plugin sets the same ones itself
 # ([TechTree] Requirements), because Teddit applies this file after a new game's starting tech is edited.
 #
 # Aluminium-ice rockets are simple solid rockets (aluminium powder + water ice) made on the spot. They owe nothing
@@ -192,7 +192,7 @@ research_mine_1:           # IN-SITU RESOURCE UTILIZATION: the multi-resource mi
 
 # The Colonization branch now starts with Modular Microgravity Infrastructure (given to every company except Solex
 # at the start, together with a station core in Earth orbit: facility_placements.yaml) instead of Planetary
-# Habitats (nobody starts with it). The Starting Tech Rules plugin sets the same prerequisites itself ([TechTree] in
+# Habitats (nobody starts with it). The Realistic Techs plugin sets the same prerequisites itself ([TechTree] in
 # its config) and makes the station tech the branch root of the tree.
 research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE: branch root; station core, habitat, solar and battery modules
   requirementsResearch:
@@ -261,7 +261,7 @@ research_power_solar1:     # SOLAR CELL ARRAYS: solar array and grid-scale batte
       id: build_power_battery
 
 # The Carbon Power Plant needs no research: burning fuel for power is the oldest power technology there is.
-# Vanilla locks it behind Carbon Release; the Starting Tech Rules plugin unlocks it for everyone
+# Vanilla locks it behind Carbon Release; the Realistic Techs plugin unlocks it for everyone
 # ([FacilityLocks] Unlock) and it is taken off this research, or the plugin would lock it again as "something a
 # research unlocks".
 research_terraforming_2:   # CARBON RELEASE (was: also the Carbon Power Plant)
@@ -291,7 +291,7 @@ research_commsats:         # COMMUNICATION SATELLITES: also the cargo module tha
 
 # Space Telescopes is the satellite-applications tech of the 2020 space agencies: the telescope module (free in vanilla,
 # now locked behind it), and the observation and navigation satellites (facilities.yaml). The four agencies start
-# with it; Solex does not (the Starting Tech Rules plugin removes it), but still receives the telescope that the First
+# with it; Solex does not (the Realistic Techs plugin removes it), but still receives the telescope that the First
 # Orbit contract hands out.
 research_observation_3:    # SPACE TELESCOPES
   replaceUnlocks: false
@@ -312,7 +312,7 @@ research_observation_3:    # SPACE TELESCOPES
 # the first data-centre GPU in 2025. 4,080,000 work-hours, vanilla's cost of Superheavy Launch (now 1,500,000), whose Eagle it needs anyway
 # (one unit is a full Eagle load, 300 t). Nobody starts with it.
 # Teddit creates it and appends it to the research tree under newViewResearchTreeParent, which must be a node the tree
-# shows. Teddit takes a new research's icon only from an image file, so it has none here: the Starting Tech Rules
+# shows. Teddit takes a new research's icon only from an image file, so it has none here: the Realistic Techs
 # plugin gives it the Communication Satellites icon ([TechTree] BorrowIcons).
 research_orbital_datacenters:  # ORBITAL DATA CENTRES (new)
   name: Orbital Data Centres

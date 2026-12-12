@@ -13,8 +13,7 @@
 //      completed research are granted ([Unlocks] ExtraUnlocks adds more).
 //      Early creation: Teddit's new ships and research (Hestia, Perseus, Centaur, Artemis) are created before
 //      the new-game start save is edited and before companies load, so start rules and saves can refer to them.
-//   4. Launch rules: mission-planner fixes for the player's launches (payload and fuel checks, fuel from
-//      orbit, no-rocket launches, tooltips). They live in LaunchRules.cs.
+//   4. (Launch rules moved to their own plugin, plugins\LaunchRules.)
 //   5. Crew mass: a person aboard a crew module counts 0.1 t of payload instead of vanilla's 1 t.
 //      Supplies: a person housed on a body consumes 10 kg of supplies a day (vanilla 0.45 kg); the rates of
 //      people without habitat room and of ship crews are scaled by the same factor.
@@ -22,7 +21,7 @@
 //      bonus, space-module build times, ship build days, the Ctrl+click shortfall fix. They live in
 //      BuildRules.cs.
 //   7. Ship recipes: whole-ship recipes on hull designs, He-3 removed from parts.
-//   8. Cyclical missions carry space modules. They live in CyclicalCargo.cs.
+//   (Module delivery on cyclical missions moved to its own plugin, plugins\CyclicalModuleDelivery.)
 // All values are absolute, so re-applying is harmless. Written for C# 5 (.NET Framework csc.exe).
 
 using System;
@@ -182,25 +181,20 @@ namespace RealisticSpacecraft
                 "which is too late for a save that already has such a ship. This plugin has Teddit create them just " +
                 "before the save is read. Empty = off.").Value;
 
-            bool launchRules = LaunchRules.Bind(Config);
             BuildRules.Bind(Config);
-            CyclicalCargo.Bind(Config);
 
             if (!enabled.Value) { Log.LogInfo(Name + " disabled in config."); return; }
             Harmony h = new Harmony(Guid);
             List<Type> patches = new List<Type> { typeof(ApplyPatch), typeof(UnlockReconcilePatch), typeof(EarlyShipsPatch) };
             if (CrewMass != 1.0) { patches.Add(typeof(CrewMassPatch)); patches.Add(typeof(CrewMassTextPatch)); }
-            if (launchRules) { patches.AddRange(LaunchRules.PatchTypes); LaunchRules.LogApplied(); }
             patches.AddRange(BuildRules.PatchTypes());
             BuildRules.LogApplied();
-            patches.AddRange(CyclicalCargo.PatchTypes());
-            CyclicalCargo.LogApplied();
             foreach (Type t in patches)
             {
                 try { h.PatchAll(t); }
                 catch (Exception e) { Log.LogError("Patch " + t.Name + " failed: " + e); }
             }
-            try { LeaveFix.Apply(h); } catch (Exception e) { Log.LogError("Leave fix failed: " + e); }
+            try { SolarExpanseShared.LeaveFix.Apply(h, Log); } catch (Exception e) { Log.LogError("Leave fix failed: " + e); }
             Log.LogInfo(Name + " " + Version + " loaded.");
         }
     }
@@ -705,7 +699,7 @@ namespace RealisticSpacecraft
 
     // The same for the researches Realistic Rockets adds for ships (research.yaml entries with researchType whose
     // unlocks are all spacecraft: Perseus, Centaur, Artemis). A company's finished research is read from the save by
-    // ID, and Starting Tech Rules hands some of them out when a new game starts, so they must exist by then.
+    // ID, and Realistic Techs hands some of them out when a new game starts, so they must exist by then.
     // Researches that unlock facilities are left to Teddit: their facilities do not exist yet at this point.
     internal static class EarlyResearch
     {

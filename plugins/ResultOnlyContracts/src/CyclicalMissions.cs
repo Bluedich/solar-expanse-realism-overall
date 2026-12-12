@@ -18,7 +18,7 @@ using System.Reflection;
 using HarmonyLib;
 using ScriptableObjectScripts;
 
-namespace SolexOnlyReusables
+namespace ResultOnlyContracts
 {
     [HarmonyPatch(typeof(Manager.ObjectInfoManager), "Update")]
     internal static class CyclicalMissionPass

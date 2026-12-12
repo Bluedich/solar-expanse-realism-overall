@@ -51,7 +51,7 @@ namespace RealisticEconomy
             foreach (string[] d in Defaults)
                 extra[d[0]] = cfg.Bind("CompanyScreen", d[0], d[1],
                     "Lines added for this company, separated by |. They describe what the other mods do (Realistic " +
-                    "Spacecraft's build rules, Starting Tech Rules, Realistic Rockets' starting facilities), so edit them " +
+                    "Spacecraft's build rules, Realistic Techs, Realistic Rockets' starting facilities), so edit them " +
                     "when those change.");
         }
 

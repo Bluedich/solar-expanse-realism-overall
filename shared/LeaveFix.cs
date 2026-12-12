@@ -14,20 +14,22 @@
 // its own target; the generated one lands behind it, where nothing reaches it.
 //
 // Apply() adds this transpiler to every method the plugin's Harmony instance has patched that contains
-// exception handling. The same file is compiled into Realistic Spacecraft and Realistic Economy (namespace
-// aside), so each plugin still works alone. C# 5 (see build.ps1).
+// exception handling. This one file (BepInEx\shared\LeaveFix.cs) is compiled into every plugin that needs it
+// (each plugin's build.ps1 lists it), so each plugin still works alone. Several plugins applying it to the same
+// method is harmless: once a leave is followed by a no-op it no longer stands at a block edge. C# 5.
 
 using System;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Reflection.Emit;
+using BepInEx.Logging;
 using HarmonyLib;
 
-namespace RealisticSpacecraft
+namespace SolarExpanseShared
 {
     internal static class LeaveFix
     {
-        internal static void Apply(Harmony harmony)
+        internal static void Apply(Harmony harmony, ManualLogSource log)
         {
             int methods = 0;
             List<string> failed = new List<string>();
@@ -48,9 +50,9 @@ namespace RealisticSpacecraft
                     failed.Add((m.DeclaringType != null ? m.DeclaringType.Name + "." : "") + m.Name + " (" + e.Message + ")");
                 }
             }
-            Plugin.Log.LogInfo("Leave fix: " + methods + " patched method(s) with try/catch keep their original exits (" +
+            log.LogInfo("Leave fix: " + methods + " patched method(s) with try/catch keep their original exits (" +
                 Rewritten + " exit(s) rewritten).");
-            if (failed.Count > 0) Plugin.Log.LogError("Leave fix failed for: " + string.Join("; ", failed.ToArray()));
+            if (failed.Count > 0) log.LogError("Leave fix failed for: " + string.Join("; ", failed.ToArray()));
         }
 
         internal static int Rewritten;

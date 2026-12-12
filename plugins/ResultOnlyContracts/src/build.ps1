@@ -1,11 +1,12 @@
 # Builds ResultOnlyContracts.dll with the .NET Framework C# compiler built into Windows (C# 5).
-# Run from anywhere:  powershell -ExecutionPolicy Bypass -File build.ps1
+# Run from anywhere:  powershell -ExecutionPolicy Bypass -File build.ps1 [output path]
 $ErrorActionPreference = "Stop"
 $src     = $PSScriptRoot
 $game    = (Resolve-Path "$src\..\..\..\..").Path
 $managed = "$game\Solar Expanse_Data\Managed"
 $core    = "$game\BepInEx\core"
 $out     = (Resolve-Path "$src\..").Path + "\ResultOnlyContracts.dll"
+if ($args.Count -gt 0) { $out = $args[0] }   # e.g. a scratch path while the game locks the installed DLL
 $csc     = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 
 & $csc /nologo /noconfig /nostdlib+ /target:library /optimize+ /warn:4 "/out:$out" `
@@ -21,6 +22,8 @@ $csc     = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     "/reference:$core\BepInEx.dll" `
     "/reference:$core\0Harmony.dll" `
     "$src\Plugin.cs" `
-    "$src\ContractObjectives.cs"
+    "$src\ContractObjectives.cs" `
+    "$src\ContractRules.cs" `
+    "$src\CyclicalMissions.cs"
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 Write-Host "Built $out"

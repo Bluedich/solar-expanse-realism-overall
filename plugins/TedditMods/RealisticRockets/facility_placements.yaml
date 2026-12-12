@@ -1,13 +1,13 @@
 # Realistic Rockets - starting facilities (new games only)
 #
-# Launch Pad research is removed from every company's starting tech (Starting Tech Rules plugin,
-# plugins\SolexOnlyReusables), so nobody can build new pads until they research it again (~29 months).
+# Launch Pad research is removed from every company's starting tech (Realistic Techs plugin,
+# plugins\RealisticTechs), so nobody can build new pads until they research it again (~29 months).
 # In vanilla no company starts with a pad either; here every company gets exactly one on Earth.
 #
 # Every company except Solex starts with Modular Microgravity Infrastructure (ISS / Tiangong heritage). Orbital
 # construction comes later (Spin-Grav Habitation), so NASA, Roscosmos and CNSA also start with a finished station
 # core in Earth orbit. Teddit places it pre-built, which makes the game create the station as it does when a core
-# finishes building (including the core's own small habitat and solar array). The Starting Tech Rules plugin names
+# finishes building (including the core's own small habitat and solar array). The Realistic Techs plugin names
 # them: ISS (Unity), ISS (Zvezda) and Tiangong.
 #
 # ESA has no station of its own (its ISS part, Columbus, is a module on the US segment) and no crew vehicle
@@ -37,7 +37,7 @@
 # can scrap. With the default income settings these satellites add, net of upkeep, about $1.5B a year to NASA (9 %
 # of its funding), $1.1B to ESA (28 %), $1.0B to CNSA (19 %) and $0.6B to Roscosmos (13 %), after purchasing power.
 #
-# The Debug Agency (a test company added by the Starting Tech Rules plugin, see its README) is not in the
+# The Debug Agency (a test company added by the Debug Agency plugin, see its README) is not in the
 # game's start saves, so it owns nothing. It gets the base every agency starts with: headquarters, habitats
 # for its whole staff (16), an observatory with the space telescope, seven solar plants (NASA's four and three
 # for the habitats), a vehicle assembly and a launch pad. It also gets 10 Construction Equipment modules on Earth, so it can build ten things at once

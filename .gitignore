@@ -4,12 +4,16 @@
 !/README.md
 !/CLAUDE.md
 !/tools/
+!/shared/
 
 !/config/
 /config/*
 !/config/local.solarexpanse.realisticeconomy.cfg
 !/config/local.solarexpanse.realisticspacecraft.cfg
-!/config/hugos.solarexpanse.solexonlyreusables.cfg
+!/config/hugos.solarexpanse.realistictechs.cfg
+!/config/hugos.solarexpanse.launchrules.cfg
+!/config/hugos.solarexpanse.cyclicalmoduledelivery.cfg
+!/config/hugos.solarexpanse.debugagency.cfg
 !/config/hugos.solarexpanse.resultonlycontracts.cfg
 
 !/plugins/
@@ -17,8 +21,10 @@
 !/plugins/RealisticEconomy/
 !/plugins/RealisticSpacecraft/
 !/plugins/ResultOnlyContracts/
-!/plugins/SolexOnlyReusables/
-!/plugins/SpacecraftStatsDump/
+!/plugins/RealisticTechs/
+!/plugins/LaunchRules/
+!/plugins/CyclicalModuleDelivery/
+!/plugins/DebugAgency/
 !/plugins/TedditMods/
 /plugins/TedditMods/*
 !/plugins/TedditMods/RealisticRockets/

@@ -7,10 +7,13 @@ itself, the Workshop mods (Teddit, Planetary Resource Fix) and logs are not trac
 |---|---|
 | `plugins/TedditMods/RealisticRockets` | Teddit data mod: real resource prices, launch propellant per tonne, spacecraft stats and new ships (Centaur, Hestia, Perseus, Artemis), build recipes, workers and build times, research tree and tech gating, satellites, starting launch pads, Vehicle Assemblies, housing, Construction Equipment and staff |
 | `plugins/RealisticEconomy` | Plugin: real rocket prices, per-flight fees for reusables, MoneyScale (x2000) applied to the rest of the economy, per-company funding, purchasing power and research (reference data in `BUDGETS.md`), service satellites and their markets, colonist income, the world market, UI number fixes |
-| `plugins/RealisticSpacecraft` | Plugin: engine exhaust velocity and thrust, research bonus caps, ship recipes, unlock reconciliation, early creation of Teddit's new ships and research, mission-planner launch rules (replaces the Launch Fix mod), vehicle and module build rules (x4 cost and time, Improved Stack Assembly, Solex bonus), crew mass and supplies, module delivery on cyclical missions, Ctrl+click shortfall fix |
-| `plugins/SolexOnlyReusables` | Plugin "Starting Tech Rules": reusable rockets for Solex only, techs nobody starts with, per-company changes, tech-tree prerequisites and layout, facility locks, starting assets and supplies, station and contract-chain rules, cyclical missions from the start, the Debug Agency (test company with all research and $100B) |
-| `plugins/ResultOnlyContracts` | Plugin: contracts keep only their end-result objectives (stands alone) |
-| `plugins/SpacecraftStatsDump` | Temporary diagnostic plugin: writes `BepInEx\SpacecraftStats.txt` |
+| `plugins/RealisticSpacecraft` | Plugin: engine exhaust velocity and thrust, research bonus caps, ship recipes, unlock reconciliation, early creation of Teddit's new ships and research, vehicle and module build rules (x4 cost and time, Improved Stack Assembly, Solex bonus), crew mass and supplies, Ctrl+click shortfall fix |
+| `plugins/RealisticTechs` | Plugin "Realistic Techs" (formerly Starting Tech Rules / SolexOnlyReusables): reusable rockets for Solex only, techs nobody starts with, per-company changes, tech-tree prerequisites and layout, facility locks, starting assets and supplies, station rules |
+| `plugins/ResultOnlyContracts` | Plugin, stands alone: contracts keep only their end-result objectives; the Space Dock contract leaves the chain, First Orbit hands out a Hawk, cyclical missions from the start |
+| `plugins/LaunchRules` | Plugin, stands alone: mission-planner launch rules (our rewrite of the Launch Fix mod) |
+| `plugins/CyclicalModuleDelivery` | Plugin, stands alone: cyclical missions deliver modules |
+| `plugins/DebugAgency` | Plugin, stands alone: a test company with all research and $100B |
+| `shared/` | Source compiled into several plugins: `LeaveFix.cs` (see CLAUDE.md, "Gotchas") |
 | `config/*.cfg` | Our plugins' settings |
 | `tools/` | Helper scripts (below) |
 
@@ -25,7 +28,8 @@ powershell -ExecutionPolicy Bypass -File plugins\RealisticEconomy\src\build.ps1
 ```
 
 The scripts use the .NET Framework C# compiler (C# 5) that ships with Windows. They reference the game's own
-DLLs. The game locks plugin DLLs while it is running, so close it before building.
+DLLs. The game locks plugin DLLs while it is running: close it before building, or pass an output path
+(`build.ps1 <path to .dll>`) and copy the DLL in after the game has closed.
 
 ## Tools
 

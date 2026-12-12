@@ -10,9 +10,11 @@ Companion plugins:
   per-flight fee for reusable rockets.
 - **Realistic Spacecraft** (`plugins\RealisticSpacecraft`): engine exhaust velocity and thrust, research
   bonus caps, and unlocks. Teddit can't edit those.
-- **Starting Tech Rules** (`plugins\SolexOnlyReusables`): the research prerequisites and facility locks of
-  `research.yaml` applied early, starting research per company, and the Debug Agency this mod's start files
-  equip.
+- **Realistic Techs** (`plugins\RealisticTechs`): the research prerequisites and facility locks of
+  `research.yaml` applied early, and starting research per company.
+- **Launch Rules** (`plugins\LaunchRules`): the mission planner's payload and fuel rules, sized for this mod's
+  rockets; **Result-Only Contracts**: First Orbit hands out a Hawk for this mod's 25 t telescope; **Debug
+  Agency**: the test company this mod's start files equip.
 
 ---
 
@@ -61,7 +63,7 @@ empty; to go further it is refilled by tanker flights.
   tank, so a fully fuelled Stratos costs 9 launches and 41,400 t of propellant.
 - **AI companies keep the whole campaign in one launch:** 1,500 t for 45,000 t, the figures Eagle had for
   everyone until this change. The AI cannot plan tanker flights, and with a 300 t Eagle its Stratos could not
-  leave Earth orbit before Condor. Realistic Spacecraft does this (`[LaunchRules] AiCampaignLaunchers`).
+  leave Earth orbit before Condor. The Launch Rules plugin does this (`[LaunchRules] AiCampaignLaunchers`, set in the pack's config).
 
 Until this change Eagle was the campaign for the player too (1,500 t / 45,000 t, with a 10 % minimum burn
 for light payloads). The user chose real single launches now that ship fuel counts as payload and
@@ -97,7 +99,7 @@ orbital refuelling exists.
 ### Launch rules
 
 The planner's payload and fuel checks (a rocket must lift ship + cargo + loaded fuel, fuel from orbit, and so
-on) are in the RealisticSpacecraft plugin; see section 5 of its README. They replace the third-party Launch
+on) are in the Launch Rules plugin (`plugins\LaunchRules`; its README has every rule). They replace the third-party Launch
 Fix mod, which must not be installed alongside.
 
 ---
@@ -273,7 +275,7 @@ The Al-Ice rockets keep their vanilla recipe (aluminium and water).
 - **The Space Telescope module** weighs 25 t instead of 2 t (the user's decision), so it takes 50 t of
   materials. Hubble is 11 t, but reaching its 540 km orbit took the Shuttle, a 15–20 t-to-low-orbit launcher;
   25 t makes it exactly a Hawk load. The First Orbit contract hands out a Hawk with it instead of a Sparrow
-  (Starting Tech Rules plugin, "First Orbit hands out a Hawk"). Its price stays $500M (Realistic Economy).
+  (Result-Only Contracts plugin, "First Orbit hands out a Hawk"). Its price stays $500M (Realistic Economy).
 
 **Composition** follows a template for the facility type (mass fractions):
 
@@ -348,7 +350,7 @@ full launch of one rocket, so every rocket has a job (the user's request):
   satellites"). They earn around Earth and around every planet or moon of 400 km radius or more, with a market
   that grows with the people living there; not around asteroids or small moons.
 - **Research:** Space Telescopes is the satellite-applications tech of the 2020 agencies, which all start with
-  it; Solex does not (Starting Tech Rules). Orbital data centres have their own research, **Orbital Data
+  it; Solex does not (Realistic Techs). Orbital data centres have their own research, **Orbital Data
   Centres**, after Communication Satellites (the user's decision): nobody starts with it. See Research.
 
 All six are hand-written in the `EXTRA` block too. **Each orbit facility is listed before its module:** Teddit
@@ -594,7 +596,7 @@ What housing does in the game (read from `ObjectInfoData`):
   a factor set per body: 0 for Earth, 1 for every other body (`ObjectInfo.humanDailyMoneyProductionMultiplier`,
   read from the game's scene file `level3`; it is not in Teddit's dump).
 - **Housed people eat half as much** (`Economic.crewInHabitatsLifeSupportConsumptionMultiplayer` = 0.5). Only
-  the player's staff eat. The year of supplies the player starts with (Starting Tech Rules) is computed from
+  the player's staff eat. The year of supplies the player starts with (Realistic Techs) is computed from
   the game's own demand figure, so it follows.
 - **The player's population shrinks when it is above habitat capacity**, at up to 1 % a year, and can grow
   when there is room and food. Before this change that was up to about 130 people a year to replace for
@@ -626,7 +628,7 @@ What housing does in the game (read from `ObjectInfoData`):
   and Hermes needs Selene (vanilla: Stratos). Vanilla would put the ion tugs behind the Starship research;
   solar-electric propulsion owes nothing to it (Dawn flew in 2007 on a Delta II). Athena is unchanged.
 
-  **Icons:** the three new researches show the picture of their spacecraft (Starting Tech Rules, `[TechTree]
+  **Icons:** the three new researches show the picture of their spacecraft (Realistic Techs, `[TechTree]
   BorrowIcons`, which accepts a spacecraft id as the source). Artemis borrows the Centaur's picture as a ship
   (`iconRef: centaur`), so the two nodes look alike.
 
@@ -634,7 +636,7 @@ What housing does in the game (read from `ObjectInfoData`):
   carries (the user's decision). ESA starts without it, so it has no capsule, as in reality.
 
   Kept in step with this file: Realistic Spacecraft creates the researches before a save is read and grants
-  their ships (`[Unlocks] ExtraUnlocks`); Starting Tech Rules hands them out at the start (`[PerCompany]
+  their ships (`[Unlocks] ExtraUnlocks`); Realistic Techs hands them out at the start (`[PerCompany]
   AddResearch`), sets Stratos' prerequisite itself (`[TechTree] Requirements`) and gives them their ships'
   pictures (`[TechTree] BorrowIcons`). A save made before this change keeps the ships it had unlocked.
 - **Launch Vehicles prerequisites.** Aluminium-Ice Rockets and Reusable Launch Vehicles both need only
@@ -644,7 +646,7 @@ What housing does in the game (read from `ObjectInfoData`):
   speed for every launch vehicle and spacecraft, is set by the Realistic Spacecraft plugin). Reusable Launch Vehicles unlocks only
   **Falcon**; **Eagle** moves to **Superheavy Launch** (`research_lv_main2`, hidden and unused in vanilla),
   which follows it: a Super Heavy is a second programme, years after the first booster landing. The reasons and the resulting
-  tree are in the Starting Tech Rules plugin's README, which applies the same prerequisites early.
+  tree are in the Realistic Techs plugin's README, which applies the same prerequisites early.
 - **Communication Satellites** (`research_commsats`) also unlocks the Communication Satellite Batch module, and
   needs the Observation root instead of Space Telescopes (comm satellites predate space telescopes by decades;
   Solex keeps them without Space Telescopes).
@@ -654,7 +656,7 @@ What housing does in the game (read from `ObjectInfoData`):
   add research: it appends the node to the tree under its `newViewResearchTreeParent`, here Communication
   Satellites, its prerequisite). It costs 4,080,000 work-hours, vanilla's cost of Superheavy Launch (which
   now costs 1,500,000), whose Eagle it needs anyway, and unlocks the orbital data centre (module and orbit facility). Teddit takes a new research's icon
-  only from an image file, so the Starting Tech Rules plugin gives it the Communication Satellites icon
+  only from an image file, so the Realistic Techs plugin gives it the Communication Satellites icon
   (`[TechTree] BorrowIcons`).
 - **Tech-gated facilities.** It says which research unlocks the facilities and modules that vanilla lets
   everyone build without research: mining module → ISRU,
@@ -664,7 +666,7 @@ What housing does in the game (read from `ObjectInfoData`):
   Equipment was behind Planetary Habitats for a while, which left nobody able to build anything on
   Earth.) It also makes Modular Microgravity
   Infrastructure the start of the Colonization branch, with Planetary Habitats and Spin-Grav Habitation
-  behind it. The Starting Tech Rules plugin (`plugins\SolexOnlyReusables`) sets the locks, applies the same
+  behind it. The Realistic Techs plugin (`plugins\RealisticTechs`) sets the locks, applies the same
   prerequisites early, moves the branch root in the tree display, and has the full table in its README.
 
 ## Decisions
@@ -691,7 +693,7 @@ What housing does in the game (read from `ObjectInfoData`):
   serve. Only the player's population uses life support or grows, so the larger stock has no upkeep.
   It also gives each of the five companies 1,230 more humans on Earth, the staff their starting facilities
   now need (see Workers), plus 1,050 for each extra Vehicle Assembly they start with (see Starting Vehicle
-  Assemblies). The Debug Agency (a test company added by the Starting Tech Rules plugin) has no
+  Assemblies). The Debug Agency (a test company added by the Debug Agency plugin) has no
   vanilla staff, so its 1,600 on Earth and 100 in Earth orbit are set here.
 - `facility_placements.yaml` (new games): Solex starts with 2 communication satellite units in Earth orbit,
   the two Starlink launches flown before 1 January 2020 (60 satellites each, May and November 2019). The
@@ -700,7 +702,7 @@ What housing does in the game (read from `ObjectInfoData`):
   (Galileo, 22 usable), CNSA 14 (BeiDou-3, 28), Roscosmos 12 (GLONASS, 24); observation units of about 25 t
   NASA 4, ESA 2, CNSA 3, Roscosmos 1. Nobody starts with an orbital data centre, and the agencies' telecom
   satellites stay out. Also: every company starts with one launch pad on Earth (Launch Pad
-  research is removed from everyone's starting tech by the Starting Tech Rules plugin) and 10 Construction
+  research is removed from everyone's starting tech by the Realistic Techs plugin) and 10 Construction
   Equipment (ten build slots; see Construction crews), and NASA,
   Roscosmos and CNSA start with a finished modular station core in Earth orbit (named ISS (Unity),
   ISS (Zvezda) and Tiangong by that plugin). ESA has no station; it starts with one Crew Compartment Type-S

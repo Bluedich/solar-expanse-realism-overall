@@ -32,7 +32,7 @@ using HarmonyLib;
 using Manager;
 using ScriptableObjectScripts;
 
-namespace SolexOnlyReusables
+namespace ResultOnlyContracts
 {
     [HarmonyPatch(typeof(ObjectInfoManager), "Update")]
     internal static class SpaceDockContractPass

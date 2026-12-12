@@ -12,10 +12,13 @@ mod, and update it (with the real-world reasoning) in the same change.
 |---|---|
 | `plugins/TedditMods/RealisticRockets/` | Teddit YAML: prices, launch vehicles, spacecraft, recipes, research unlocks, starting placements |
 | `plugins/RealisticEconomy/` | Plugin: rocket prices, per-flight fees, MoneyScale, funding, purchasing power (`BUDGETS.md` holds the reference budget table) |
-| `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation, early creation of Teddit's new ships and research, launch rules (`LaunchRules.cs`, our rewrite of the Launch Fix mod), crew mass and supplies, build rules (`BuildRules.cs`), module delivery on cyclical missions (`CyclicalCargo.cs`) |
-| `plugins/SolexOnlyReusables/` | Plugin "Starting Tech Rules": starting tech, facility locks, tech-tree changes and icons, starting assets and supplies (`EarthStart.cs`), station, contract-chain and cyclical-mission rules, the Debug Agency test company (`DebugAgency.cs`) |
-| `plugins/ResultOnlyContracts/` | Plugin: contracts keep only their end-result objectives (`ContractObjectives.cs`); stands alone |
-| `plugins/SpacecraftStatsDump/` | Temporary diagnostic plugin |
+| `plugins/RealisticSpacecraft/` | Plugin: engines, research bonus caps, ship recipes, unlock reconciliation, early creation of Teddit's new ships and research, crew mass and supplies, build rules (`BuildRules.cs`) |
+| `plugins/RealisticTechs/` | Plugin "Realistic Techs" (formerly Starting Tech Rules, folder SolexOnlyReusables): starting tech, facility locks, tech-tree changes and icons, starting assets and supplies (`EarthStart.cs`), station rules |
+| `plugins/ResultOnlyContracts/` | Plugin, stands alone: contracts keep only their end-result objectives (`ContractObjectives.cs`), contract-chain rules (`ContractRules.cs`), cyclical missions from the start (`CyclicalMissions.cs`) |
+| `plugins/LaunchRules/` | Plugin, stands alone: launch rules, our rewrite of the Launch Fix mod |
+| `plugins/CyclicalModuleDelivery/` | Plugin, stands alone: module delivery on cyclical missions |
+| `plugins/DebugAgency/` | Plugin, stands alone: the Debug Agency test company |
+| `shared/` | `LeaveFix.cs`, compiled into each plugin that needs it (listed in its `build.ps1`) |
 | `config/*.cfg` | Our plugins' configs (tracked) |
 | `tools/` | `gen_recipes.py`, `patch_economy_cfg.py`, `inspect_il.ps1` (usage in README.md) |
 
@@ -24,10 +27,10 @@ Super Heavy), Stratos = Starship. The companies are Solex, NASA, ESA, CNSA, Rosc
 
 ## Build and install
 
-- Build: `powershell -ExecutionPolicy Bypass -File plugins\<Plugin>\src\build.ps1`. It uses the .NET Framework
+- Build: `powershell -ExecutionPolicy Bypass -File plugins\<Plugin>\src\build.ps1 [output path]`. It uses the .NET Framework
   `csc` that ships with Windows, so **C# 5 only**: no `$"..."`, `?.`, `nameof`, `=>` members, `out var`.
 - The game locks plugin DLLs while it runs. Check `Get-Process "Solar Expanse"` first. If it is running,
-  compile with the same `csc` arguments but `/out:` in the scratchpad, then install with a background job:
+  build with an output path in the scratchpad, then install with a background job:
   `Wait-Process -Id <pid>; Start-Sleep 3; Copy-Item <dll> plugins\<Plugin>\`. Another session may already
   have such a job waiting; sequence installs instead of racing them.
 - DLLs are not tracked. YAML changes need no build; Teddit reads them on each game load.
@@ -63,27 +66,28 @@ look for in the logs:
   that stands at the edge of an exception block (any patch triggers this, a prefix too); its own generated
   `leave` goes to the instruction right after the block. Code the original skipped then runs:
   `ObjectInfoData.AddResourcesAndModules` gave every delivered module back to the origin as well (duplicates),
-  `Contract.GiveRewards` ran its second reward loop after the first. `LeaveFix.cs` (compiled into Realistic
-  Spacecraft and Realistic Economy, applied to every method those plugins patch) restores the original exits
-  and logs "Leave fix: N patched method(s)". A plugin without it (Starting Tech Rules, Result-Only Contracts)
-  must not patch a method where a block's last `leave` points anywhere but right behind the block: check with
-  `inspect_il.ps1`, or add the file to that plugin.
+  `Contract.GiveRewards` ran its second reward loop after the first. `shared/LeaveFix.cs` (compiled into
+  Realistic Economy, Realistic Spacecraft, Launch Rules and Cyclical Module Delivery, applied to every method
+  each of them patches) restores the original exits and logs "Leave fix: N patched method(s)". A plugin
+  without it (Realistic Techs, Result-Only Contracts, Debug Agency) must not patch a method where a block's
+  last `leave` points anywhere but right behind the block: check with `inspect_il.ps1`, or add the file to
+  that plugin's `build.ps1` and call `SolarExpanseShared.LeaveFix.Apply(harmony, Log)` after patching.
 - **Teddit applies YAML late.** It patches in its own `ObjectInfoManager.Update` postfix on each load. On the
   first load after launching the game that is after companies have loaded and after the new-game start save
   was edited. Anything that must hold at the start (research prerequisites, unlocks) needs plugin-side code
   too, kept in step with the YAML (e.g. `[TechTree] Requirements` vs `research.yaml`).
 - **Research unlocks apply only when a research completes.** Companies that finished it earlier (start
   saves, old saves) never get new unlocks, so plugins grant them on load: RealisticSpacecraft for ships,
-  SolexOnlyReusables for facilities.
+  RealisticTechs for facilities.
 - **Teddit creates new facilities in file order** and resolves `facilityOrModuleToInstall` while creating the
   module: list a new orbit facility before the module that installs it, or the module deploys nothing (Teddit
   logs "unknown facility ... in facilityOrModuleToInstall").
-- **Teddit's facility `isLocked` only works on facilities Teddit creates.** SolexOnlyReusables sets the flag
+- **Teddit's facility `isLocked` only works on facilities Teddit creates.** RealisticTechs sets the flag
   at runtime for existing ones.
 - **New-game start dates are pre-built saves.** Edits to them hook
   `GameManager.EndGameToStartLoadFromFileAndModifySaveGameData`.
 - **The research window layout is baked into the scene**, not built from data. Moving a branch root needs
-  the `TreeUi` rebuild in SolexOnlyReusables. Unity skips `OnDestroy` on objects that were never active, so
+  the `TreeUi` rebuild in RealisticTechs. Unity skips `OnDestroy` on objects that were never active, so
   call the element's `OnDeInit` before destroying it, or stale event handlers break clicking in the tree.
 - **Format every money amount the mod makes large.** Vanilla prints many amounts as raw integers
   ("$1541666666"), which was fine at vanilla's scale. Whenever a change adds or enlarges an amount, check
@@ -94,7 +98,7 @@ look for in the logs:
   `id_company_NASA` in Teddit's dump is only the asset's name; `Company.ID` never returns it.
 - **Teddit cannot add companies.** Its `companies.yaml` documents `new_companies`, but the DLL has no code
   for it. A company is a `CompanyDefinition`, an object in the game scene, an entry in the new-game screen's
-  list and an entry in each start save; `SolexOnlyReusables/src/DebugAgency.cs` builds all four from a donor.
+  list and an entry in each start save; `DebugAgency/src/DebugAgency.cs` builds all four from a donor.
 - **The new-game company screen lists each company's bonuses** (RealisticEconomy `[CompanyScreen]`). The
   amounts are computed, but the lines about other mods (starting research, assemblies, Solex's build bonus) are
   text in the config: update them when a company's start or bonuses change.
@@ -134,7 +138,7 @@ look for in the logs:
   and the space telescope 25 t (Hawk), communication 20 t (Falcon), orbital data centre 300 t (Eagle). Observation
   and navigation come with Space Telescopes, which the agencies start with and Solex does not (it still gets First
   Orbit's telescope, now with a Hawk); data centres with Orbital Data Centres, a new research after Communication
-  Satellites (created by Teddit, icon borrowed by SolexOnlyReusables `[TechTree] BorrowIcons`). They earn around
+  Satellites (created by Teddit, icon borrowed by RealisticTechs `[TechTree] BorrowIcons`). They earn around
   Earth and every body of 400 km radius or more (not asteroids or small moons), with diminishing returns towards a
   ceiling tied to the people there: 3 units of each kind pay where nobody lives, one more per 2,000 people, capped at
   Earth's market; communication satellites add relay fees away from Earth (RealisticEconomy `[SatelliteMarkets]`,
@@ -149,7 +153,7 @@ look for in the logs:
 - **One Eagle launch is one Starship launch** (300 t, 4,600 t of propellant, $18M fee): Stratos reaches orbit
   nearly empty and refuels at a low-orbit station stocked by tanker flights (nine launches for a full ship).
   AI companies cannot plan tanker flights, so for them Eagle is the whole campaign in one launch (1,500 t,
-  45,000 t, one fee; RealisticSpacecraft `[LaunchRules] AiCampaignLaunchers`). No other rocket has such a rule.
+  45,000 t, one fee; Launch Rules `[LaunchRules] AiCampaignLaunchers`, set in the tracked cfg: its default is empty). No other rocket has such a rule.
 - **Starting Vehicle Assemblies** follow each organisation's rockets in parallel production in 2020 (same
   table): Solex 12, NASA 11 (with its contractors ULA and Northrop Grumman), Roscosmos 11, CNSA 15, ESA 12, with
   the staff and power to run them (`facility_placements.yaml`, `starting_resources.yaml`).
@@ -161,7 +165,7 @@ look for in the logs:
 - **Keep out:** Kestrel and Albatross (unused cut content). The refinery recipe stays vanilla (the user
   reverted the hydrolox fix).
 - **Tech gating:** facilities nobody had in 2020 are locked behind research. The mapping lives in
-  `research.yaml` and the SolexOnlyReusables README. Modular Microgravity Infrastructure is the Colonization
+  `research.yaml` and the RealisticTechs README. Modular Microgravity Infrastructure is the Colonization
   root. The agencies start with it, and NASA, CNSA and Roscosmos with a station core in Earth orbit (ESA has
   none: Columbus is a module on the US segment); Solex has neither. Ground mines,
   extractors, the vehicle assembly and Construction Equipment are **not** gated (the user reverted that):
@@ -170,7 +174,7 @@ look for in the logs:
 - **Carbon power and supplies:** the Carbon Power Plant needs no research. Starting power on Earth stays
   the start saves' Solar Arrays: a carbon plant for every company was tried and reverted (the user's
   decision; it burns fuel every day, which the AI does not manage). The player starts with a year of
-  supplies for its staff on Earth (`SolexOnlyReusables/src/EarthStart.cs`).
+  supplies for its staff on Earth (`RealisticTechs/src/EarthStart.cs`).
 - **Colonist income follows the number of people at a location:** the first pay as tourists ($35,000 a day, the
   ISS stay price), with tourism levelling off at $5B a year per company and location, and everyone also pays $35 a
   day (US rent, utilities and consumables), which is what a large colony earns. No employment effect (rejected).
