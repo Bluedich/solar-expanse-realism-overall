@@ -43,6 +43,7 @@ id_Rocket_RocketType3:     # FALCON - Falcon 9 Block 5: ~520 t propellant (411 t
 id_Rocket_RocketType7:     # HAWK - heavy expendable (Atlas V 551 / Delta IV Heavy class)
   maxPayload: 25           # 200 -> 25. Exactly a fully fuelled Centaur
   costLaunch: 625          # 500 -> 625  (25 t/t). Delta IV Heavy: ~633 t for 28.8 t; Atlas V 551: ~518 t for 18.8 t
+  timeToBuildInDays: 180   # 120 -> 180 (base; x4 for NASA = 2 years, an Atlas V 551 / Delta IV Heavy; x2 = 1 year, Long March 5, Angara A5)
   buildResources:          # was: metal 120
     id_resource_metal: 90
     id_resource_steel: 25
@@ -94,6 +95,7 @@ lv_chemadvanced:           # CONDOR
   maxPayload: 1500         # 8000 -> 1500
   costLaunch: 30000        # 8000 -> 30000 (20 t/t)
   exhaustV: 4.5            # 10 -> 4.5 km/s (Isp ~460 s, hydrolox class). Shown in the UI only
+  timeToBuildInDays: 240   # 160 -> 240 (base): six times a Starship stack (Eagle 110)
   buildResources:          # was: metal 500, plastic 500, raremetal 100
     id_resource_steel: 1000    # ~1,500 t dry + 20 % scrap: 5 % of its propellant (Starship ~7 %; bigger tanks are lighter per tonne)
     id_resource_plastic: 500   # carbon composites
@@ -104,6 +106,7 @@ lv_chemadvanced:           # CONDOR
 # Nuclear-thermal launchers: aluminium hydrogen tanks, steel structure and shielding, refractory
 # reactor and nozzle alloys, and the first reactor core (enriched uranium). Propellant unchanged.
 lv_nuke_small:             # PELICAN
+  timeToBuildInDays: 240   # 140 -> 240 (base): its first reactor core
   buildResources:          # was: metal 400, raremetal 50, uran 40
     id_resource_metal: 250
     id_resource_steel: 150
@@ -113,6 +116,7 @@ lv_nuke_small:             # PELICAN
     id_resource_chips: 5
 
 lv_nuke_mid:               # MAGPIE
+  timeToBuildInDays: 360   # 180 -> 360 (base)
   buildResources:          # was: steel 500, raremetal 100, uran 100
     id_resource_steel: 450
     id_resource_metal: 250
@@ -122,6 +126,7 @@ lv_nuke_mid:               # MAGPIE
     id_resource_chips: 10
 
 lv_nuke_large:             # TERATORN
+  timeToBuildInDays: 540   # 360 -> 540 (base)
   buildResources:          # was: steel 1000, alloy 100, uran 200
     id_resource_steel: 1000
     id_resource_metal: 400

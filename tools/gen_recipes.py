@@ -221,10 +221,107 @@ WORKERS = {
     'module_station_power_nuke': 20, 'module_station_farm': 8, 'module_station_fuel_prod': 8,
     'module_station_construction': 10, 'module_station_power_solar': 1, 'module_station_power_receiver': 0,
     'module_station_power_transfer': 0,
-    # construction: one unit is one build slot working at 1-2.5 t a day on the surface, 1.5-2 t a day in orbit
+    # construction: one unit is one build slot (crew at the peak of installation; README "Construction crews")
     'module_construction': 30, 'build_space_construction': 10,
     # mobile modules: the floor
     'module_basemining': 4, 'module_fuel': 4,
+}
+
+# Build time in days (timeToBuildInDays): id -> (days, reason). Construction only, from the start of work to
+# operation, at the size the game gives the facility (a 125 t extractor, a 500 MW reactor); design and development
+# are what research stands for. The reasoning is in the Realistic Rockets README, "Build times".
+# Facilities: the time every company waits. Space modules: the BASE time, before the Realistic Spacecraft build
+# rules ([Production] in its config): x4 for everyone, halved by Improved Stack Assembly, halved again for Solex,
+# as for launch vehicles and spacecraft. So the figure here is Solex's with the research, and NASA and ESA at
+# the start wait 4 x as long. Not listed: vanilla time (hidden and test entries, science fiction).
+BUILD_DAYS = {
+    # --- facilities (everyone) ---
+    'build_veh_assembly': (540, 'a new launcher production line takes about 2 years (Starfactory, Neutron factory)'),
+    'build_launch_pad': (730, 'new pads take 1.5-3 years (Starbase pad 2, Rocket Lab LC-2, LC-39A for Starship)'),
+    'build_lab': (365, 'a research building, 1-2 years'),
+    'build_observatory': (730, 'a 2-4 m professional telescope, 2-3 years'),
+    'build_outpost': (90, 'prefabricated camp for 10'),
+    'build_habitat': (365, 'housing for 100: about a year, as an apartment building'),
+    'build_habitatunder': (365, 'housing for 100, excavated'),
+    'build_habitatdome': (730, 'housing for 1,000 under a pressure dome'),
+    'build_habitatcity': (1460, 'a city for 300,000: Brasilia took 41 months to its inauguration'),
+    'build_carbonmine': (120, 'small modular extraction unit (125 t)'),
+    'build_co2mine': (120, 'small air-separation-class plant'),
+    'build_fuelmine': (120, 'small modular extraction unit'),
+    'build_hydrogenmine': (120, 'small air-separation-class plant'),
+    'build_icemine': (120, 'small modular extraction unit'),
+    'build_metalmine': (120, 'small automated mine'),
+    'build_nitrogenmine': (120, 'small air-separation-class plant'),
+    'build_noblegasmine': (120, 'small air-separation-class plant'),
+    'build_oxygenmine': (120, 'small air-separation-class plant'),
+    'build_siliconmine': (120, 'small modular extraction unit'),
+    'build_raremine': (180, 'mine plus separation plant'),
+    'build_earthmine': (180, 'small underground mine'),
+    'build_uranmine': (365, 'uranium mine and mill, the smallest real ones take years'),
+    'build_alloysmelting': (365, 'smelter, 1-2 years'),
+    'build_glass': (365, 'glass furnace, 1-2 years'),
+    'build_polymerproduction': (365, 'small chemical plant, 1-2 years'),
+    'build_exoticalloy': (365, 'vacuum melting shop'),
+    'build_electronicsfactory': (365, 'contract electronics plant (not a chip fab)'),
+    'build_fuel': (270, 'electrolysis, liquefaction and storage'),
+    'build_electrolysis': (240, 'packaged electrolyser plant'),
+    'build_co2_splitting': (240, 'packaged electrolyser plant'),
+    'build_farm': (180, 'about 2 ha of greenhouse'),
+    'build_earthfarm': (270, 'farm plus packaging plant'),
+    'build_power_solar': (120, '5 MW solar farm'),
+    'build_power_wind': (150, '5 MW: one or two turbines'),
+    'build_power_battery': (90, 'containerised grid battery'),
+    'build_power_carbon': (1095, '350 MW: coal 4-5 years, gas combined cycle 2-3'),
+    'build_power_chemical': (900, '400 MW combined-cycle class'),
+    'build_power_hydrogen': (900, '270 MW combined-cycle class'),
+    'build_power_geothermal': (1460, '400 MW with its well field, 3-5 years'),
+    'build_power_nuke': (2190, '500 MW reactor: real median 6-7 years, China 5-6'),
+    'build_power_fusion': (2920, '5 GW fusion plant; speculative, longer than fission'),
+    'build_power_receiver': (540, 'rectenna: wire mesh on posts, simpler than the vanilla 800 days'),
+    'build_power_receiver_orbit': (540, 'rectenna in orbit'),
+    'build_power_transfer_orbit': (730, '20 MW space solar power station'),
+    'station_modular_construction': (365, 'station core, 160 t assembled in orbit (still about 5 x the ISS rate)'),
+    'station_rotary_construction': (720, 'rotating station core, 490 t in orbit'),
+    'station_rotary_segment': (720, 'rotating station segment, 490 t in orbit'),
+    'build_space_0gcolony': (540, 'spin-gravity habitat for 100, assembled in orbit'),
+    'build_space_0gdome': (1460, 'spin-gravity complex for 1,000'),
+    'build_space_0gcity': (3650, 'spin-gravity city for 20,000'),
+    'build_space_drydock': (540, 'orbital shipyard, 225 t in orbit'),
+    'build_space_fuel': (365, 'orbital propellant plant'),
+    'build_space_atmoscoop': (365, 'orbital gas extractor'),
+    'build_space_construction': (60, 'setting up an orbital yard from its cargo module'),
+    'build_launch_spin': (730, 'SpinLaunch built its suborbital test accelerator in about a year; an orbital one is far bigger'),
+    'build_launch_massdriver': (1460, 'kilometres of electromagnetic track and its power plant'),
+    'build_launch_magrails': (1460, 'kilometres of electromagnetic track and its power plant'),
+    'build_launch_magnetic_catapult': (1460, 'kilometres of electromagnetic track and its power plant'),
+    'build_launch_elevator': (3650, 'space elevator; speculative'),
+    # --- space modules (base times: x4, halved by Improved Stack Assembly, halved for Solex) ---
+    'module_crew_compartment': (30, '5-person pressurised cabin; NASA 120 days'),
+    'module_crew_medium': (45, '20-person cabin; NASA 180 days'),
+    'module_crew_large': (90, '100-person cabin; NASA 1 year'),
+    'module_habitat': (90, 'surface habitat for 20; NASA 1 year'),
+    'module_basemining': (45, 'in-situ mining plant; NASA 180 days'),
+    'module_metalmining': (30, 'mining kit; NASA 120 days'),
+    'module_icemining': (30, 'volatile refining kit; NASA 120 days'),
+    'module_raremining': (30, 'extraction kit; NASA 120 days'),
+    'module_fuel': (60, 'compact in-situ propellant plant; NASA 240 days'),
+    'module_power': (90, 'radioisotope/reactor power unit: the MMRTG takes 2-3 years; NASA 1 year'),
+    'module_space_probe': (135, '1 t science probe: Dawn, MAVEN, Juno took 2-3 years; NASA 540 days'),
+    'module_hubel_telescope': (270, 'Hubble-class observatory; NASA 3 years'),
+    'module_space_construction_cargo': (60, 'orbital construction kit (arms, tools); NASA 240 days'),
+    'module_station_habitat': (135, 'ISS/Tiangong modules took 2-4+ years, Haven-1 and Axiom about 2.5-3; NASA 540 days'),
+    'module_station_drydock': (135, 'station module; NASA 540 days'),
+    'module_station_electronic_prod': (135, 'station module; NASA 540 days'),
+    'module_station_lab': (180, 'laboratory modules (Columbus, Kibo) were the slowest; NASA 2 years'),
+    'module_station_farm': (90, 'station module; NASA 1 year'),
+    'module_station_fuel_prod': (90, 'station module; NASA 1 year'),
+    'module_station_construction': (90, 'station module; NASA 1 year'),
+    'module_station_power_solar': (70, 'array module (IROSA took about a year); NASA 280 days'),
+    'module_station_power_batery': (70, 'battery module; NASA 280 days'),
+    'module_station_power_receiver': (90, 'station module; NASA 1 year'),
+    'module_station_power_transfer': (90, 'station module; NASA 1 year'),
+    'module_station_power_nuke': (270, '50 MW space reactor: years of fabrication; NASA 3 years'),
+    'module_station_power_fusion': (270, 'space fusion reactor; NASA 3 years'),
 }
 
 # Cargo mass overrides for space modules: id -> (new mass in t, vanilla mass). The recipe follows the new mass.
@@ -243,6 +340,7 @@ def rnd(v):
 txt = io.open(os.path.join(DUMP, 'facilities.yaml'), encoding='utf-8').read()
 rows = []
 VANILLA_WORKERS = {}
+VANILLA_DAYS = {}
 unmapped = []
 for b in re.split(r'\n(?=# )', txt):
     m = re.match(r'# (.+?)\s+\((\w+)\)\n(\S+):', b)
@@ -255,6 +353,7 @@ for b in re.split(r'\n(?=# )', txt):
     vval = sum(VANILLA_PRICES[k] * v for k, v in res.items())
     tpl = classify(fid)
     VANILLA_WORKERS[fid] = int(re.search(r'\n  needWorkersToWork: (\d+)', b).group(1))
+    VANILLA_DAYS[fid] = float(re.search(r'\n  timeToBuildInDays: (\S+)', b).group(1))
     rows.append((fid, name, kind, res, mass, vval, tpl))
     if tpl == 'UNMAPPED': unmapped.append(fid)
 
@@ -282,7 +381,7 @@ module_commsat:
   upkeepStackingValue: 0
   blockStacking: false
   canBuildBy: None
-  timeToBuildInDays: 30
+  timeToBuildInDays: 30   # base time (x4, halved by Improved Stack Assembly and for Solex): SpaceX built a Starlink launch load a month in 2020
   constructionEquipmentCountIsRequired: true
   facilityItemClass: SpaceModule
   buildCost: 0
@@ -360,7 +459,7 @@ module_navsat:
   upkeepStackingValue: 0
   blockStacking: false
   canBuildBy: None
-  timeToBuildInDays: 30
+  timeToBuildInDays: 45   # base time (was 30): GPS III takes 18-24 months a satellite, Galileo came off a line at a few a year; NASA 180 days
   constructionEquipmentCountIsRequired: true
   facilityItemClass: SpaceModule
   buildCost: 0
@@ -425,7 +524,7 @@ module_obssat:
   upkeepStackingValue: 0
   blockStacking: false
   canBuildBy: None
-  timeToBuildInDays: 60
+  timeToBuildInDays: 90   # base time (was 60): imaging fleets (WorldView Legion class) take about 2 years; NASA 1 year
   constructionEquipmentCountIsRequired: true
   facilityItemClass: SpaceModule
   buildCost: 0
@@ -490,7 +589,7 @@ module_datacenter:
   upkeepStackingValue: 0
   blockStacking: false
   canBuildBy: None
-  timeToBuildInDays: 90
+  timeToBuildInDays: 90   # base time (unchanged): 300 t of solar arrays, radiators and computers, built like Starlink; NASA 1 year
   constructionEquipmentCountIsRequired: true
   facilityItemClass: SpaceModule
   buildCost: 0
@@ -536,6 +635,7 @@ for r in rows:
     by_tpl.setdefault(r[6], []).append(r)
 patched = 0
 staffed = set()
+timed = set()
 for tpl in sorted(by_tpl):
     out.write('\n# ---- %s: %s\n' % (tpl, DESC[tpl]))
     for fid, name, kind, res, mass, vval, _ in by_tpl[tpl]:
@@ -555,6 +655,9 @@ for tpl in sorted(by_tpl):
         if fid in WORKERS:
             out.write('  needWorkersToWork: %-6d # vanilla %d\n' % (WORKERS[fid], VANILLA_WORKERS[fid]))
             staffed.add(fid)
+        if fid in BUILD_DAYS:
+            out.write('  timeToBuildInDays: %-9d # vanilla %g. %s\n' % (BUILD_DAYS[fid][0], VANILLA_DAYS[fid], BUILD_DAYS[fid][1]))
+            timed.add(fid)
         if fid in MASS:
             out.write('  mass: %-19g # vanilla %g\n' % MASS[fid])
         out.write('  buildResources:\n')
@@ -563,6 +666,8 @@ for tpl in sorted(by_tpl):
         patched += 1
 missing = sorted(set(WORKERS) - staffed)
 if missing: raise SystemExit('WORKERS entries without a facility block: %s' % missing)
+missing = sorted(set(BUILD_DAYS) - timed)
+if missing: raise SystemExit('BUILD_DAYS entries without a facility block: %s' % missing)
 out.write(EXTRA)
 io.open(os.path.join(OUT_TEDDIT, 'facilities.yaml'), 'w', encoding='utf-8', newline='\n').write(out.getvalue())
 

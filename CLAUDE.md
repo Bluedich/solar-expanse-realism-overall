@@ -115,6 +115,12 @@ look for in the logs:
   halves it again, so only Solex with that research pays real prices. Total price factor: RealisticEconomy
   `VehicleBuildCostScale`; the rest: RealisticSpacecraft `[Production]`. Reuse turnaround follows build time
   (× 4 too). Per-flight fees follow the same ×4, ÷2, ÷2. YAML and config recipes hold the amounts before the factor.
+  Space modules (station modules, crew compartments, probes, satellites...) follow the build-time part only
+  (`ModuleBuildRules`); their price and materials are not scaled.
+- **Build times are real construction times** at the size the game gives each item (Realistic Rockets README,
+  "Build times"; `BUILD_DAYS` in `tools/gen_recipes.py`). Facilities: the time everyone waits. Vehicles and
+  modules: the base time = Solex with Improved Stack Assembly. Ships with a completed hull ignore
+  `timeToBuildInDays`: their times are RealisticSpacecraft `[Production] ShipBuildDays`.
 - **Budgets follow the user's 2020 tables** (`plugins/RealisticEconomy/BUDGETS.md`, the reference for any
   rebalance, with the decisions taken and the alternatives rejected). Funding = only what the game models: the
   research fee, then at market rates exploration, infrastructure, stations, launch, and satellite production for

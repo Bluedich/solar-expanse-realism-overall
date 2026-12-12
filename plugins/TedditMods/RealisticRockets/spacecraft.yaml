@@ -84,7 +84,8 @@ spacecraft_chem_crewcapsule:   # HESTIA = crew capsule: heat shield + service mo
   thrust: 26700              # AJ10-190: 26.7 kN
   maxLifeSupport: 60         # a third of Stratos: days, not months
   reusability: 0.5           # the capsule flies again (Crew Dragon); the service module does not
-  timeToBuildInDays: 90
+  timeToBuildInDays: 180     # base (Solex with Improved Stack Assembly): a new Crew Dragon about 6 months at SpaceX's best,
+                             # refit 90 days (Dragon 3-5 months); x2 = 1 year (Soyuz MS), x4 = 2 years (Orion took longer)
   availableDeltaV: 100
   maintenanceCostPerDay: 10  # vanilla scale, like every ship: Realistic Economy multiplies it by MoneyScale (-> 20,000/day)
   buildCost: 0               # the money part is set by Realistic Economy
@@ -123,7 +124,7 @@ spacecraft_chem_lander:        # PERSEUS = robotic lander: hydrolox transfer sta
   thrust: 101800
   maxLifeSupport: 0          # uncrewed
   reusability: 0.25          # survives a landing (0 would delete it); its ablative aeroshell is spent: refit = 75 % of a build
-  timeToBuildInDays: 90
+  timeToBuildInDays: 270     # base: a robotic lander flight unit with its integration and tests; NASA x4 = 3 years (InSight, Perseverance)
   availableDeltaV: 100
   maintenanceCostPerDay: 10  # vanilla scale (see Hestia)
   buildCost: 0
@@ -165,7 +166,7 @@ spacecraft_chem_heavylander:   # ARTEMIS = crewed lunar lander, hydrolox, single
   thrust: 133000             # three BE-7: 3 x 44.5 kN
   maxLifeSupport: 180        # as Stratos
   reusability: 0.9           # refuellable and reflown, as Blue Moon is meant to be; no heat shield to replace
-  timeToBuildInDays: 240
+  timeToBuildInDays: 360     # base (was 240): NASA x4 = 4 years, as Altair / HLS-class landers
   availableDeltaV: 100
   maintenanceCostPerDay: 10  # vanilla scale (see Hestia)
   buildCost: 0

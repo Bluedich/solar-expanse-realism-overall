@@ -17,6 +17,7 @@
 # ---- assembly: vehicle assembly building: steel hall, cranes
 build_veh_assembly:                # Vehicle Assembly. was: steel 200 raremetal 50
   needWorkersToWork: 1000   # vanilla 10
+  timeToBuildInDays: 540       # vanilla 300. a new launcher production line takes about 2 years (Starfactory, Neutron factory)
   buildResources:
     id_resource_steel: 175
     id_resource_metal: 38
@@ -33,6 +34,7 @@ build_veh_assemblyInterstellarShip: # Build_Veh_Assemblyinterstellarship. was: s
 
 # ---- battery: battery storage: lithium/nickel/cobalt, aluminium/copper
 module_station_power_batery:       # Battery Module. was: steel 60 raremetal 60 chips 10
+  timeToBuildInDays: 70        # vanilla 100. battery module; NASA 280 days
   buildResources:
     id_resource_metal: 63
     id_resource_raremetal: 54
@@ -40,6 +42,7 @@ module_station_power_batery:       # Battery Module. was: steel 60 raremetal 60 
     id_resource_plastic: 22
     id_resource_chips: 14
 build_power_battery:               # Batteries. was: raremetal 40 steel 30 chips 10
+  timeToBuildInDays: 90        # vanilla 50. containerised grid battery
   buildResources:
     id_resource_metal: 28
     id_resource_raremetal: 24
@@ -50,6 +53,7 @@ build_power_battery:               # Batteries. was: raremetal 40 steel 30 chips
 # ---- beam: power beaming: phased-array electronics, optics, GaAs/GaN
 module_station_power_receiver:     # Power Receiver Module. was: steel 50 glass 50 raremetal 10
   needWorkersToWork: 0      # vanilla 5
+  timeToBuildInDays: 90        # vanilla 100. station module; NASA 1 year
   buildResources:
     id_resource_metal: 52
     id_resource_steel: 30
@@ -59,6 +63,7 @@ module_station_power_receiver:     # Power Receiver Module. was: steel 50 glass 
     id_resource_silicon: 7.5
 module_station_power_transfer:     # Power Emitter Module. was: steel 50 glass 60
   needWorkersToWork: 0      # vanilla 5
+  timeToBuildInDays: 90        # vanilla 100. station module; NASA 1 year
   buildResources:
     id_resource_metal: 52
     id_resource_steel: 30
@@ -68,6 +73,7 @@ module_station_power_transfer:     # Power Emitter Module. was: steel 50 glass 6
     id_resource_silicon: 7.5
 build_power_receiver:              # Remote Power Receiver. was: glass 130 steel 50 raremetal 20
   needWorkersToWork: 5      # vanilla 0
+  timeToBuildInDays: 540       # vanilla 800. rectenna: wire mesh on posts, simpler than the vanilla 800 days
   buildResources:
     id_resource_metal: 70
     id_resource_steel: 40
@@ -76,6 +82,7 @@ build_power_receiver:              # Remote Power Receiver. was: glass 130 steel
     id_resource_raremetal: 20
     id_resource_silicon: 10
 build_power_receiver_orbit:        # Orbital Power Receiver. was: glass 130 steel 50 raremetal 20
+  timeToBuildInDays: 540       # vanilla 800. rectenna in orbit
   buildResources:
     id_resource_metal: 70
     id_resource_steel: 40
@@ -93,6 +100,7 @@ build_power_transfer:              # Remote Power Emitter. was: glass 100 chips 
     id_resource_raremetal: 35
     id_resource_silicon: 18
 build_power_transfer_orbit:        # Orbital Power Station. was: glass 120 steel 30
+  timeToBuildInDays: 730       # vanilla 200. 20 MW space solar power station
   buildResources:
     id_resource_metal: 52
     id_resource_steel: 30
@@ -145,6 +153,7 @@ build_asteroid_engine_facility:    # Build_Asteroid_Engine_Facility. was: steel 
 # ---- elevator: space elevator: carbon-composite tether, climbers, anchor
 build_launch_elevator:             # Space Elevator. was: plastic 100000 alloy 10000 steel 40000
   needWorkersToWork: 800    # vanilla 50
+  timeToBuildInDays: 3650      # vanilla 2200. space elevator; speculative
   buildResources:
     id_resource_plastic: 97500
     id_resource_steel: 22500
@@ -156,6 +165,7 @@ build_launch_elevator:             # Space Elevator. was: plastic 100000 alloy 1
 # ---- emlaunch: electromagnetic launcher: conductors, magnets, power electronics
 build_launch_magnetic_catapult:    # Electromagnetic Catapult. was: steel 500 chips 100 raremetal 300
   needWorkersToWork: 60     # vanilla 20
+  timeToBuildInDays: 1460      # vanilla 800. kilometres of electromagnetic track and its power plant
   buildResources:
     id_resource_steel: 450
     id_resource_metal: 180
@@ -164,6 +174,7 @@ build_launch_magnetic_catapult:    # Electromagnetic Catapult. was: steel 500 ch
     id_resource_alloy: 45
 build_launch_magrails:             # Magnetic Launch Rails. was: steel 300 chips 200 raremetal 100
   needWorkersToWork: 60     # vanilla 20
+  timeToBuildInDays: 1460      # vanilla 800. kilometres of electromagnetic track and its power plant
   buildResources:
     id_resource_steel: 300
     id_resource_metal: 120
@@ -172,6 +183,7 @@ build_launch_magrails:             # Magnetic Launch Rails. was: steel 300 chips
     id_resource_alloy: 30
 build_launch_massdriver:           # Stationary Mass Driver. was: steel 300 chips 40 raremetal 50
   needWorkersToWork: 60     # vanilla 0
+  timeToBuildInDays: 1460      # vanilla 800. kilometres of electromagnetic track and its power plant
   buildResources:
     id_resource_steel: 195
     id_resource_metal: 78
@@ -182,6 +194,7 @@ build_launch_massdriver:           # Stationary Mass Driver. was: steel 300 chip
 # ---- fab: electronics fab: cleanroom glass, tools, electronics
 module_station_electronic_prod:    # Electronics Module. was: steel 100 chips 10
   needWorkersToWork: 80     # vanilla 10
+  timeToBuildInDays: 135       # vanilla 100. station module; NASA 540 days
   buildResources:
     id_resource_steel: 60
     id_resource_metal: 30
@@ -192,6 +205,7 @@ module_station_electronic_prod:    # Electronics Module. was: steel 100 chips 10
     id_resource_silicon: 3.0
 build_electronicsfactory:          # Electronics Factory. was: steel 200 chips 10
   needWorkersToWork: 80     # vanilla 40
+  timeToBuildInDays: 365       # vanilla 150. contract electronics plant (not a chip fab)
   buildResources:
     id_resource_steel: 84
     id_resource_metal: 42
@@ -213,6 +227,7 @@ build_electronicsfactory_big:      # Electronics Factory. was: steel 200000 chip
 # ---- farm: greenhouse: glass and polymer film, LED lighting
 module_station_farm:               # Agriculture Module. was: steel 50
   needWorkersToWork: 8      # vanilla 5
+  timeToBuildInDays: 90        # vanilla 100. station module; NASA 1 year
   buildResources:
     id_resource_glass: 21
     id_resource_plastic: 15
@@ -221,6 +236,7 @@ module_station_farm:               # Agriculture Module. was: steel 50
     id_resource_chips: 1.8
 build_earthfarm:                   # Agricultural Complex. was: steel 200 chips 50 glass 100 plastic 200
   needWorkersToWork: 20     # vanilla 100
+  timeToBuildInDays: 270       # vanilla 100. farm plus packaging plant
   buildResources:
     id_resource_glass: 192
     id_resource_plastic: 138
@@ -229,6 +245,7 @@ build_earthfarm:                   # Agricultural Complex. was: steel 200 chips 
     id_resource_chips: 16
 build_farm:                        # Hydroponic Farm. was: metal 50
   needWorkersToWork: 8      # vanilla 5
+  timeToBuildInDays: 180       # vanilla 150. about 2 ha of greenhouse
   buildResources:
     id_resource_glass: 18
     id_resource_plastic: 12
@@ -253,6 +270,7 @@ build_terraform_space_shade:       # Orbital Shade. was: steel 13000 plastic 600
 # ---- fuelcell: fuel-cell plant: platinum-group catalysts, membranes
 build_power_hydrogen:              # Hydrogen Power Plant. was: steel 500 chips 70
   needWorkersToWork: 12     # vanilla 150
+  timeToBuildInDays: 900       # vanilla 800. 270 MW combined-cycle class
   buildResources:
     id_resource_steel: 285
     id_resource_metal: 114
@@ -264,6 +282,7 @@ build_power_hydrogen:              # Hydrogen Power Plant. was: steel 500 chips 
 # ---- fusion: fusion plant: steel, alloy, superconducting magnets
 module_station_power_fusion:       # Fusion Reactor Module. was: steel 90 alloy 20 chips 20
   needWorkersToWork: 40     # vanilla 15
+  timeToBuildInDays: 270       # vanilla 100. space fusion reactor; NASA 3 years
   buildResources:
     id_resource_steel: 81
     id_resource_alloy: 36
@@ -273,6 +292,7 @@ module_station_power_fusion:       # Fusion Reactor Module. was: steel 90 alloy 
     id_resource_plastic: 5.4
 build_power_fusion:                # Fusion Reactor. was: steel 300 alloy 550 chips 300
   needWorkersToWork: 400    # vanilla 200
+  timeToBuildInDays: 2920      # vanilla 1200. 5 GW fusion plant; speculative, longer than fission
   buildResources:
     id_resource_steel: 518
     id_resource_alloy: 230
@@ -332,6 +352,7 @@ build_oxygen_deposition:           # Oxygen Release Station. was: metal 125
     id_resource_chips: 2.5
 build_co2mine:                     # Carbon Dioxide Extractor. was: metal 125
   needWorkersToWork: 4      # vanilla 5
+  timeToBuildInDays: 120       # vanilla 50. small air-separation-class plant
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -341,6 +362,7 @@ build_co2mine:                     # Carbon Dioxide Extractor. was: metal 125
     id_resource_chips: 2.5
 build_fuelmine:                    # Fuel Extractor. was: metal 125
   needWorkersToWork: 4      # vanilla 5
+  timeToBuildInDays: 120       # vanilla 50. small modular extraction unit
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -374,6 +396,7 @@ build_he3mine_big:                 # Build_He3Mine_Big. was: metal 1250
     id_resource_chips: 25
 build_hydrogenmine:                # Hydrogen Extractor. was: metal 125
   needWorkersToWork: 4      # vanilla 5
+  timeToBuildInDays: 120       # vanilla 50. small air-separation-class plant
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -383,6 +406,7 @@ build_hydrogenmine:                # Hydrogen Extractor. was: metal 125
     id_resource_chips: 2.5
 build_nitrogenmine:                # Nitrogen Extractor. was: metal 125
   needWorkersToWork: 4      # vanilla 5
+  timeToBuildInDays: 120       # vanilla 50. small air-separation-class plant
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -392,6 +416,7 @@ build_nitrogenmine:                # Nitrogen Extractor. was: metal 125
     id_resource_chips: 2.5
 build_noblegasmine:                # Noble Gas Extractor. was: metal 125
   needWorkersToWork: 4      # vanilla 5
+  timeToBuildInDays: 120       # vanilla 50. small air-separation-class plant
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -409,6 +434,7 @@ build_noblegasmine_big:            # Noble Gas Extractor. was: metal 125
     id_resource_chips: 2.5
 build_oxygenmine:                  # Oxygen Extractor. was: metal 125
   needWorkersToWork: 4      # vanilla 5
+  timeToBuildInDays: 120       # vanilla 50. small air-separation-class plant
   buildResources:
     id_resource_steel: 69
     id_resource_metal: 25
@@ -419,6 +445,7 @@ build_oxygenmine:                  # Oxygen Extractor. was: metal 125
 
 # ---- hab_city: city: steel, glass, polymers
 build_habitatcity:                 # City. was: steel 500 glass 500 supply 100
+  timeToBuildInDays: 1460      # vanilla 100. a city for 300,000: Brasilia took 41 months to its inauguration
   buildResources:
     id_resource_steel: 450
     id_resource_glass: 250
@@ -428,6 +455,7 @@ build_habitatcity:                 # City. was: steel 500 glass 500 supply 100
 
 # ---- hab_dome: pressurised dome: glass and steel
 build_habitatdome:                 # Dome Habitat. was: steel 200 glass 100 supply 40
+  timeToBuildInDays: 730       # vanilla 300. housing for 1,000 under a pressure dome
   buildResources:
     id_resource_steel: 120
     id_resource_glass: 105
@@ -437,6 +465,7 @@ build_habitatdome:                 # Dome Habitat. was: steel 200 glass 100 supp
 
 # ---- hab_under: buried habitat: steel structure, polymer liner
 build_habitatunder:                # Underground Habitat. was: metal 20 supply 20
+  timeToBuildInDays: 365       # vanilla 300. housing for 100, excavated
   buildResources:
     id_resource_steel: 11
     id_resource_metal: 4.0
@@ -504,6 +533,7 @@ build_consumergoods_big:           # Consumer Goods Factory. was: steel 200000 c
 
 # ---- lab: laboratory: instruments, cleanrooms
 build_lab:                         # Research Laboratory. was: steel 100 raremetal 10 chips 10 glass 10
+  timeToBuildInDays: 365       # vanilla 100. a research building, 1-2 years
   buildResources:
     id_resource_steel: 58
     id_resource_metal: 20
@@ -513,6 +543,7 @@ build_lab:                         # Research Laboratory. was: steel 100 raremet
     id_resource_raremetal: 3.9
     id_resource_alloy: 2.6
 module_station_lab:                # Laboratory Module. was: steel 100 raremetal 10 chips 10 glass 10
+  timeToBuildInDays: 180       # vanilla 100. laboratory modules (Columbus, Kibo) were the slowest; NASA 2 years
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 27
@@ -574,6 +605,7 @@ build_uran_deposition:             # Uran Release Station. was: metal 125
     id_resource_chips: 1.2
 build_carbonmine:                  # Carbon Mine. was: metal 125
   needWorkersToWork: 4      # vanilla 5
+  timeToBuildInDays: 120       # vanilla 50. small modular extraction unit (125 t)
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -589,6 +621,7 @@ build_carbonmine_big:              # Carbon Mine. was: metal 1250
     id_resource_chips: 12
 build_earthmine:                   # Mining Facility. was: metal 100 chips 10
   needWorkersToWork: 12     # vanilla 0
+  timeToBuildInDays: 180       # vanilla 100. small underground mine
   buildResources:
     id_resource_steel: 72
     id_resource_metal: 22
@@ -597,6 +630,7 @@ build_earthmine:                   # Mining Facility. was: metal 100 chips 10
     id_resource_chips: 1.1
 build_icemine:                     # Water Ice Extractor. was: metal 125
   needWorkersToWork: 4      # vanilla 5
+  timeToBuildInDays: 120       # vanilla 50. small modular extraction unit
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -612,6 +646,7 @@ build_icemine_big:                 # Water Ice Extractor. was: metal 1250
     id_resource_chips: 12
 build_metalmine:                   # Metal Mining Base. was: metal 125
   needWorkersToWork: 6      # vanilla 5
+  timeToBuildInDays: 120       # vanilla 50. small automated mine
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -627,6 +662,7 @@ build_metalmine_big:               # Metal Mining Base. was: metal 125
     id_resource_chips: 1.2
 build_raremine:                    # Rare Metal Extractor. was: metal 125
   needWorkersToWork: 12     # vanilla 5
+  timeToBuildInDays: 180       # vanilla 50. mine plus separation plant
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -642,6 +678,7 @@ build_raremine_big:                # Rare Metal Extractors. was: metal 1250
     id_resource_chips: 12
 build_siliconmine:                 # Silicon Mine. was: metal 125
   needWorkersToWork: 4      # vanilla 5
+  timeToBuildInDays: 120       # vanilla 50. small modular extraction unit
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -657,6 +694,7 @@ build_siliconmine_big:             # Silicon Mine. was: metal 1250
     id_resource_chips: 12
 build_uranmine:                    # Fissiles Mine. was: metal 125
   needWorkersToWork: 20     # vanilla 10
+  timeToBuildInDays: 365       # vanilla 100. uranium mine and mill, the smallest real ones take years
   buildResources:
     id_resource_steel: 81
     id_resource_metal: 25
@@ -674,6 +712,7 @@ build_uranmine_big:                # Fissiles Mine. was: metal 125
 # ---- mining_module: mining module: drills, processing
 module_basemining:                 # Mining Module. was: steel 75 chips 10
   needWorkersToWork: 4      # vanilla 0
+  timeToBuildInDays: 45        # vanilla 30. in-situ mining plant; NASA 180 days
   buildResources:
     id_resource_steel: 14
     id_resource_metal: 9.0
@@ -681,6 +720,7 @@ module_basemining:                 # Mining Module. was: steel 75 chips 10
     id_resource_plastic: 3.0
     id_resource_chips: 1.5
 module_icemining:                  # Volatile Refining Module. was: steel 50 chips 5
+  timeToBuildInDays: 30        # vanilla 50. volatile refining kit; NASA 120 days
   buildResources:
     id_resource_steel: 4.5
     id_resource_metal: 3.0
@@ -688,6 +728,7 @@ module_icemining:                  # Volatile Refining Module. was: steel 50 chi
     id_resource_plastic: 1.0
     id_resource_chips: 0.5
 module_metalmining:                # Metal Mining Module. was: steel 50 chips 5
+  timeToBuildInDays: 30        # vanilla 50. mining kit; NASA 120 days
   buildResources:
     id_resource_steel: 4.5
     id_resource_metal: 3.0
@@ -695,6 +736,7 @@ module_metalmining:                # Metal Mining Module. was: steel 50 chips 5
     id_resource_plastic: 1.0
     id_resource_chips: 0.5
 module_raremining:                 # Rare Metal Extraction Module. was: steel 50 chips 5
+  timeToBuildInDays: 30        # vanilla 50. extraction kit; NASA 120 days
   buildResources:
     id_resource_steel: 4.5
     id_resource_metal: 3.0
@@ -704,6 +746,7 @@ module_raremining:                 # Rare Metal Extraction Module. was: steel 50
 
 # ---- module_hab: crew/habitat module: aluminium pressure hull, polymer insulation, avionics
 module_crew_compartment:           # Crew Compartment Type-S. was: steel 5 metal 10
+  timeToBuildInDays: 30        # vanilla 10. 5-person pressurised cabin; NASA 120 days
   buildResources:
     id_resource_metal: 5.5
     id_resource_plastic: 2.0
@@ -712,6 +755,7 @@ module_crew_compartment:           # Crew Compartment Type-S. was: steel 5 metal
     id_resource_chips: 0.5
     id_resource_alloy: 0.3
 module_crew_large:                 # Crew Compartment Type-L. was: steel 60 plastic 15
+  timeToBuildInDays: 90        # vanilla 90. 100-person cabin; NASA 1 year
   buildResources:
     id_resource_metal: 66
     id_resource_plastic: 24
@@ -720,6 +764,7 @@ module_crew_large:                 # Crew Compartment Type-L. was: steel 60 plas
     id_resource_chips: 6.0
     id_resource_alloy: 3.6
 module_crew_medium:                # Crew Compartment Type-M. was: steel 15 plastic 5
+  timeToBuildInDays: 45        # vanilla 30. 20-person cabin; NASA 180 days
   buildResources:
     id_resource_metal: 16
     id_resource_plastic: 6.0
@@ -728,6 +773,7 @@ module_crew_medium:                # Crew Compartment Type-M. was: steel 15 plas
     id_resource_chips: 1.5
     id_resource_alloy: 0.9
 module_habitat:                    # Mobile Habitat. was: steel 120 chips 40 supply 40
+  timeToBuildInDays: 90        # vanilla 120. surface habitat for 20; NASA 1 year
   buildResources:
     id_resource_metal: 88
     id_resource_plastic: 32
@@ -736,6 +782,7 @@ module_habitat:                    # Mobile Habitat. was: steel 120 chips 40 sup
     id_resource_chips: 8.0
     id_resource_alloy: 4.8
 module_station_habitat:            # Habitat Module. was: steel 80 supply 20
+  timeToBuildInDays: 135       # vanilla 100. ISS/Tiangong modules took 2-4+ years, Haven-1 and Axiom about 2.5-3; NASA 540 days
   buildResources:
     id_resource_metal: 66
     id_resource_plastic: 24
@@ -746,6 +793,7 @@ module_station_habitat:            # Habitat Module. was: steel 80 supply 20
 
 # ---- nuclear: fission plant: steel, zircaloy, first fuel load
 build_power_nuke:                  # Nuclear Reactor. was: steel 1300 alloy 200 chips 100
+  timeToBuildInDays: 2190      # vanilla 1000. 500 MW reactor: real median 6-7 years, China 5-6
   buildResources:
     id_resource_steel: 1200
     id_resource_alloy: 160
@@ -781,6 +829,7 @@ build_earthnuke:                   # Fissile Extraction Facility. was: metal 200
 # ---- observatory: observatory: mirror glass, mount, instruments
 build_observatory:                 # Observatory. was: steel 40 glass 50 chips 10
   needWorkersToWork: 20     # vanilla 5
+  timeToBuildInDays: 730       # vanilla 100. a 2-4 m professional telescope, 2-3 years
   buildResources:
     id_resource_steel: 40
     id_resource_glass: 35
@@ -798,6 +847,7 @@ build_observatoryShipMetis:        # Build_Observatoryshipmetis. was: steel 40 g
 # ---- orbital_yard: orbital yard: aluminium trusses, robot arms
 build_space_construction:          # Orbital Construction. was: steel 100 chips 10
   needWorkersToWork: 10     # vanilla 0
+  timeToBuildInDays: 60        # vanilla 15. setting up an orbital yard from its cargo module
   buildResources:
     id_resource_metal: 50
     id_resource_steel: 33
@@ -805,6 +855,7 @@ build_space_construction:          # Orbital Construction. was: steel 100 chips 
     id_resource_alloy: 8.8
     id_resource_chips: 7.7
 build_space_drydock:               # Orbital Shipyard. was: steel 150 plastic 50 chips 25
+  timeToBuildInDays: 540       # vanilla 150. orbital shipyard, 225 t in orbit
   buildResources:
     id_resource_metal: 101
     id_resource_steel: 68
@@ -826,6 +877,7 @@ build_space_interstellarconstruction2: # Build_Space_Interstellarconstruction2. 
     id_resource_alloy: 16
     id_resource_chips: 14
 module_space_construction_cargo:   # Orbital Construction. was: steel 100 chips 10
+  timeToBuildInDays: 60        # vanilla 100. orbital construction kit (arms, tools); NASA 240 days
   buildResources:
     id_resource_metal: 45
     id_resource_steel: 30
@@ -834,6 +886,7 @@ module_space_construction_cargo:   # Orbital Construction. was: steel 100 chips 
     id_resource_chips: 7.0
 module_station_construction:       # Construction Module. was: steel 50 chips 10
   needWorkersToWork: 10     # vanilla 5
+  timeToBuildInDays: 90        # vanilla 100. station module; NASA 1 year
   buildResources:
     id_resource_metal: 34
     id_resource_steel: 22
@@ -842,6 +895,7 @@ module_station_construction:       # Construction Module. was: steel 50 chips 10
     id_resource_chips: 5.3
 module_station_drydock:            # Spacecraft Construction Module. was: steel 80 plastic 20 chips 10
   needWorkersToWork: 2500   # vanilla 10
+  timeToBuildInDays: 135       # vanilla 100. station module; NASA 540 days
   buildResources:
     id_resource_metal: 68
     id_resource_steel: 45
@@ -851,6 +905,7 @@ module_station_drydock:            # Spacecraft Construction Module. was: steel 
 
 # ---- outpost: prefab habitat: aluminium shell, insulation, life-support electronics
 build_habitat:                     # Habitat. was: metal 100 supply 20
+  timeToBuildInDays: 365       # vanilla 150. housing for 100: about a year, as an apartment building
   buildResources:
     id_resource_metal: 50
     id_resource_steel: 20
@@ -858,6 +913,7 @@ build_habitat:                     # Habitat. was: metal 100 supply 20
     id_resource_glass: 5.0
     id_resource_chips: 5.0
 build_outpost:                     # Outpost. was: metal 40 supply 10
+  timeToBuildInDays: 90        # vanilla 50. prefabricated camp for 10
   buildResources:
     id_resource_metal: 20
     id_resource_steel: 8.0
@@ -868,6 +924,7 @@ build_outpost:                     # Outpost. was: metal 40 supply 10
 # ---- pad: launch pad: steel structure, refractory flame deflector
 build_launch_pad:                  # Launch Pad. was: metal 120
   needWorkersToWork: 100    # vanilla 0
+  timeToBuildInDays: 730       # vanilla 90. new pads take 1.5-3 years (Starbase pad 2, Rocket Lab LC-2, LC-39A for Starship)
   buildResources:
     id_resource_steel: 320
     id_resource_metal: 32
@@ -885,6 +942,7 @@ module_ground_probe:               # Ground Probe. was: steel 50
     id_resource_plastic: 0.2
     id_resource_raremetal: 0.1
 module_space_probe:                # Probe. was: steel 5 chips 1
+  timeToBuildInDays: 135       # vanilla 35. 1 t science probe: Dawn, MAVEN, Juno took 2-3 years; NASA 540 days
   buildResources:
     id_resource_metal: 0.9
     id_resource_chips: 0.4
@@ -895,6 +953,7 @@ module_space_probe:                # Probe. was: steel 5 chips 1
 
 # ---- refinery: chemical plant / electrolyser: steel, corrosion-resistant alloy, catalyst & electrode metals
 build_space_fuel:                  # Orbital Fuel Refinery. was: metal 10 raremetal 30
+  timeToBuildInDays: 365       # vanilla 100. orbital propellant plant
   buildResources:
     id_resource_steel: 22
     id_resource_metal: 6.0
@@ -905,6 +964,7 @@ build_space_fuel:                  # Orbital Fuel Refinery. was: metal 10 rareme
     id_resource_chips: 0.8
 module_station_fuel_prod:          # Fuel Production Module. was: steel 50 raremetal 10
   needWorkersToWork: 8      # vanilla 5
+  timeToBuildInDays: 90        # vanilla 100. station module; NASA 1 year
   buildResources:
     id_resource_steel: 42
     id_resource_metal: 11
@@ -915,6 +975,7 @@ module_station_fuel_prod:          # Fuel Production Module. was: steel 50 rarem
     id_resource_chips: 1.5
 build_co2_splitting:               # Co2 Electrolysis. was: metal 50
   needWorkersToWork: 6      # vanilla 10
+  timeToBuildInDays: 240       # vanilla 150. packaged electrolyser plant
   buildResources:
     id_resource_steel: 28
     id_resource_metal: 7.5
@@ -925,6 +986,7 @@ build_co2_splitting:               # Co2 Electrolysis. was: metal 50
     id_resource_chips: 1.0
 build_electrolysis:                # Electrolysis Plant. was: metal 50
   needWorkersToWork: 6      # vanilla 10
+  timeToBuildInDays: 240       # vanilla 150. packaged electrolyser plant
   buildResources:
     id_resource_steel: 28
     id_resource_metal: 7.5
@@ -944,6 +1006,7 @@ build_electrolysis_big:            # Electrolysis Plant. was: metal 50000
     id_resource_chips: 1000
 build_fuel:                        # Fuel Refinery. was: metal 50 raremetal 10
   needWorkersToWork: 8      # vanilla 5
+  timeToBuildInDays: 270       # vanilla 150. electrolysis, liquefaction and storage
   buildResources:
     id_resource_steel: 34
     id_resource_metal: 9.0
@@ -963,6 +1026,7 @@ build_fuel_big:                    # Fuel Refinery. was: metal 50000 raremetal 1
     id_resource_chips: 1200
 build_polymerproduction:           # Polymers Production. was: steel 200
   needWorkersToWork: 8      # vanilla 20
+  timeToBuildInDays: 365       # vanilla 150. small chemical plant, 1-2 years
   buildResources:
     id_resource_steel: 112
     id_resource_metal: 30
@@ -994,6 +1058,7 @@ module_construction:               # Construction Equipment. was: steel 50 chips
 
 # ---- scoop: atmospheric scoop: heat-resistant alloy, compressors
 build_space_atmoscoop:             # Orbital Gas Extractor. was: steel 150 plastic 20 chips 10
+  timeToBuildInDays: 365       # vanilla 120. orbital gas extractor
   buildResources:
     id_resource_metal: 90
     id_resource_alloy: 36
@@ -1004,6 +1069,7 @@ build_space_atmoscoop:             # Orbital Gas Extractor. was: steel 150 plast
 # ---- smelter: furnace: steel, refractory alloy
 build_alloysmelting:               # Alloy Smelting. was: metal 300
   needWorkersToWork: 15     # vanilla 10
+  timeToBuildInDays: 365       # vanilla 150. smelter, 1-2 years
   buildResources:
     id_resource_steel: 165
     id_resource_metal: 60
@@ -1021,6 +1087,7 @@ build_alloysmelting_big:           # Alloy Smelting. was: metal 300000
     id_resource_chips: 6000
 build_exoticalloy:                 # Exotic Alloy Production. was: steel 300 chips 20 raremetal 50
   needWorkersToWork: 20     # vanilla 20
+  timeToBuildInDays: 365       # vanilla 150. vacuum melting shop
   buildResources:
     id_resource_steel: 204
     id_resource_metal: 74
@@ -1038,6 +1105,7 @@ build_exoticalloy_big:             # Exotic Alloy Production. was: steel 300000 
     id_resource_chips: 7400
 build_glass:                       # Glass Kiln. was: steel 300
   needWorkersToWork: 12     # vanilla 10
+  timeToBuildInDays: 365       # vanilla 150. glass furnace, 1-2 years
   buildResources:
     id_resource_steel: 165
     id_resource_metal: 60
@@ -1057,6 +1125,7 @@ build_glass_big:                   # Glass Kiln. was: steel 300000
 # ---- solar: PV farm: cover glass, aluminium frames, silicon cells, inverters
 build_power_solar:                 # Solar Array. was: glass 50 steel 10
   needWorkersToWork: 1      # vanilla 2
+  timeToBuildInDays: 120       # vanilla 50. 5 MW solar farm
   buildResources:
     id_resource_glass: 24
     id_resource_metal: 18
@@ -1075,6 +1144,7 @@ build_power_solar_big:             # Solar Array. was: metal 50000 silicon 20000
 
 # ---- space_hab: space habitat: aluminium pressure hull, windows, polymers
 build_space_0gcity:                # Spin-Grav City. was: metal 1000 raremetal 200 supply 100 glass 400
+  timeToBuildInDays: 3650      # vanilla 1200. spin-gravity city for 20,000
   buildResources:
     id_resource_metal: 832
     id_resource_steel: 240
@@ -1082,6 +1152,7 @@ build_space_0gcity:                # Spin-Grav City. was: metal 1000 raremetal 2
     id_resource_plastic: 208
     id_resource_chips: 80
 build_space_0gcolony:              # Spin-Grav Habitat. was: metal 200 raremetal 50 supply 20
+  timeToBuildInDays: 540       # vanilla 120. spin-gravity habitat for 100, assembled in orbit
   buildResources:
     id_resource_metal: 130
     id_resource_steel: 38
@@ -1089,6 +1160,7 @@ build_space_0gcolony:              # Spin-Grav Habitat. was: metal 200 raremetal
     id_resource_plastic: 32
     id_resource_chips: 12
 build_space_0gdome:                # Spin-Grav Complex. was: metal 400 raremetal 100 glass 200 supply 40
+  timeToBuildInDays: 1460      # vanilla 450. spin-gravity complex for 1,000
   buildResources:
     id_resource_metal: 364
     id_resource_steel: 105
@@ -1117,6 +1189,7 @@ build_interstellar_HouseTheCrew2:  # Build_Interstellar_Housethecrew2. was: glas
     id_resource_plastic: 260000
     id_resource_chips: 100000
 station_modular_construction:      # Modular Microgravity Station. was: steel 100 glass 50 chips 10
+  timeToBuildInDays: 365       # vanilla 100. station core, 160 t assembled in orbit (still about 5 x the ISS rate)
   buildResources:
     id_resource_metal: 83
     id_resource_steel: 24
@@ -1124,6 +1197,7 @@ station_modular_construction:      # Modular Microgravity Station. was: steel 10
     id_resource_plastic: 21
     id_resource_chips: 8.0
 station_rotary_construction:       # Modular Rotating Station. was: steel 300 glass 50 chips 20 plastic 120
+  timeToBuildInDays: 720       # vanilla 300. rotating station core, 490 t in orbit
   buildResources:
     id_resource_metal: 255
     id_resource_steel: 74
@@ -1131,6 +1205,7 @@ station_rotary_construction:       # Modular Rotating Station. was: steel 300 gl
     id_resource_plastic: 64
     id_resource_chips: 24
 station_rotary_segment:            # Modular Rotating Station Segment. was: steel 300 glass 50 chips 20 plastic 120
+  timeToBuildInDays: 720       # vanilla 300. rotating station segment, 490 t in orbit
   buildResources:
     id_resource_metal: 255
     id_resource_steel: 74
@@ -1140,6 +1215,7 @@ station_rotary_segment:            # Modular Rotating Station Segment. was: stee
 
 # ---- space_nuke: space reactor: refractory alloy, fuel, shielding, power conversion
 module_power:                      # Radioisotope Generator. was: alloy 70 chips 35 uran 10
+  timeToBuildInDays: 90        # vanilla 120. radioisotope/reactor power unit: the MMRTG takes 2-3 years; NASA 1 year
   buildResources:
     id_resource_alloy: 3.5
     id_resource_metal: 2.5
@@ -1149,6 +1225,7 @@ module_power:                      # Radioisotope Generator. was: alloy 70 chips
     id_resource_raremetal: 1.0
 module_station_power_nuke:         # Nuclear Reactor Module. was: steel 90 alloy 10 chips 10
   needWorkersToWork: 20     # vanilla 15
+  timeToBuildInDays: 270       # vanilla 100. 50 MW space reactor: years of fabrication; NASA 3 years
   buildResources:
     id_resource_alloy: 52
     id_resource_metal: 38
@@ -1160,6 +1237,7 @@ module_station_power_nuke:         # Nuclear Reactor Module. was: steel 90 alloy
 # ---- space_solar: space solar array: silicon cells, aluminium structure, electronics
 module_station_power_solar:        # Solar Power Module. was: steel 20 glass 50
   needWorkersToWork: 1      # vanilla 2
+  timeToBuildInDays: 70        # vanilla 100. array module (IROSA took about a year); NASA 280 days
   buildResources:
     id_resource_metal: 36
     id_resource_silicon: 22
@@ -1170,6 +1248,7 @@ module_station_power_solar:        # Solar Power Module. was: steel 20 glass 50
 # ---- spin: kinetic launcher: steel vacuum chamber, composite arm
 build_launch_spin:                 # Rotary Launcher. was: steel 300 chips 20
   needWorkersToWork: 60     # vanilla 20
+  timeToBuildInDays: 730       # vanilla 180. SpinLaunch built its suborbital test accelerator in about a year; an orbital one is far bigger
   buildResources:
     id_resource_steel: 224
     id_resource_plastic: 32
@@ -1196,6 +1275,7 @@ build_interstellar_structure2:     # Build_Interstellar_Structure2. was: steel 2
 # ---- tank_module: tank module: aluminium tanks, insulation
 module_fuel:                       # Mobile Refinery. was: steel 120 chips 20
   needWorkersToWork: 4      # vanilla 0
+  timeToBuildInDays: 60        # vanilla 60. compact in-situ propellant plant; NASA 240 days
   buildResources:
     id_resource_metal: 35
     id_resource_alloy: 5.0
@@ -1213,6 +1293,7 @@ build_space_telescope:             # Telescope. was: steel 10 glass 30 chips 5
     id_resource_plastic: 4.5
     id_resource_raremetal: 2.2
 module_hubel_telescope:            # Space Telescope. was: steel 10 glass 30 chips 5
+  timeToBuildInDays: 270       # vanilla 30. Hubble-class observatory; NASA 3 years
   mass: 25                  # vanilla 2
   buildResources:
     id_resource_glass: 15
@@ -1225,6 +1306,7 @@ module_hubel_telescope:            # Space Telescope. was: steel 10 glass 30 chi
 # ---- thermal: thermal power plant: steel boilers and turbines
 build_power_carbon:                # Carbon Power Plant. was: steel 730
   needWorkersToWork: 60     # vanilla 200
+  timeToBuildInDays: 1095      # vanilla 800. 350 MW: coal 4-5 years, gas combined cycle 2-3
   buildResources:
     id_resource_steel: 569
     id_resource_alloy: 58
@@ -1233,6 +1315,7 @@ build_power_carbon:                # Carbon Power Plant. was: steel 730
     id_resource_plastic: 22
 build_power_chemical:              # Chemical Reactor. was: steel 400 alloy 300 chips 50
   needWorkersToWork: 12     # vanilla 100
+  timeToBuildInDays: 900       # vanilla 800. 400 MW combined-cycle class
   buildResources:
     id_resource_steel: 585
     id_resource_alloy: 60
@@ -1248,6 +1331,7 @@ build_power_fuel_big:              # Power Plant. was: steel 200000
     id_resource_plastic: 6000
 build_power_geothermal:            # Geothermal Power. was: steel 400 alloy 250 chips 100
   needWorkersToWork: 20     # vanilla 100
+  timeToBuildInDays: 1460      # vanilla 800. 400 MW with its well field, 3-5 years
   buildResources:
     id_resource_steel: 585
     id_resource_alloy: 60
@@ -1265,6 +1349,7 @@ build_power_geothermal_big:        # Geothermal Power. was: steel 200000
 # ---- wind: wind turbine: steel tower, composite blades, rare-earth magnets
 build_power_wind:                  # Wind Power. was: steel 80
   needWorkersToWork: 1      # vanilla 2
+  timeToBuildInDays: 150       # vanilla 50. 5 MW: one or two turbines
   buildResources:
     id_resource_steel: 64
     id_resource_plastic: 9.6
@@ -1301,7 +1386,7 @@ module_commsat:
   upkeepStackingValue: 0
   blockStacking: false
   canBuildBy: None
-  timeToBuildInDays: 30
+  timeToBuildInDays: 30   # base time (x4, halved by Improved Stack Assembly and for Solex): SpaceX built a Starlink launch load a month in 2020
   constructionEquipmentCountIsRequired: true
   facilityItemClass: SpaceModule
   buildCost: 0
@@ -1379,7 +1464,7 @@ module_navsat:
   upkeepStackingValue: 0
   blockStacking: false
   canBuildBy: None
-  timeToBuildInDays: 30
+  timeToBuildInDays: 45   # base time (was 30): GPS III takes 18-24 months a satellite, Galileo came off a line at a few a year; NASA 180 days
   constructionEquipmentCountIsRequired: true
   facilityItemClass: SpaceModule
   buildCost: 0
@@ -1444,7 +1529,7 @@ module_obssat:
   upkeepStackingValue: 0
   blockStacking: false
   canBuildBy: None
-  timeToBuildInDays: 60
+  timeToBuildInDays: 90   # base time (was 60): imaging fleets (WorldView Legion class) take about 2 years; NASA 1 year
   constructionEquipmentCountIsRequired: true
   facilityItemClass: SpaceModule
   buildCost: 0
@@ -1509,7 +1594,7 @@ module_datacenter:
   upkeepStackingValue: 0
   blockStacking: false
   canBuildBy: None
-  timeToBuildInDays: 90
+  timeToBuildInDays: 90   # base time (unchanged): 300 t of solar arrays, radiators and computers, built like Starlink; NASA 1 year
   constructionEquipmentCountIsRequired: true
   facilityItemClass: SpaceModule
   buildCost: 0

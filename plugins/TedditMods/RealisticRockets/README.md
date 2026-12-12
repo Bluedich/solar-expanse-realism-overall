@@ -310,7 +310,8 @@ orbit. In vanilla the satellites had to be built in the orbit itself.
   dispenser, **20 t**. That is a full Falcon (20 t) in the orbital payload container. A Stratos carries seven.
 - **Recipe:** 40 t (2× mass, the space-module rule) in the communication-satellite mix: metal 16,
   electronics 8, silicon 6, plastic 4, and 2 each of glass, rare metal and alloy.
-- **30 days to build**, like the telescope module.
+- **30 days to build** before the space-module build rule (Solex with Improved Stack Assembly: 30, NASA at the
+  start: 120; see Build times). SpaceX built a Starlink launch load a month in 2020.
 - **Unlocked by Communication Satellites** (`research_commsats`), together with the satellite facility.
 - Its money cost and the satellites' capacity, income and upkeep come from the Realistic Economy plugin
   (real Starlink figures; see its README).
@@ -332,7 +333,8 @@ full launch of one rocket, so every rocket has a job (the user's request):
 - **Recipes:** 2× mass (the space-module rule). Satellites: mostly aluminium, with electronics, solar
   silicon, composites, mirror glass (observation) and clock metals (navigation). Data centre: 180 t of
   electronics, 180 t of aluminium (radiators and structure), 120 t of solar silicon.
-- **Build times:** modules 30, 60 and 90 days; the orbit facilities 90, 120 and 180 days.
+- **Build times:** modules 45, 90 and 90 days before the space-module build rule (× 4 for NASA and ESA at the
+  start, Solex 1 ×; see Build times); the orbit facilities 90, 120 and 180 days.
 - **Icons:** the communication satellite's for navigation and the data centre (a data centre in orbit is a
   satellite network that sells computing), the space telescope's for observation.
 - **Money, upkeep and income** come from the Realistic Economy plugin (real figures; its README, "Service
@@ -347,6 +349,66 @@ creates new entries in file order and resolves `facilityOrModuleToInstall` when 
 module listed first would deploy nothing (a first version did this; Teddit logged "unknown facility" and the
 build list showed those modules with the plain module badge). The descriptions say what each unit is; the Realistic
 Economy plugin appends the income figures and the best fleet size.
+
+## Build times
+
+Every build time was checked against what the item is **at the size the game gives it** (a 125 t extractor
+with 4 staff, a 500 MW reactor, a habitat for 100) and set to the real construction time: from the start of
+work to operation. Design and development are what research stands for, so they are not counted. The
+figures are good to about a factor of 1.5; science-fiction items are set by size and consistency.
+
+**Three kinds of figure:**
+
+- **Facilities** (`facilities.yaml`, `BUILD_DAYS` in `tools/gen_recipes.py`, with the reason for each in a
+  comment): the time every company waits.
+- **Space modules** (station modules, crew compartments, Probe, Space Telescope, satellite batches, mobile
+  habitats, mining modules; same table): the **base** time. The Realistic Spacecraft plugin applies the
+  vehicle build rule to it ([Production] `ModuleBuildRules`, its README section 7): × 4, halved by Improved
+  Stack Assembly, halved again for Solex. So NASA and ESA at the start wait 4 × the figure, Roscosmos and CNSA
+  2 ×, Solex 1 ×. Construction Equipment is an exception (30 days for everyone).
+- **Launch vehicles and ships:** base times in `launch_vehicles.yaml` and `spacecraft.yaml`, and for ships
+  built from a hull in the Realistic Spacecraft config (`ShipBuildDays`); table in its README, section 7.
+
+### Biggest changes
+
+| Item | Vanilla | Now | Effective | Why |
+|---|---|---|---|---|
+| Space Telescope (module, 25 t) | 30 | 270 base | NASA 3 years, Solex 9 months | a Hubble-class observatory took years to build; large imaging satellites about 3 |
+| Probe (module, 1 t) | 35 | 135 base | NASA 540 days | Dawn, MAVEN, Juno: 2–3 years of build plus integration and tests |
+| City (300,000 people) | 100 | 1,460 | everyone | Brasília took 41 months to its inauguration |
+| Crew Compartment Type-S / M / L | 10 / 30 / 90 | 30 / 45 / 90 base | NASA 120 / 180 / 365 | a pressurised crewed cabin takes months |
+| Station reactor modules (nuclear, fusion) | 100 | 270 base | NASA 3 years | reactor fabrication |
+| Launch Pad | 90 | 730 | everyone | new pads take 1.5–3 years (Starbase pad 2, Rocket Lab LC-2, LC-39A for Starship) |
+| Observatory | 100 | 730 | everyone | a 2–4 m professional telescope, 2–3 years |
+| Station modules (habitat, shipyard, electronics; lab) | 100 | 135; 180 base | NASA 540 days; 2 years | ISS and Tiangong modules 2–4+ years; Haven-1 and Axiom about 2.5–3 |
+| Navigation / observation satellite batch | 30 / 60 | 45 / 90 base | NASA 180 days / 1 year | GPS III 18–24 months a satellite; imaging fleets about 2 years |
+| Mining Module, Mobile Refinery, mining kits | 30, 60, 50 | 45, 60, 30 base | NASA 180, 240, 120 | in-situ plants and kits, space-rated |
+| Spin-gravity habitat / complex / city | 120 / 450 / 1,200 | 540 / 1,460 / 3,650 | everyone | in-orbit assembly |
+| Station core; rotating core and segment | 100; 300 | 365; 720 | everyone | 160 t assembled in orbit is still about 5 × the ISS rate |
+| Orbital Shipyard, Orbital Fuel Refinery, Orbital Gas Extractor | 150, 100, 120 | 540, 365, 365 | everyone | in-orbit assembly |
+| Vehicle Assembly | 300 | 540 | everyone | a new launcher production line took about 2 years (Starfactory, Neutron factory) |
+| Research Laboratory | 100 | 365 | everyone | a research building, 1–2 years |
+| Rotary Launcher; mass driver, rails, catapult; space elevator | 180; 800; 2,200 | 730; 1,460; 3,650 | everyone | SpinLaunch's suborbital test accelerator took about a year |
+| Nuclear Reactor (500 MW) | 1,000 | 2,190 | everyone | real median 6–7 years, China 5–6 |
+| Habitat (100) / Underground / Dome (1,000) / Outpost | 150 / 300 / 300 / 50 | 365 / 365 / 730 / 90 | everyone | vanilla built the City faster than a Habitat |
+| Extractors; rare metal, Earth mine; fissiles mine | 50; 50, 100; 100 | 120; 180; 365 | everyone | small modular units; with a separation plant; uranium mine and mill |
+| Smelter, glass, polymers, exotic alloy, electronics factory | 150 | 365 | everyone | process plants, 1–2 years |
+| Fuel refinery; electrolysis; farm; agricultural complex | 150; 150; 150; 100 | 270; 240; 180; 270 | everyone | packaged plants, greenhouse |
+| Solar, wind, batteries | 50 | 120, 150, 90 | everyone | 5 MW farms, a grid battery |
+| Carbon, chemical, hydrogen, geothermal, fusion plants | 800, 800, 800, 800, 1,200 | 1,095, 900, 900, 1,460, 2,920 | everyone | coal 4–5 years, gas 2–3, geothermal with its well field 3–5 |
+| Orbital Power Station; power receivers | 200; 800 | 730; 540 | everyone | a rectenna is simpler than vanilla assumed (the only shorter figure) |
+| Orbital Construction (facility) | 15 | 60 | everyone | setting up a 110 t yard |
+
+Unchanged: Construction Equipment (30, a site kit of cranes and excavators), the Communication Satellite
+Batch (30 base: SpaceX built a Starlink launch load a month in 2020), He-3 Extractor (200), HQ, terraforming,
+interstellar parts, the asteroid engine, Remote Power Emitter, hidden `_big`, release-station and test entries.
+
+**Not counted (open):** the satellite and telescope orbit facilities (`build_*_orbit`, `build_space_telescope`)
+are deployed by their module; whether their own build time is ever used has not been checked.
+
+**Gameplay:** the first things every company builds (launch pads, the Vehicle Assembly, extractors, factories)
+now take a year or two, and the AI is slowed as much as the player; ten Construction Equipment working in
+parallel soften it. Crewed flight is slower for the agencies (Hestia 2 years for NASA, a Type-S 120 days).
 
 ## Workers
 
@@ -435,15 +497,16 @@ Teddit folder) makes a slot work at the share of its staff it gets, so an unstaf
 The game still lets you order the build; it just does not progress. A unit can be switched off while
 nothing is being built, which frees its crew.
 
-- **Surface, 30.** Typical facilities are 125-370 t of materials built in 50-150 days, so a slot installs
-  1-2.5 t a day (the launch pad peaks at 4.4). Installing industrial plant takes roughly 150 man-hours
-  per tonne, which is 20-45 people on site. Unlike operating a plant, craft labour cannot be done
-  remotely, so nothing is cut for remote work.
-- **Orbit, 10.** A slot assembles 1.5-2 t a day (station core 160 t in 100 days, shipyard 225 t in 150),
-  about 20 times the rate at which the ISS was assembled. Even with pre-fitted sections that is around
-  55 crew-hours a day of spacewalks, arm work and outfitting. The station Construction Module does the
-  same job, so it has the same crew. The interstellar shipyard's built-in Orbital Construction needs
-  its 10 as well.
+- **Surface, 30.** The figure was set when typical facilities (125-370 t of materials) took 50-150 days,
+  1-2.5 t a day: installing industrial plant takes roughly 150 man-hours per tonne, which is 20-45 people
+  on site. Since the build-time pass (see Build times) the same facilities take 120-365 days, which also
+  covers delivery, foundations and commissioning; 30 stays the crew at the peak of installation. Unlike
+  operating a plant, craft labour cannot be done remotely, so nothing is cut for remote work.
+- **Orbit, 10.** A slot assembles about 0.4-0.5 t a day (station core 160 t in 365 days, shipyard 225 t in
+  540), about 5 times the rate at which the ISS was assembled (it was 1.5-2 t a day, 20 times, before the
+  build-time pass). Spacewalks, arm work and outfitting for that still need a crew of about 10. The station
+  Construction Module does the same job, so it has the same crew. The interstellar shipyard's built-in
+  Orbital Construction needs its 10 as well.
 
 Both figures are estimates, good to about a factor of two. Every company starts with one Construction
 Equipment on Earth (`facility_placements.yaml`), because the equipment itself cannot be built without

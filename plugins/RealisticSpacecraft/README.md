@@ -241,9 +241,11 @@ Realistic Economy (`VehicleBuildCostScale`).
 
 1. **Every launch vehicle and spacecraft takes 4 × longer and costs 4 × more to build**, in money and in
    materials (`[Production] BuildTimeScale` and `BuildMaterialScale`). Sparrow 50 → 200 days, Falcon
-   90 → 360, Hawk 120 → 480, Eagle 110 → 440, Stratos 120 → 480, Centaur 60 → 240. Spacecraft parts are
+   90 → 360, Hawk 180 → 720, Eagle 110 → 440, Stratos 180 → 720, Centaur 60 → 240. Spacecraft parts are
    slower too, so a ship built from a hull (hull time + parts time) and a custom design both come out at
    4 ×. A Sparrow needs 160 t of metal instead of 40, a Stratos 880 t of steel instead of 220.
+   **Space modules follow the same rule for build time only** (`ModuleBuildRules`, see "Space modules"
+   below): their price and materials are not scaled.
 2. **Improved Stack Assembly halves the build cost and doubles the build speed** of every launch vehicle
    and spacecraft (`ResearchBuildBonus`). Vanilla: −20 % cost, launch vehicles only.
 3. **Solex pays half and builds twice as fast again** (`CompanyBuildBonus`), with or without the research.
@@ -255,9 +257,57 @@ Realistic Economy (`VehicleBuildCostScale`).
 | Solex without it | × 2 | × 2 |
 | Solex with it (as at the start) | × 1 | × 1 |
 
-So the real-world prices in Realistic Economy and the vanilla build times are what an efficient builder
+So the real-world prices in Realistic Economy and the base build times are what an efficient builder
 with an efficient production line gets: SpaceX builds a Falcon 9 booster in about a month and an upper
 stage every few days, while an Ariane 5, an Atlas V or an SLS core takes one to several years.
+
+### Base build times
+
+The base time is Solex's with Improved Stack Assembly; NASA and ESA at the start wait 4 ×, Roscosmos and
+CNSA 2 ×. Each was chosen so that both ends match real programmes. The reasoning for every value, and the
+facilities (which every company builds in the same time), is in the Realistic Rockets README, "Build times".
+
+| Vehicle | Vanilla | Base | NASA (× 4) | Real |
+|---|---|---|---|---|
+| Sparrow, Falcon, Eagle, Stratos, Centaur | 50, 90, 110, 180, 150 | 50, 90, 110, 180, 60 | | unchanged (Centaur since its creation) |
+| Hawk | 120 | **180** | 2 years | Atlas V 551 / Delta IV Heavy; × 2 = 1 year, Long March 5, Angara A5 |
+| Condor; Pelican, Magpie, Teratorn | 160; 140, 180, 360 | **240; 240, 360, 540** | | size, first reactor core |
+| Iris | 30 | **60** | 240 days | Fregat |
+| Hestia | 90 | **180** | 2 years | new Crew Dragon about 6 months; Soyuz MS about a year (× 2) |
+| Perseus | 90 | **270** | 3 years | InSight, Perseverance |
+| Artemis | 240 | **360** | 4 years | Altair / HLS-class landers |
+| Selene | 60 | **240** | 2.6 years | Gateway's 60 kW power module took 5+ years |
+| Metis | 30 | **240** | 2.6 years | Dawn about 3 years |
+| Hecate, Prometheus | 220, 180 | **365** | 4 years | reactor fabrication |
+| Hermes, Hephaistos | 280, 180 | **450** | 5 years | |
+| Ariane, Cronos | 180, 180 | **540, 720** | 6-8 years | grows with mass (500 t, 1,500 t) |
+| Nike, Sirius, Zeus | 185, 180, 180 | **540, 630, 720** | | grows with mass; vanilla built the 1,500 t Zeus faster than the 600 t Nike |
+| Asteroid puller | 360 | **1,080** | | 5,500 t |
+| Sails, interstellar ships | | unchanged | | |
+
+**Ships built from a hull ignore `timeToBuildInDays`.** Every predefined ship except Centaur and the three
+new landers has a completed hull design, and the game takes its build time from the hull (`buildTimeBase` +
+the parts' `buildTime`). Teddit writes only the plain field, so those ships' times are set by this plugin
+(`[Production] ShipBuildDays`, logged as "... build time: N days before bonuses (hull a -> b)"). The new
+landers (Teddit clones of Centaur, no hull) and the launch vehicles take theirs from the YAML.
+
+### Space modules
+
+Station modules, crew compartments, the Probe, the Space Telescope, the satellite batches, mobile habitats
+and mining modules are aerospace hardware like the vehicles, so they follow the same build-time rule
+(`ModuleBuildRules`): × 4, halved by Improved Stack Assembly, halved again for Solex. Realistic Rockets'
+`facilities.yaml` holds the base times (a station habitat module 135 days: Solex with the research 135,
+NASA and ESA 540). Exceptions (`ModuleExceptions`): Construction Equipment (a site kit of cranes and
+excavators, 30 days for everyone), the contract's nuclear device and the asteroid engine.
+
+- **Build time only.** Module prices and materials are not multiplied; the economy keeps them as they were.
+- **The ×4** is written into the module's `timeToBuildInDays` like the vehicles' (logged per module).
+- **The research and Solex bonuses** are applied in the same `GetBonus` postfix as the company bonus. A
+  research bonus can name all launch vehicles, all spacecraft, all facilities (ground ones included) or a
+  list of IDs; a list of 30 modules would fill the research tooltip, so instead a company that holds the
+  research's build unlocks (the ones it grants for vehicles) gets the same time percent on modules. The
+  build menu and the construction timers read the same `GetBonus`, so both show the right time.
+- Modules already in production keep their progress; the rest takes the new time.
 
 **How it works:**
 
@@ -376,6 +426,9 @@ after editing.
 | `[Crew] ColonistSupplyKgPerDay` | kg | Default 10. 0 = vanilla (0.45). Ship crews scale with it. See section 6. |
 | `[CyclicalMissions] ModuleDelivery` | `true`/`false` | Default true. false = vanilla (crew compartments only). See section 8. |
 | `[Production] BuildTimeScale` | number | Default 4. 1 = vanilla build times. See section 7. |
+| `[Production] ModuleBuildRules` | `true`/`false` | Default true: space modules follow the build-time rule (time only). |
+| `[Production] ModuleExceptions` | ids, comma-separated | Default `module_construction, module_contractitem, build_asteroid_engine_module`. |
+| `[Production] ShipBuildDays` | `id:days`, comma-separated | Base build days of hull ships (the game ignores their `timeToBuildInDays`). See section 7. |
 | `[Production] BuildMaterialScale` | number | Default 4. 1 = the recipes as written. |
 | `[Production] ScaleTurnaround` | `true`/`false` | Default true: turnaround is 4 × longer too. false = turnaround keeps its vanilla length. |
 | `[Production] ResearchBuildBonus` | `research:costPercent:timePercent`, comma-separated | Default `research_lv_upgr1:50:50`. |

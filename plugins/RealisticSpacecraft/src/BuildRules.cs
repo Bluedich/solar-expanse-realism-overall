@@ -15,6 +15,13 @@
 //      game's own bonus, which only adds percentages (two -50 % would make things free).
 //   5. Buying a queued vehicle's materials (Ctrl+click): the shortfall is counted from the whole tonnes the
 //      production queue checks, so fractional recipes (0.2 t of chips) no longer leave a build stuck.
+//   6. Space modules (station modules, crew compartments, probes, satellites, mobile habitats...) follow the
+//      same build-time rule: x BuildTimeScale, the research's time percent, the company's time factor. Their
+//      price and materials are not scaled. A research bonus can only name all launch vehicles, all spacecraft,
+//      all facilities or a list of IDs, so for modules the research part is applied in the GetBonus postfix
+//      (when the company holds the research's own build-speed unlock) instead of as a visible unlock.
+//   7. Ships built from a completed hull design take hull time + parts time; the game ignores their
+//      timeToBuildInDays, which Teddit writes. ShipBuildDays sets their total (before the factor) on the hull.
 //
 // How the game uses a bonus (BonusController.GetBonus): cost and time are multiplied by
 // (100 - sum of the bonus percentages) / 100. Written for C# 5 (.NET Framework csc.exe).
@@ -47,11 +54,50 @@ namespace RealisticSpacecraft
         private static readonly string[] Targets = { "LV", "SC" }; // UnlockData.ETypeSO: every launch vehicle / spacecraft
         private static readonly HashSet<string> logged = new HashSet<string>();
 
+        // Modules under the build-time rule
+        internal static bool ModuleRules = true;
+        private static readonly HashSet<string> ModuleExceptions = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        private static HashSet<int> ruleModules = new HashSet<int>();            // instance ids, rebuilt by ScaleTimes
+        // research time percent -> the build unlocks that research grants (a company holding one has it); rebuilt by Run
+        private static List<KeyValuePair<float, List<object>>> researchMarkers = new List<KeyValuePair<float, List<object>>>();
+        // Ships built from a completed hull: total build days before the factor
+        private static readonly Dictionary<string, float> ShipDays = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+
         internal static void Bind(ConfigFile cfg)
         {
             TimeScale = cfg.Bind("Production", "BuildTimeScale", 4f,
-                "Build time of every launch vehicle, spacecraft and spacecraft part is multiplied by this. 1 = vanilla times. " +
-                "Realistic Economy has the matching price factor ([General] VehicleBuildCostScale).").Value;
+                "Build time of every launch vehicle, spacecraft, spacecraft part and space module is multiplied by this. 1 = vanilla times. " +
+                "Realistic Economy has the matching price factor ([General] VehicleBuildCostScale), for vehicles only.").Value;
+            ModuleRules = cfg.Bind("Production", "ModuleBuildRules", true,
+                "true = space modules (station modules, crew compartments, probes, telescope, satellite batches, mobile habitats, " +
+                "mining modules...) follow the build-time rule of launch vehicles: x BuildTimeScale, the time percent of " +
+                "ResearchBuildBonus and the time factor of CompanyBuildBonus. Only build time: their price and materials " +
+                "are unchanged. Realistic Rockets' facilities.yaml holds their times before the factor.").Value;
+            foreach (string x in cfg.Bind("Production", "ModuleExceptions",
+                "module_construction, module_contractitem, build_asteroid_engine_module",
+                "Space modules that keep their build time as written, for every company. Default: Construction Equipment " +
+                "(a site kit of cranes and excavators, not aerospace hardware), the contract's nuclear device, the asteroid engine.").Value.Split(','))
+                if (x.Trim().Length > 0) ModuleExceptions.Add(x.Trim());
+            string ships = cfg.Bind("Production", "ShipBuildDays",
+                "spacecraft_chem_small:60, spacecraft_chem_mid2:240, spacecraft_electric_metis:240, spacecraft_electric_mid:365, " +
+                "spacecraft_nuke_small:365, spacecraft_electric_small:450, spacecraft_nuke_mid:450, spacecraft_nuke_large:540, " +
+                "spacecraft_nuke_nolv:720, spacecraft_fusion_small:540, spacecraft_fusion_mid:630, spacecraft_fusion_large:720, " +
+                "spacecraft_asteroid_puller:1080",
+                "Build days of ships built from a completed hull design, before BuildTimeScale and the bonuses (so: Solex with " +
+                "Improved Stack Assembly). The game ignores timeToBuildInDays for these ships (Teddit's field) and uses hull + " +
+                "parts time; this sets the hull so that the total is this figure. Format id:days, comma-separated. Ships not " +
+                "listed keep their vanilla time (Stratos 180, the sails 180-240). Default: Iris 60, Selene 240, Metis 240, " +
+                "Hecate 365, Prometheus 365, Hermes 450, Hephaistos 450, Ariane 540, Cronos 720, Nike 540, Sirius 630, Zeus 720, " +
+                "asteroid puller 1080.").Value;
+            foreach (string part in ships.Split(','))
+            {
+                if (part.Trim().Length == 0) continue;
+                string[] p = part.Trim().Split(':');
+                float d;
+                if (p.Length == 2 && float.TryParse(p[1].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out d) && d > 0f)
+                    ShipDays[p[0].Trim()] = d;
+                else Plugin.Log.LogError("Bad [Production] ShipBuildDays entry '" + part.Trim() + "' (expected id:days).");
+            }
             if (TimeScale <= 0f) TimeScale = 1f;
             MaterialScale = cfg.Bind("Production", "BuildMaterialScale", 4.0,
                 "Build materials of every launch vehicle and spacecraft are multiplied by this: the Teddit recipes of the " +
@@ -98,7 +144,7 @@ namespace RealisticSpacecraft
         internal static List<Type> PatchTypes()
         {
             List<Type> t = new List<Type> { typeof(QueueShortfallPatch) };
-            if (CompanyBonus.Count > 0) t.Add(typeof(CompanyBuildBonusPatch));
+            if (CompanyBonus.Count > 0 || (ModuleRules && ResearchBonus.Count > 0)) t.Add(typeof(CompanyBuildBonusPatch));
             if (TimeScale != 1f && !scaleTurnaround) t.Add(typeof(TurnaroundPatch));
             return t;
         }
@@ -112,6 +158,8 @@ namespace RealisticSpacecraft
             foreach (KeyValuePair<string, float[]> kv in ResearchBonus)
                 r.Add(kv.Key + " -" + F(kv.Value[0]) + " % cost, -" + F(kv.Value[1]) + " % build time");
             Plugin.Log.LogInfo("Build rules: build time x" + F(TimeScale) + " for launch vehicles, spacecraft and parts" +
+                (ModuleRules ? " and space modules (time only; except " + string.Join(", ", new List<string>(ModuleExceptions).ToArray()) + ")" : "") +
+                "; " + ShipDays.Count + " hull ships with set build days" +
                 (scaleTurnaround ? " (turnaround too)" : " (turnaround unchanged)") +
                 ", build materials x" + F((float)MaterialScale) +
                 "; research: " + (r.Count > 0 ? string.Join("; ", r.ToArray()) : "none") +
@@ -130,6 +178,26 @@ namespace RealisticSpacecraft
             return byController.TryGetValue(bc.GetInstanceID(), out f) ? f : null;
         }
 
+        internal static bool IsRuleModule(UnityEngine.Object o)
+        {
+            return ModuleRules && o != null && ruleModules.Contains(o.GetInstanceID());
+        }
+
+        // Build-time factor of a module for this company: its research (the same time percent as for vehicles,
+        // when it holds that research's build unlocks), times its company factor.
+        internal static float ModuleTimeFactor(Manager.BonusController bc)
+        {
+            float k = 1f;
+            float[] f = FactorsOf(bc);
+            if (f != null) k *= f[1];
+            IList have = fBonusList != null ? fBonusList.GetValue(bc) as IList : null;
+            if (have == null) return k;
+            foreach (KeyValuePair<float, List<object>> m in researchMarkers)
+                foreach (object u in m.Value)
+                    if (have.Contains(u)) { k *= Math.Max(0f, 1f - m.Key / 100f); break; }
+            return k;
+        }
+
         // ---- periodic work (from Apply.Run, after Teddit) ----
 
         private static bool resolved;
@@ -137,7 +205,9 @@ namespace RealisticSpacecraft
         private static FieldInfo fRdList, fRdSingle, fUAction, fUBonus, fUParam, fUIds, fUShow, fUList, fUList2;
         private static FieldInfo fBonusList, fDone;
         private static MethodInfo mClone;
-        private static Type tLv, tShip, tPart, tRd;
+        private static Type tLv, tShip, tPart, tRd, tModule;
+        private static FieldInfo fHullDone;
+        private static PropertyInfo pHullTotal;
 
         private static void Resolve()
         {
@@ -150,7 +220,13 @@ namespace RealisticSpacecraft
             Type tUnlock = typeof(Game.CompanyScripts.UnlockData);
             fTime = AccessTools.Field(typeof(Data.ScriptableObject.MyIDScriptableObjectProductionItem), "timeToBuildInDays");
             fShipHull = AccessTools.Field(tShip, "hull");
-            fHullTime = AccessTools.Field(AccessTools.TypeByName("Game.ObjectInfoDataScripts.Hull"), "buildTimeBase");
+            Type tHull = AccessTools.TypeByName("Game.ObjectInfoDataScripts.Hull");
+            fHullTime = AccessTools.Field(tHull, "buildTimeBase");
+            fHullDone = AccessTools.Field(tHull, "isCompletedDesign");
+            pHullTotal = AccessTools.Property(tHull, "BuildTime");   // buildTimeBase + the parts' build times
+            tModule = typeof(Data.ScriptableObject.SpaceModuleDescriptor);
+            if (fHullDone == null || pHullTotal == null)
+                Plugin.Log.LogError("Build rules: Hull.isCompletedDesign or Hull.BuildTime not found; [Production] ShipBuildDays will not work.");
             fPartTime = AccessTools.Field(tPart, "buildTime");
             fRdList = AccessTools.Field(tRd, "unlockDataList");
             fRdSingle = AccessTools.Field(tRd, "unlockData");
@@ -176,6 +252,17 @@ namespace RealisticSpacecraft
             Dictionary<object, List<object>> unlocks = new Dictionary<object, List<object>>();
             try { EditResearch(unlocks); }
             catch (Exception e) { if (logged.Add("#research")) Plugin.Log.LogError("Research build bonus failed: " + e); }
+
+            // Modules: a company holding a research's build unlocks gets that research's time percent on modules too.
+            List<KeyValuePair<float, List<object>>> markers = new List<KeyValuePair<float, List<object>>>();
+            foreach (KeyValuePair<object, List<object>> kv in unlocks)
+            {
+                float[] pct;
+                string rid = Apply.Id(kv.Key);
+                if (rid != null && ResearchBonus.TryGetValue(rid, out pct) && pct[1] > 0f && kv.Value.Count > 0)
+                    markers.Add(new KeyValuePair<float, List<object>>(pct[1], kv.Value));
+            }
+            researchMarkers = markers;
 
             try { Companies(unlocks); }
             catch (Exception e) { if (logged.Add("#companies")) Plugin.Log.LogError("Company build bonus setup failed: " + e); }
@@ -210,17 +297,37 @@ namespace RealisticSpacecraft
 
         private static void ScaleTimes()
         {
-            if (TimeScale == 1f) return;
+            // Modules under the rule (also when TimeScale is 1: the research and company bonuses still apply)
+            HashSet<int> mods = new HashSet<int>();
+            int scaledMods = 0;
+            if (ModuleRules && tModule != null)
+                foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tModule))
+                {
+                    string id = Apply.Id(o);
+                    if (id == null || ModuleExceptions.Contains(id)) continue;
+                    mods.Add(o.GetInstanceID());
+                    if (TimeScale != 1f && ScaleField(o, fTime, id)) scaledMods++;
+                }
+            ruleModules = mods;
+            if (scaledMods > 0) Plugin.Log.LogInfo("Build time x" + F(TimeScale) + " applied to " + scaledMods + " space modules (" + mods.Count + " under the build rules).");
+
+            if (TimeScale == 1f && ShipDays.Count == 0) return;
             int parts = 0;
-            foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tLv)) ScaleField(o, fTime, Apply.Id(o));
-            if (tPart != null)
-                foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tPart))
-                    if (ScaleField(o, fPartTime, null)) parts++;
+            if (TimeScale != 1f)
+            {
+                foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tLv)) ScaleField(o, fTime, Apply.Id(o));
+                if (tPart != null)
+                    foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tPart))
+                        if (ScaleField(o, fPartTime, null)) parts++;
+            }
             foreach (UnityEngine.Object o in Resources.FindObjectsOfTypeAll(tShip))
             {
                 string id = Apply.Id(o);
                 // Ships built from a hull take hull time + parts time; the others use the plain field.
                 object hull = fShipHull != null ? fShipHull.GetValue(o) : null; // boxed Hull (or null)
+                float days;
+                if (id != null && ShipDays.TryGetValue(id, out days)) { SetShipDays(o, id, hull, days * TimeScale); continue; }
+                if (TimeScale == 1f) continue;
                 ScaleField(o, fTime, hull == null ? id : null);
                 if (hull == null || fHullTime == null) continue;
                 float cur = Convert.ToSingle(fHullTime.GetValue(hull)), want;
@@ -231,6 +338,27 @@ namespace RealisticSpacecraft
                     Plugin.Log.LogInfo(id + " hull build time: " + F(cur) + " -> " + F(want) + " days (its parts are scaled too)");
             }
             if (parts > 0) Plugin.Log.LogInfo("Build time x" + F(TimeScale) + " applied to " + parts + " spacecraft parts.");
+        }
+
+        // A ship with set build days: the plain field gets the total, and on a completed hull design (whose build time
+        // is hull + parts) the hull gets the total minus its parts' time (the parts are already scaled above).
+        private static void SetShipDays(UnityEngine.Object o, string id, object hull, float total)
+        {
+            float cur = Convert.ToSingle(fTime.GetValue(o));
+            if (Math.Abs(cur - total) > 1e-3f) fTime.SetValue(o, total);
+            lastBase[o.GetInstanceID()] = total;
+            if (hull == null || fHullTime == null || fHullDone == null || pHullTotal == null) return;
+            if (!(bool)fHullDone.GetValue(hull)) return;
+            float baseNow = Convert.ToSingle(fHullTime.GetValue(hull));
+            float partsTime = Convert.ToSingle(pHullTotal.GetValue(hull, null)) - baseNow;
+            float want = Math.Max(0f, total - partsTime);
+            lastHull[o.GetInstanceID()] = want;
+            if (Math.Abs(baseNow - want) <= 1e-3f) return;
+            fHullTime.SetValue(hull, want);   // edits the boxed copy...
+            fShipHull.SetValue(o, hull);      // ...which is written back into the Nullable<Hull>
+            if (logged.Add(id + "#days" + F(total)))
+                Plugin.Log.LogInfo(id + " build time: " + F(total) + " days before bonuses (hull " + F(baseNow) + " -> " + F(want) +
+                    (partsTime > 0f ? ", parts " + F(partsTime) : "") + "; [Production] ShipBuildDays " + F(total / TimeScale) + " x" + F(TimeScale) + ")");
         }
 
         // ---- 3. research ----
@@ -387,9 +515,14 @@ namespace RealisticSpacecraft
         {
             bool cost = __0 == ScriptableObjectScripts.EBonus.BuildCost;
             if (!cost && __0 != ScriptableObjectScripts.EBonus.BuildSpeed) return;
-            if (!(__1 is Data.ScriptableObject.LaunchVehicleType) && !(__1 is Data.ScriptableObject.SpacecraftType)) return;
-            float[] f = BuildRules.FactorsOf(__instance);
-            if (f != null) __result *= cost ? f[0] : f[1];
+            if (__1 is Data.ScriptableObject.LaunchVehicleType || __1 is Data.ScriptableObject.SpacecraftType)
+            {
+                float[] f = BuildRules.FactorsOf(__instance);
+                if (f != null) __result *= cost ? f[0] : f[1];
+                return;
+            }
+            // Space modules: build time only (research and company), their price is not part of the rule.
+            if (!cost && BuildRules.IsRuleModule(__1)) __result *= BuildRules.ModuleTimeFactor(__instance);
         }
     }
 
