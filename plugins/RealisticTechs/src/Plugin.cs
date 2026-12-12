@@ -124,7 +124,7 @@ namespace RealisticTechs
                 "any research. Default: the Carbon Power Plant (Carbon Release in vanilla): burning fuel for power is the " +
                 "oldest power technology there is. Remove its unlock from research.yaml as well, or it is locked again.");
             TreeRequirements = Config.Bind("TechTree", "Requirements",
-                "research_station_modular=research_category_lifesup;research_lifesup_9=research_station_modular;research_mg_construction=research_station_modular;research_lifesup_8=research_mg_construction;research_lifesup_14=research_mg_construction;research_station_rotating=research_lifesup_8+research_lifesup_14;research_orbital_storage_1=research_mg_construction;research_orbital_storage_2=research_orbital_storage_1;" +
+                "research_station_modular=research_category_lifesup;research_lifesup_9=research_station_modular;research_mg_construction=research_station_modular;research_lifesup_8=research_mg_construction;research_lifesup_14=research_mg_construction;research_station_rotating=research_lifesup_8+research_lifesup_14;research_orbital_storage_expanded=research_mg_construction;" +
                 "research_lv_alice=research_lv_main1;research_lv_main3=research_lv_main1;research_lv_main2=research_lv_main3;" +
                 "research_lv_upgr3=research_lv_main2;research_lv2_chemadvanced=research_chem_main6+research_lv_upgr3;" +
                 "research_lv_moduleconstruction=research_lv_main2+research_lifesup_12;research_commsats=research_category_observation;research_sc_helios=research_sc_centaur+research_lv_main2;research_sc_orion=research_category_sc;research_sc_hermes=research_sc_orion",
@@ -144,7 +144,7 @@ namespace RealisticTechs
                 "separated by ';': the child is drawn as a branch of the parent instead of under one of its real " +
                 "prerequisites (the tech panel still lists those). Optional @n sets the child's order among the parent's " +
                 "branches (the game's subStage; lower is higher up, most research has -1). Both must be in the same " +
-                "sub-branch. Default: orders the Launch Vehicles branch and the Colonization branch under Modular Microgravity Infrastructure (Orbital Construction, Orbital Storage I and II), and draws Modular Spin-Grav Infrastructure under Spin-Grav Habitation (every parent listed is a real prerequisite). Empty = off.");
+                "sub-branch. Default: orders the Launch Vehicles branch and the Colonization branch under Modular Microgravity Infrastructure (Orbital Construction, Expanded Orbital Storage), and draws Modular Spin-Grav Infrastructure under Spin-Grav Habitation (every parent listed is a real prerequisite). Empty = off.");
             TreeBorrowIcons = Config.Bind("TechTree", "BorrowIcons", "research_sc_perseus=spacecraft_chem_lander;research_sc_centaur=spacecraft_chem_mid;research_sc_artemis=spacecraft_chem_heavylander",
                 "A research without an icon takes another one's. Format research=iconSource, separated by ';'. Teddit gives a " +
                 "research it creates an icon only from an image file. Default: the Perseus, Centaur and Artemis researches show the " +
@@ -1192,7 +1192,7 @@ namespace RealisticTechs
     {
         internal const string DefaultList =
             "research_lv_upgr1>research_lv_main1@1;research_lv_main3>research_lv_main1@2;" +
-            "research_lv_moduleconstruction>research_lv_main2@1;research_lifesup_9>research_station_modular@1;research_mg_construction>research_station_modular@2;research_lifesup_14>research_mg_construction@1;research_orbital_storage_1>research_mg_construction@2;research_lifesup_8>research_mg_construction@3;research_station_rotating>research_lifesup_8";
+            "research_lv_moduleconstruction>research_lv_main2@1;research_lifesup_9>research_station_modular@1;research_mg_construction>research_station_modular@2;research_lifesup_14>research_mg_construction@1;research_orbital_storage_expanded>research_mg_construction@2;research_lifesup_8>research_mg_construction@3;research_station_rotating>research_lifesup_8";
 
         private static int depth;
         private static bool resolved;

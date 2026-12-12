@@ -3,7 +3,8 @@
 # Three sizes of each kind. Small: a kit (a cargo module built on the ground) that sets up the building where it is
 # delivered. Medium and large: built on site. Station modules are modules in all three sizes.
 # Ground storage (tanks, yards, warehouses) needs no research: it existed in 2020. Orbital and station storage is
-# unlocked by Orbital Construction (small), Orbital Storage I (medium) and II (large):
+# unlocked by Modular Microgravity Infrastructure (small), Orbital Construction (medium) and Expanded Orbital Storage
+# (large):
 # plugins\RealisticTechs\research.yaml.
 #
 # What each building holds is not here but in the plugin's config ([Buildings] Fixed, the same figures).

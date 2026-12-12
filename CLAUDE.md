@@ -226,9 +226,10 @@ look for in the logs:
   fit). Player only; no AI code is touched. No exception for Earth: starting storage buildings are placed after
   each load for whatever overflows, measured, not configured. Storage buildings in three sizes per kind (surface
   fluids/bulk/goods, orbital fluids/cargo, station modules); small = kits that deploy where delivered, large much
-  cheaper per tonne. Ground storage needs no research. Orbital and station storage: Orbital Construction
-  (small, plus orbital construction and fuel production) takes Spin-Grav Habitation's place under the station
-  tech; Orbital Storage I (medium) and II (large) follow it.
+  cheaper per tonne. Ground storage needs no research. Orbital and station storage: small with Modular
+  Microgravity Infrastructure, medium with Orbital Construction (new; also orbital construction, fuel production
+  and the station construction module; takes Spin-Grav Habitation's place under the station tech), large with
+  Expanded Orbital Storage (new, after Orbital Construction).
   Still planned: purchases limited to the room.
 - **Contracts ask for the end result, not the way:** objectives that prescribe research, a vehicle to build or
   equipment to deliver first are removed (Lunar Landing keeps "crew to Luna" and "crew back to Earth"). Table

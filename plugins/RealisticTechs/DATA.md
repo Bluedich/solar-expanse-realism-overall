@@ -40,5 +40,5 @@ Files here: `research.yaml` (the Launch Vehicles tree, the satellite research, w
   Equipment was behind Planetary Habitats for a while, which left nobody able to build anything on
   Earth.) It also makes Modular Microgravity
   Infrastructure the start of the Colonization branch, with Planetary Habitats and Orbital Construction
-  behind it (then In-Orbit Production, Orbital Storage I and II, and Spin-Grav Habitation). The Realistic Techs plugin (`plugins\RealisticTechs`) sets the locks, applies the same
+  behind it (then In-Orbit Production, Expanded Orbital Storage, and Spin-Grav Habitation). The Realistic Techs plugin (`plugins\RealisticTechs`) sets the locks, applies the same
   prerequisites early, moves the branch root in the tree display, and has the full table in its README.

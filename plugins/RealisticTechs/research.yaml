@@ -106,6 +106,12 @@ research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE: branch root; s
     - action: UnlockFacility
       id: module_station_habitat       # Habitat Module: crew quarters are part of every modular station (Zvezda, Tianhe).
                                        # On-Site 3D Printing still lists it too, as in vanilla; it comes later in this branch.
+    - action: UnlockFacility
+      id: module_storage_otank_s       # Realistic Storage: the small orbital storage kits and the Stowage Module (the
+    - action: UnlockFacility           # user's decision: storage is part of modular station infrastructure; every ISS
+      id: module_storage_rack_s        # flight brought stowage)
+    - action: UnlockFacility
+      id: module_station_storage_s
 
 research_lifesup_9:        # PLANETARY HABITATS: behind the station tech; leads to Regolith Shielding and On-Site 3D Printing.
   requirementsResearch:      # Its unlocks stay vanilla (outpost, habitat). Construction Equipment was gated here for a
@@ -113,15 +119,15 @@ research_lifesup_9:        # PLANETARY HABITATS: behind the station tech; leads 
 
 # Orbital Construction (new, the user's tree of 2026-12-12) takes Spin-Grav Habitation's place behind the station
 # tech: building in orbit comes before living in spun habitats. It carries the in-orbit construction and fuel production
-# that this mod had put on Spin-Grav Habitation, and the small orbital and station storage (Realistic Storage;
-# ground storage needs no research). Its branches, top to
-# bottom: In-Orbit Production, Orbital Storage I (then II), Spin-Grav Habitation (then Modular Spin-Grav
+# that this mod had put on Spin-Grav Habitation, and the medium orbital and station storage (Realistic Storage; the
+# small sizes come with the station tech, ground storage needs no research). Its branches, top to
+# bottom: In-Orbit Production, Expanded Orbital Storage, Spin-Grav Habitation (then Modular Spin-Grav
 # Infrastructure). The Realistic Techs plugin sets the same prerequisites ([TechTree] Requirements) and the order
 # ([TechTree] DisplayParents). 3,000,000 work-hours, Spin-Grav Habitation's cost, whose place and unlocks it takes.
 research_mg_construction:  # ORBITAL CONSTRUCTION (new)
   name: Orbital Construction
   icon: icons/mg_construction.png
-  description: "Assembling structures, tanks and plants in orbit from delivered parts. Unlocks the orbital construction facility, the station construction module, orbital fuel production, and the small orbital storage kits and stowage module."
+  description: "Assembling structures, tanks and plants in orbit from delivered parts. Unlocks the orbital construction facility, the station construction module, orbital fuel production, propellant depots, cargo hubs and logistics modules."
   researchType: Biotech
   researchSubType: SubBranch_Colonization
   isLocked: false
@@ -148,40 +154,17 @@ research_mg_construction:  # ORBITAL CONSTRUCTION (new)
                                            # (construction equipment ability), which no station of 2020 was: the ISS was
                                            # assembled from finished modules.
     - action: UnlockFacility
-      id: module_storage_otank_s           # Realistic Storage: the small orbital kits and the small station module
-    - action: UnlockFacility
-      id: module_storage_rack_s
-    - action: UnlockFacility
-      id: module_station_storage_s
-
-# Orbital Storage I and II (new): the medium and large orbital and station storage of Realistic Storage (ground storage
-# needs no research: tanks, yards and warehouses existed in 2020) (the user's tree: both under Orbital Construction). I costs what Spin-Grav Habitation does, II what
-# Modular Spin-Grav Infrastructure does (the place it takes in the tree).
-research_orbital_storage_1:  # ORBITAL STORAGE I (new)
-  name: Orbital Storage I
-  icon: icons/orbital_storage_1.png
-  description: "Propellant depots and cargo hubs in orbit, logistics modules for stations."
-  researchType: Biotech
-  researchSubType: SubBranch_Colonization
-  isLocked: false
-  isLockedForUI: false
-  workHourToComplete: 3000000
-  stage: 0
-  subStage: -1
-  showInTree: false
-  newViewResearchTreeParent: research_mg_construction
-  requirementsResearch:
-    - research_mg_construction
-  unlocks:
-    - action: UnlockFacility
-      id: build_storage_otank_m
+      id: build_storage_otank_m            # Realistic Storage: the medium orbital storage and station module
     - action: UnlockFacility
       id: build_storage_rack_m
     - action: UnlockFacility
       id: module_station_storage_m
-research_orbital_storage_2:  # ORBITAL STORAGE II (new)
-  name: Orbital Storage II
-  icon: icons/orbital_storage_2.png
+
+# Expanded Orbital Storage (new): the large orbital and station storage of Realistic Storage, after Orbital Construction
+# (the user's tree). 5,520,000 work-hours, Modular Spin-Grav Infrastructure's cost.
+research_orbital_storage_expanded:  # EXPANDED ORBITAL STORAGE (new)
+  name: Expanded Orbital Storage
+  icon: icons/orbital_storage_expanded.png
   description: "Orbital storage on an industrial scale: depot complexes and freight terminals in orbit, logistics hubs for stations."
   researchType: Biotech
   researchSubType: SubBranch_Colonization
@@ -191,9 +174,9 @@ research_orbital_storage_2:  # ORBITAL STORAGE II (new)
   stage: 0
   subStage: -1
   showInTree: false
-  newViewResearchTreeParent: research_orbital_storage_1
+  newViewResearchTreeParent: research_mg_construction
   requirementsResearch:
-    - research_orbital_storage_1
+    - research_mg_construction
   unlocks:
     - action: UnlockFacility
       id: build_storage_otank_l

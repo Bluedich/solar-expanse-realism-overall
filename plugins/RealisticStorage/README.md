@@ -107,9 +107,9 @@ are much cheaper per tonne. Station modules are modules in all three sizes.
   Per tonne, large is 4-10 times cheaper than small. Upkeep 4, 3 or 2 % of the price a year. Staff: none for the
   small ones and in orbit; 5 (medium) and 20 (large) on the ground.
 - Research: ground storage (tanks, yards, warehouses, all three sizes) needs none; it existed in 2020 (the
-  user's decision). Orbital and station storage (Realistic Techs `research.yaml`, the user's tree): Orbital
-  Construction unlocks the small orbital kits and the Stowage Module, Orbital Storage I the medium sizes, Orbital
-  Storage II the large ones.
+  user's decision). Orbital and station storage (Realistic Techs `research.yaml`, the user's tree): Modular
+  Microgravity Infrastructure unlocks the small orbital kits and the Stowage Module (the agencies start with it),
+  Orbital Construction the medium sizes, Expanded Orbital Storage the large ones (the user's decision, 2026-12-13).
 - Each has its own icon, chosen by the user from three drawn options (`tools/icons/storage_*.py`); a kit shares its
   building's icon.
 
