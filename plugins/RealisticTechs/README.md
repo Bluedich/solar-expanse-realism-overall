@@ -58,7 +58,7 @@ Three features moved out to their own plugins: the contract-chain rules and cycl
      `facility_placements.yaml`), which the plugin names **ISS (Unity)**, **ISS (Zvezda)** and **Tiangong**
      (`[StartAssets] StationNames`; the game shows names in capitals). ESA has no station of its own: its ISS
      part, Columbus, is a module on the US segment. It keeps the tech, so it can add modules once it has a
-     station, but it cannot build a core until Spin-Grav Habitation: orbital construction only comes with
+     station, but it cannot build a core until Orbital Construction: orbital construction only comes with
      that tech, which is also why the other three are given their first station. Solex has to research the
      tech. A station core comes with its own small habitat and solar array, so it has some crew room and power
      from day one. The tech also unlocks the **Habitat Module** (`module_station_habitat`, On-Site 3D Printing
@@ -110,9 +110,20 @@ Three features moved out to their own plugins: the contract-chain rules and cycl
                      ├── Planetary Habitats (nobody starts with it)
                      │     ├── Regolith Shielding
                      │     └── On-Site 3D Printing
-                     └── Spin-Grav Habitation (orbital construction, refineries)
-                           └── In-Orbit Production ── ...
+                     └── Orbital Construction (new: building in orbit, station construction module, refineries, small orbital storage)
+                           ├── In-Orbit Production ── Orbital Gas Extractor
+                           ├── Orbital Storage I (new: medium) ── Orbital Storage II (new: large)
+                           └── Spin-Grav Habitation ── Modular Spin-Grav Infrastructure
    ```
+
+   The Orbital Construction line is the user's tree (2026-12-12): building in orbit comes before living in spun
+   habitats, so the new research takes Spin-Grav Habitation's place and the construction and fuel-production unlocks
+   this mod had put there; Spin-Grav Habitation keeps its vanilla unlock (the 0g colony). Orbital Storage I and II
+   unlock Realistic Storage's medium and large orbital and station storage; the small orbital kits and the Stowage
+   Module come with Orbital Construction. Ground storage (tanks, yards, warehouses) needs no research: it
+   existed in 2020 (the user's decision). Modular Spin-Grav Infrastructure is drawn under Spin-Grav Habitation and
+   needs it, and still needs In-Orbit Production as in vanilla. The three new research are created by Teddit
+   (`research.yaml`), each with its own icon (`icons/`, chosen by the user from three drawn options).
 
 5. **Facilities and modules that need research.** In 2020 nobody had off-world mining modules, construction
    or habitats, orbital shipyards or refineries, or industrial-scale RTGs and batteries, so these are locked
@@ -122,9 +133,12 @@ Three features moved out to their own plugins: the contract-chain rules and cycl
    |---|---|---|
    | Mining module (water, volatiles, metal, rare metal, silicon), mobile refinery | In-Situ Resource Utilization | nobody |
    | Station core, station habitat, solar and battery modules | Modular Microgravity Infrastructure | agencies |
-   | Orbital construction module and facility (needed to build in orbit, new station cores included), orbital fuel refinery, station fuel production module | Spin-Grav Habitation | nobody |
+   | Orbital construction module and facility (needed to build in orbit, new station cores included), station construction module (moved from In-Orbit Production, the user's decision), orbital fuel refinery, station fuel production module | Orbital Construction | nobody |
+   | Small orbital storage kits and the Stowage Module (Realistic Storage; ground storage is free) | Orbital Construction | nobody |
+   | Propellant Depot, Cargo Hub, Logistics Module | Orbital Storage I | nobody |
+   | Depot Complex, Freight Terminal, Logistics Hub Module | Orbital Storage II | nobody |
    | Mobile habitat | Improved Atmosphere Recycling | nobody |
-   | Station construction module, station spacecraft-construction module, orbital shipyard (moved from Spin-Grav Habitation, the user's decision) | In-Orbit Production | nobody |
+   | Station spacecraft-construction module, orbital shipyard (moved from Spin-Grav Habitation, the user's decision; In-Orbit Production now follows Orbital Construction) | In-Orbit Production | nobody |
    | Electrolysis plant, fuel refinery (ground) | Hydrolox | Solex |
    | Batteries (ground) | Solar Cell Arrays | nobody |
    | Radioisotope generator (an industrial-size RTG, not a rover's) | Nuclear Power | NASA |
@@ -180,7 +194,7 @@ Three features moved out to their own plugins: the contract-chain rules and cycl
 
    **Consequence:** NASA, Roscosmos and CNSA start with one station in Earth orbit and can add modules to it (solar,
    battery, habitat, lab) by launching them from Earth. Building anything new in orbit, including more
-   station cores, needs Spin-Grav Habitation; building on the Moon or another body needs Planetary Habitats.
+   station cores, needs Orbital Construction; building on the Moon or another body needs Planetary Habitats.
 
 ## Earth start
 
@@ -223,7 +237,10 @@ Realistic Economy now multiplies each company's speed by its research speed (Sol
 | Planetary Habitats (needs the station tech) | 1,200,000 | ~29 | ~16.5 |
 | *All six, one after another* | *6,648,000* | *~160 (about 13 years)* | *~91 (about 7.5 years)* |
 | Space Farming | 1,200,000 | ~29 | ~16.5 |
-| Spin-Grav Habitation (needs the station tech) | 3,000,000 | ~72 | ~41 |
+| Orbital Construction (new; needs the station tech) | 3,000,000 | ~72 | ~41 |
+| Spin-Grav Habitation (needs Orbital Construction) | 3,000,000 | ~72 | ~41 |
+| Orbital Storage I (new; needs Orbital Construction) | 3,000,000 | ~72 | ~41 |
+| Orbital Storage II (new; needs Orbital Storage I; Modular Spin-Grav Infrastructure's cost) | 5,520,000 | ~133 | ~76 |
 | Regolith Sifting (needs ISRU; mining bonus only) | 2,160,000 | ~52 | ~30 |
 | Reusable Launch Vehicles (Falcon; everyone but Solex) | 4,800,000 | ~115 | ~66 |
 | Superheavy Launch (Eagle; needs the one above) | 1,500,000 (vanilla 4,080,000; with Stratos at the same cost, about 6 years: this plugin's `research.yaml`) | ~36 | ~21 |
@@ -337,7 +354,7 @@ patching them changes no exit. Check again before adding a patch.
 | `[AllCompanies] RemoveDependents` | true | Also remove starting techs that require a removed one. If false, those companies are skipped. |
 | `[PerCompany] RemoveResearch` | Solex:research_lv_upgr3, Solex:research_observation_3, NASA:research_lv_upgr1, ESA:research_lv_upgr1, ESA:research_lifesup_1 | `Company:researchId`, comma-separated. `*` = every company, `!Name` = every company except Name (never the World Government). |
 | `[PerCompany] AddResearch` | Solex:research_commsats, !Solex:research_station_modular, NASA/ESA/CNSA:research_sc_centaur, NASA/CNSA:research_sc_perseus | Same format; prerequisites required. The ship researches are created by Realistic Spacecraft's Teddit data (its README has the table and the reasons): a hydrolox upper stage and robotic landers were in service at those agencies in 2020. |
-| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Spin-Grav Habitation → station tech; Aluminium-Ice Rockets and Reusable Launch Vehicles → Early Launch Systems; Superheavy Launch → Reusable Launch Vehicles; Improved Reusable Rockets → Superheavy Launch; Condor → Polynitrogen Fuel + Improved Reusable Rockets; Modular Rocket Construction → Superheavy Launch + On-Site 3D Printing; Communication Satellites → Observation (root); Stratos → Centaur + Superheavy Launch, Selene → Spacecraft, Hermes → Selene (the Spacecraft branch of Realistic Spacecraft) | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
+| `[TechTree] Requirements` | station tech → Life Support; Planetary Habitats and Orbital Construction → station tech; Spin-Grav Habitation, In-Orbit Production and Orbital Storage I → Orbital Construction; Orbital Storage II → Orbital Storage I; Modular Spin-Grav Infrastructure → Spin-Grav Habitation + In-Orbit Production; Aluminium-Ice Rockets and Reusable Launch Vehicles → Early Launch Systems; Superheavy Launch → Reusable Launch Vehicles; Improved Reusable Rockets → Superheavy Launch; Condor → Polynitrogen Fuel + Improved Reusable Rockets; Modular Rocket Construction → Superheavy Launch + On-Site 3D Printing; Communication Satellites → Observation (root); Stratos → Centaur + Superheavy Launch, Selene → Spacecraft, Hermes → Selene (the Spacecraft branch of Realistic Spacecraft) | `research=req1+req2`, separated by `;`. Keep in step with research.yaml. |
 | `[TechTree] MoveUnlocks` | id_Rocket_RocketType4:research_lv_main3>research_lv_main2 | `unlockedId:fromResearch>toResearch`, separated by `;`. Moves an unlock and un-hides the target research. Keep in step with research.yaml. |
 | `[TechTree] SwapRoot` | research_lifesup_9>research_station_modular | `old>new` branch root swap. Empty = off. |
 | `[StartAssets] LaunchVehicles` | NASA:id_Rocket_RocketType3 | Launch vehicles owned on Earth at the start of a new game. `Company:launchVehicleId` or `Company:launchVehicleId*count`, comma-separated. |
@@ -345,7 +362,7 @@ patching them changes no exit. Check again before adding a patch.
 | `[StartAssets] SupplyDays` | 365 | The player starts with the supplies its staff on Earth eat in this many days. 0 = off. |
 | `[Stations] FreeConstruction` | false | `true` gives stations back vanilla's hidden, free Orbital Construction facility. Applies to saves; switching back takes effect within seconds. |
 | `[TechTree] BorrowIcons` | Perseus, Centaur and Artemis = their spacecraft (the source may be a spacecraft id: its picture becomes the icon) | `research=iconSource`, separated by `;`: a research without an icon (Teddit gives one it creates an icon only from an image file) shows another one's. Its sprite, landscape sprite and sprite id are copied once the research exists; log line `Tech tree: <research> uses the icon of <source>.` (`... uses the picture of the spacecraft <source>.` for a spacecraft source). A missing research or source is retried, every second at first and every 10 s at most; after 10 minutes the log warns once about a research that exists but whose source does not |
-| `[TechTree] DisplayParents` | the branch order of the Launch Vehicles layout above | `child>parent`, separated by `;`: where a research is drawn, without changing what it needs. Optional `@n` sets its order among the parent's branches. Same sub-branch only. Empty = off. |
+| `[TechTree] DisplayParents` | the branch order of the Launch Vehicles layout above, and of the Colonization branch (Planetary Habitats over Orbital Construction; In-Orbit Production, Orbital Storage I, Spin-Grav Habitation; Modular Spin-Grav Infrastructure under Spin-Grav Habitation) | `child>parent`, separated by `;`: where a research is drawn, without changing what it needs. Optional `@n` sets its order among the parent's branches. Same sub-branch only. Empty = off. |
 | `[FacilityLocks] Enabled` | true | Turns rule 5 on or off (every game). |
 | `[FacilityLocks] Facilities` | the list in rule 5 | Facilities to lock besides those some research unlocks. |
 | `[FacilityLocks] KeepFree` | the ground mines and extractors, vehicle assembly, Construction Equipment (`module_construction`) | Facilities the plugin never locks. |

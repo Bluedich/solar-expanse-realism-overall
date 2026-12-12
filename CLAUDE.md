@@ -17,6 +17,7 @@ mod, and update it (with the real-world reasoning) in the same change.
 | `plugins/LaunchRules/` | Plugin, stands alone: launch rules, our rewrite of the Launch Fix mod |
 | `plugins/CyclicalModuleDelivery/` | Plugin, stands alone: module delivery on cyclical missions |
 | `plugins/DebugAgency/` | Plugin, stands alone: the Debug Agency test company |
+| `plugins/RealisticStorage/` | Plugin + Teddit data: storage capacity per location (buildings, parked ship holds and tanks), hard cap, production stop (`Storage.cs`, `HardCap.cs`), starting storage (`StartStorage.cs`); YAML: the storage buildings (research in Realistic Techs) |
 | `shared/` | `LeaveFix.cs`, compiled into each plugin that needs it (listed in its `build.ps1`) |
 | `config/*.cfg` | Our plugins' configs (tracked) |
 | `tools/` | `gen_recipes.py`, `patch_economy_cfg.py`, `inspect_il.ps1`, `game_version.py`, `icons/` (icon drawing; usage in README.md) |
@@ -216,6 +217,19 @@ look for in the logs:
   (`research_lv_main2`, Eagle). Solex starts with the first only. Superheavy Launch gates the rest of the
   reusable line (Improved Reusable Rockets, Modular Rocket Construction, and so Condor).
 
+- **Storage limits (Realistic Storage):** a location holds only what the company's buildings there and its parked
+  ships can hold, per class (fluids, bulk, goods; ship holds take any class, ship propellant tanks fluids). Hard
+  cap (soft cap tried and dropped): increases are cut to the room; flights that take a needed hold away,
+  payload-container flights to a place without room and scrapping needed storage are refused (greyed-out button
+  with a tooltip, never a pop-up); what still ends up without storage is deleted. A ship with a planned flight no
+  longer counts. Full storage stops production (mines skip the resource, factories run only as far as their outputs
+  fit). Player only; no AI code is touched. No exception for Earth: starting storage buildings are placed after
+  each load for whatever overflows, measured, not configured. Storage buildings in three sizes per kind (surface
+  fluids/bulk/goods, orbital fluids/cargo, station modules); small = kits that deploy where delivered, large much
+  cheaper per tonne. Ground storage needs no research. Orbital and station storage: Orbital Construction
+  (small, plus orbital construction and fuel production) takes Spin-Grav Habitation's place under the station
+  tech; Orbital Storage I (medium) and II (large) follow it.
+  Still planned: purchases limited to the room.
 - **Contracts ask for the end result, not the way:** objectives that prescribe research, a vehicle to build or
   equipment to deliver first are removed (Lunar Landing keeps "crew to Luna" and "crew back to Earth"). Table
   and exceptions in the ResultOnlyContracts README; its own plugin (the user's decision), `src/ContractObjectives.cs`.

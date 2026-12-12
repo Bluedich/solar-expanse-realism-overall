@@ -12,6 +12,7 @@ itself, the Workshop mods (Teddit, Planetary Resource Fix) and logs are not trac
 | `plugins/LaunchRules` | Plugin, stands alone: mission-planner launch rules (our rewrite of the Launch Fix mod) |
 | `plugins/CyclicalModuleDelivery` | Plugin, stands alone: cyclical missions deliver modules |
 | `plugins/DebugAgency` | Plugin, stands alone: a test company with all research and $100B |
+| `plugins/RealisticStorage` | Plugin + Teddit data: storage limits; a location holds what its buildings and parked ships can hold, production stops when storage is full; storage buildings in three sizes (surface, orbit, station), starting storage |
 | `shared/` | Source compiled into several plugins: `LeaveFix.cs` (see CLAUDE.md, "Gotchas") |
 | `config/*.cfg` | Our plugins' settings |
 | `tools/` | Helper scripts (below) |

@@ -4,6 +4,10 @@
 !/README.md
 !/CLAUDE.md
 !/tools/
+/tools/icons/vanilla/
+/tools/icons/out/
+/tools/icons/boards/
+__pycache__/
 !/shared/
 
 !/config/
@@ -15,6 +19,7 @@
 !/config/hugos.solarexpanse.cyclicalmoduledelivery.cfg
 !/config/hugos.solarexpanse.debugagency.cfg
 !/config/hugos.solarexpanse.resultonlycontracts.cfg
+!/config/hugos.solarexpanse.realisticstorage.cfg
 
 !/plugins/
 /plugins/*
@@ -25,6 +30,7 @@
 !/plugins/LaunchRules/
 !/plugins/CyclicalModuleDelivery/
 !/plugins/DebugAgency/
+!/plugins/RealisticStorage/
 
 # Build outputs (rebuild with each plugin's src\build.ps1)
 *.dll

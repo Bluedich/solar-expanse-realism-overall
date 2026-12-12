@@ -1,0 +1,10 @@
+{
+    "id": "local.realistic-storage",
+    "name": "Realistic Storage",
+    "version": "0.2.0",
+    "author": "local",
+    "description": "Storage buildings in three sizes: surface tanks, yards and warehouses, orbital tanks and cargo racks, station logistics modules. The data half of the Realistic Storage plugin.",
+    "workshopId": "",
+    "preview": "",
+    "tags": []
+}

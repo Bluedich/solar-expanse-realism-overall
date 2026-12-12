@@ -5,6 +5,8 @@ from PIL import Image, ImageDraw, ImageFilter, ImageChops
 import math
 S = 512
 BLUE = (30, 130, 255)
+YELLOW = (255, 200, 40)
+GREEN = (40, 220, 110)
 def lerp(a, b, t): return a + (b - a) * t
 def ramp(stops, t):
     for i in range(len(stops) - 1):
@@ -74,13 +76,15 @@ class Icon:
         d = ImageDraw.Draw(self.glowl)
         rc = r * 0.18
         d.ellipse((c[0] - rc, c[1] - rc, c[0] + rc, c[1] + rc), fill=(190, 225, 255, int(230 * strength)))
-    def flare(self, c, size, thick=6):
+    def flare(self, c, size, thick=6, col=BLUE):
+        # star flare; the game colours it by placement: BLUE orbit and ships, YELLOW surface, GREEN station modules
+        light = tuple(min(255, int(v + (255 - v) * 0.45)) for v in col)
         g = Image.new('RGBA', (S, S), (0, 0, 0, 0)); d = ImageDraw.Draw(g)
         for dx, dy in ((1, 0), (0, 1)):
-            d.polygon([(c[0] - dx * size, c[1] - dy * size), (c[0] + dy * thick, c[1] + dx * thick), (c[0] + dx * size, c[1] + dy * size), (c[0] - dy * thick, c[1] - dx * thick)], fill=(120, 190, 255, 255))
+            d.polygon([(c[0] - dx * size, c[1] - dy * size), (c[0] + dy * thick, c[1] + dx * thick), (c[0] + dx * size, c[1] + dy * size), (c[0] - dy * thick, c[1] - dx * thick)], fill=light + (255,))
         g2 = g.filter(ImageFilter.GaussianBlur(4))
         self.glowl.alpha_composite(g2); self.glowl.alpha_composite(g)
-        self.glow(c, size * 0.45, 0.9)
+        self.glow(c, size * 0.45, 0.9, col)
     def bluefill(self, fn, glow=True):
         g = Image.new('RGBA', (S, S), (0, 0, 0, 0)); fn(ImageDraw.Draw(g))
         if glow: self.glowl.alpha_composite(g.filter(ImageFilter.GaussianBlur(7)))
