@@ -1083,7 +1083,8 @@ namespace RealisticTechs
 
     // A research Teddit creates has an icon only if its YAML points to an image file. [TechTree] BorrowIcons gives
     // such a research another one's icon instead: the sprite, the landscape sprite and the sprite id that rich text
-    // uses. The fields are copied (the getters are one-liners the JIT may inline), every second until done, as the
+    // uses (from a spacecraft source: its picture as the sprite only; vanilla research have no landscape sprite,
+    // and the detail panel would show the picture there). The fields are copied (the getters are one-liners the JIT may inline), every second until done, as the
     // research appears only once Teddit has applied research.yaml. Research created later in the session keep theirs.
     [HarmonyPatch(typeof(ObjectInfoManager), "Update")]
     internal static class ResearchIconPass
@@ -1137,8 +1138,9 @@ namespace RealisticTechs
                         if (ship == null || ship.RocketBackGround == null) continue;
                         done.Add(t[0]);
                         if ((UnityEngine.Object)(fSprite.GetValue(target) as UnityEngine.Sprite) != null) continue;   // it has its own
+                        // Only the node's sprite. The landscape sprite stays empty, as on every vanilla research
+                        // (the detail panel shows it as is, so a square ship picture there looks broken).
                         fSprite.SetValue(target, ship.RocketBackGround);
-                        if (fLandscape != null) fLandscape.SetValue(target, ship.RocketBackGround);
                         if (fSpriteId != null) fSpriteId.SetValue(target, ship.RocketBackGround.name);
                         Plugin.Log.LogInfo("Tech tree: " + t[0] + " uses the picture of the spacecraft " + t[1] + ".");
                         continue;
