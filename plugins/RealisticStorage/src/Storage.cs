@@ -10,9 +10,10 @@
 //   Room for class k = (building capacity of k - stock of k, if positive) + (ship holds - everything that
 //   overflows its class's buildings, if positive).
 //
-//   Hard cap: an increase is cut to the room (here); an action that would leave stock without storage is refused
-//   (a flight whose ships' holds are needed, a payload container flight to a place without room, scrapping a
-//   building or ship that is needed; HardCap.cs); whatever still ends up without storage is deleted (HardCap.cs).
+//   Hard cap: an increase is cut to the room (here); a purchase is limited to the room (Purchases.cs); a payload
+//   container flight to a place without room is refused, and a flight or a scrap that takes a needed hold or
+//   building asks for confirmation, listing what will be deleted (HardCap.cs); whatever still ends up without
+//   storage is deleted (HardCap.cs).
 //   Stock that was over capacity when the limit started is kept, and goes as it is used.
 //
 //   Production stop: a mine does not mine a resource that has no room (its deposit is not touched); a factory
@@ -136,7 +137,9 @@ namespace RealisticStorage
         internal static Type[] PatchTypes()
         {
             return new[] { typeof(SoftCapPatch), typeof(RefinePatch), typeof(MinePatch), typeof(GasPatch), typeof(LandingPatch), typeof(LoadPatch), typeof(TickPatch),
-                typeof(HardCap.PlannerPatch), typeof(HardCap.PlannerTooltipPatch), typeof(HardCap.ScrapFacilityPatch), typeof(HardCap.ScrapShipPatch) };
+                typeof(HardCap.PlannerPatch), typeof(HardCap.PlannerTooltipPatch), typeof(HardCap.SchedulePatch),
+                typeof(HardCap.ScrapClickPatch), typeof(HardCap.ScrapPopUpPatch), typeof(HardCap.ScrapInputPatch), typeof(HardCap.ScrapAmountPatch),
+                typeof(Purchases.FullFillPatch), typeof(Purchases.CanFullFillPatch), typeof(Purchases.DialogAmountPatch), typeof(Purchases.ConstructionBuyPatch) };
         }
 
         internal static void LogApplied()

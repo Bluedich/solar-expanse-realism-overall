@@ -6,15 +6,15 @@ resource anywhere: a hundred thousand tonnes of fuel in lunar orbit with nothing
 location (a body's surface or its orbit) holds only what the company's buildings there and its parked ships'
 holds can hold.
 
-Source: `src/Storage.cs` (capacity, cut on increases, production stop), `src/HardCap.cs` (refusals, deletion),
-`src/StartStorage.cs` (starting storage). Data: `facilities.yaml` (the storage buildings), `icons/`. Config:
+Source: `src/Storage.cs` (capacity, cut on increases, production stop), `src/HardCap.cs` (refusals,
+confirmations, deletion), `src/Purchases.cs` (purchases limited to the room), `src/StartStorage.cs` (starting storage). Data: `facilities.yaml` (the storage buildings), `icons/`. Config:
 `config/hugos.solarexpanse.realisticstorage.cfg`.
 
 ## Status
 
-Done: capacity, the hard cap, the production stop, the storage buildings, starting storage. Not tested in game yet.
-Still to do: purchases limited to the room, so the player never pays for goods that are not stored (today a
-purchase that does not fit is cut, and paid in full).
+Done: capacity, the hard cap, the production stop, the storage buildings, starting storage, purchases limited to the
+room. Seen in game: capacity, starting storage, orbital storage locked until its research. Not tested yet: the
+confirmations, the payload-container refusal, the purchase limit, kits.
 
 ## Classes
 
@@ -56,21 +56,34 @@ overflows its own class's buildings, if positive). Ship holds are shared by all 
 
 Nothing stays at a location without a building or a parked ship to hold it (the user's decision, 2026-12-12:
 no stockpiles where there is no vehicle or infrastructure; a soft cap, keeping the stock and only blocking
-increases, was tried first and dropped). Three layers:
+increases, was tried first and dropped). Four layers:
 
 1. **Increases are cut to the room.** Every change to a stockpile goes through one setter
    (`RowResourcesData.set_Value`): mining, factories, deliveries, market purchases, scrapping, life support. A
    decrease always goes through; if 50 t arrive with 20 t of room, 20 t are stored and 30 t are lost (logged).
-2. **Player actions that would leave stock without storage are refused**, with the reason shown:
-   - a flight whose departing ships' holds are needed for what stays at the start. The mission planner's
-     Schedule button fails its cargo check (`PMMissionParameter.CheckCanRemoveResourcesCargoLoadLimit`), and
-     the reason is added to the button's tooltip. The check counts the cargo and the propellant the flight takes.
+2. **Purchases are limited to the room** (`src/Purchases.cs`), so the player never pays for what cannot be stored:
+   - the market's take-offer dialog caps the amount at the room, in whole tonnes, as the game caps energy at the
+     free battery space. With no room at all its Accept button is greyed out, the reason in its tooltip
+     (`Offer.CanFullFill`, which the dialog asks).
+   - the "buy on market" button of a building or vehicle waiting for materials is greyed out, with the reason, when
+     what it would buy does not fit where it is delivered (`SpaceCraftConstructionWindow.CanIBuyOnMarket`).
+   - every purchase (`Offer.FullFill`) is cut to the room before the money is taken (logged). Sales are not touched.
+3. **Player actions that would leave stock without storage:**
    - a flight with an **Orbital Payload Container** (`[Ships] Containers`) to a destination without room for its
-     cargo: the container delivers and does not stay, so the cargo needs storage there (current capacity, checked
-     when the flight is planned).
-   - scrapping a building or a parked ship whose storage is needed: the window's Scrap button is greyed out, with
-     the reason in its tooltip (no pop-up: the user's decision).
-3. **Whatever still ends up without storage is deleted.** Once a second, at each of the player's locations, the
+     cargo is refused: the container delivers and does not stay, so the cargo needs storage there (current
+     capacity, checked when the flight is planned). The mission planner's Schedule button fails its cargo check
+     (`PMMissionParameter.CheckCanRemoveResourcesCargoLoadLimit`) and is greyed out; the reason is added to its
+     tooltip.
+   - a flight whose departing ships' holds or tanks hold part of what stays at the start asks for confirmation:
+     clicking Schedule opens a Yes/No pop-up listing the resources that will be deleted. The check counts the cargo
+     and the propellant the flight takes. Yes schedules the flight, and layer 4 deletes them.
+   - scrapping a building or a parked ship whose storage is needed: the game's own scrap confirmation lists the
+     resources that will be deleted (for a stack, its "how many" dialog, updated with each amount typed). Yes
+     scraps, and layer 4 deletes them.
+   The user's decisions (2026-12-13): a payload container is refused (greyed-out button with a tooltip); a departing
+   ship and scrapping are allowed after a warning that names what is lost (first greyed out too, then changed).
+   The list uses the same rule as the deletion, so it names what layer 4 takes.
+4. **Whatever still ends up without storage is deleted.** Once a second, at each of the player's locations, the
    stock nothing can hold (the excess) may only go down. A rise, seen on two checks in a row, is deleted from the
    classes that overflow, in proportion to each resource's stock, and logged (no pop-up). Cases: a
    ship left on a cyclical flight or on a flight planned when its hold was not needed yet; a ship unloaded and

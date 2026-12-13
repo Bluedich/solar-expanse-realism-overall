@@ -220,9 +220,10 @@ look for in the logs:
 
 - **Storage limits (Realistic Storage):** a location holds only what the company's buildings there and its parked
   ships can hold, per class (fluids, bulk, goods; ship holds take any class, ship propellant tanks fluids). Hard
-  cap (soft cap tried and dropped): increases are cut to the room; flights that take a needed hold away,
-  payload-container flights to a place without room and scrapping needed storage are refused (greyed-out button
-  with a tooltip, never a pop-up); what still ends up without storage is deleted. A ship with a planned flight no
+  cap (soft cap tried and dropped): increases are cut to the room; purchases are limited to the room (never paid
+  for what is not stored); payload-container flights to a place without room are refused (greyed-out button with a
+  tooltip); a flight that takes a needed hold away and scrapping needed storage ask for confirmation in a Yes/No
+  pop-up that lists the resources that will be deleted; what still ends up without storage is deleted. A ship with a planned flight no
   longer counts. Full storage stops production (mines skip the resource, factories run only as far as their outputs
   fit). Player only; no AI code is touched. No exception for Earth: starting storage buildings are placed after
   each load for whatever overflows, measured, not configured. Storage buildings in three sizes per kind (surface
@@ -231,7 +232,6 @@ look for in the logs:
   Microgravity Infrastructure, medium with Orbital Construction (new; also orbital construction, fuel production
   and the station construction module; takes Spin-Grav Habitation's place under the station tech), large with
   Expanded Orbital Storage (new, after Orbital Construction).
-  Still planned: purchases limited to the room.
 - **Contracts ask for the end result, not the way:** objectives that prescribe research, a vehicle to build or
   equipment to deliver first are removed (Lunar Landing keeps "crew to Luna" and "crew back to Earth"). Table
   and exceptions in the ResultOnlyContracts README; its own plugin (the user's decision), `src/ContractObjectives.cs`.

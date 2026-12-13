@@ -1,11 +1,12 @@
 // The hard cap: nothing stays at a location without a building or a parked ship to hold it.
 //
-//   Refused (player actions, with the reason shown):
-//   - a flight whose departing ships' holds are needed for what stays at the start (the mission planner's Schedule
-//     button fails its cargo check; the reason is added to its tooltip);
-//   - a flight with a payload container (it delivers and does not stay) to a destination without room for its cargo;
-//   - scrapping a building or a parked ship whose storage is needed (the window's Scrap button is greyed out, the reason
-//     in its tooltip).
+//   Refused: a flight with a payload container (it delivers and does not stay) to a destination without room for its
+//   cargo (the mission planner's Schedule button fails its cargo check and is greyed out; the reason is added to its
+//   tooltip).
+//   Confirmed first (a Yes/No pop-up lists the resources that will be deleted):
+//   - a flight whose departing ships' holds or tanks hold part of what stays at the start (on the Schedule click);
+//   - scrapping a building or a parked ship whose storage is needed (the list is added to the game's own scrap
+//     confirmation or "how many" dialog).
 //   Deleted: whatever still ends up without storage. Each second, for every location of the player's company, the
 //   stock nothing can hold ("excess") may only go down; any rise (a ship left on a cyclical or earlier planned
 //   flight, a cargo was unloaded by a ship that leaves again, several buildings were scrapped at once) is deleted
@@ -84,17 +85,18 @@ namespace RealisticStorage
             }
         }
 
-        // Removes `amount` t from the classes that overflow their buildings, in proportion to each resource's stock.
-        private static string Delete(ObjectInfoData d, double[] cap, double[] s, double amount)
+        // What deleting `amount` t takes from each stockpile row: the classes that overflow their buildings (capacity
+        // `cap`), in proportion to each resource's stock. The confirmation pop-ups show this list before the action;
+        // the backstop deletes it with the same rule after.
+        private static List<KeyValuePair<RowResourcesData, double>> Plan(ObjectInfoData d, double[] cap, double[] s, double amount)
         {
+            List<KeyValuePair<RowResourcesData, double>> cuts = new List<KeyValuePair<RowResourcesData, double>>();
             double[] over = new double[Storage.NClass];
             double total = 0;
             for (int k = 0; k < Storage.NClass; k++) { over[k] = Math.Max(0, s[k] - cap[k]); total += over[k]; }
-            if (total <= 0) return null;
+            if (total <= 0 || amount <= 0) return cuts;
             List<RowResourcesData> rows = Storage.Rows(d);
-            if (rows == null) return null;
-            Dictionary<string, double> byRes = new Dictionary<string, double>();
-            double done = 0;
+            if (rows == null) return cuts;
             for (int i = 0; i < rows.Count; i++)
             {
                 RowResourcesData r = rows[i];
@@ -102,20 +104,69 @@ namespace RealisticStorage
                 if (k < 0 || over[k] <= 0 || s[k] <= 0) continue;
                 double v = r.Value;
                 if (!(v > 0) || double.IsInfinity(v)) continue;
-                double cut = Math.Min(v, amount * over[k] / total * v / s[k]);
-                if (cut <= 0) continue;
-                r.Value = v - cut;
-                done += cut;
-                string name = r.ResourcesType.ID ?? "?";
-                double t; byRes.TryGetValue(name, out t); byRes[name] = t + cut;
+                double cut = Math.Min(v, Math.Min(amount, total) * over[k] / total * v / s[k]);
+                if (cut > 0) cuts.Add(new KeyValuePair<RowResourcesData, double>(r, cut));
             }
+            return cuts;
+        }
+
+        // "Steel 120 t, Water 30 t", largest first.
+        private static string Describe(List<KeyValuePair<RowResourcesData, double>> cuts, bool display)
+        {
+            Dictionary<string, double> byRes = new Dictionary<string, double>();
+            foreach (KeyValuePair<RowResourcesData, double> c in cuts)
+            {
+                ResourceDefinition rd = c.Key.ResourcesType;
+                string name = rd == null ? "?" : display ? DisplayName(rd) : Name(rd.ID ?? "?");
+                double t; byRes.TryGetValue(name, out t); byRes[name] = t + c.Value;
+            }
+            List<KeyValuePair<string, double>> list = new List<KeyValuePair<string, double>>(byRes);
+            list.Sort((a, b) => b.Value.CompareTo(a.Value));
+            StringBuilder sb = new StringBuilder();
+            foreach (KeyValuePair<string, double> kv in list)
+                sb.Append((sb.Length == 0 ? "" : ", ") + kv.Key + " " + (kv.Value >= 10 ? Storage.F0(kv.Value) : Storage.F1(kv.Value)) + " t");
+            return sb.ToString();
+        }
+
+        private static string DisplayName(ResourceDefinition rd)
+        {
+            try { string n = rd.Name; if (!string.IsNullOrEmpty(n)) return n; } catch { }
+            return Name(rd.ID ?? "?");
+        }
+
+        // Removes `amount` t from the classes that overflow their buildings, in proportion to each resource's stock.
+        private static string Delete(ObjectInfoData d, double[] cap, double[] s, double amount)
+        {
+            List<KeyValuePair<RowResourcesData, double>> cuts = Plan(d, cap, s, amount);
+            double done = 0;
+            foreach (KeyValuePair<RowResourcesData, double> c in cuts) { c.Key.Value = c.Key.Value - c.Value; done += c.Value; }
             if (done <= 0) return null;
-            StringBuilder b = new StringBuilder();
-            foreach (KeyValuePair<string, double> kv in byRes)
-                b.Append((b.Length == 0 ? "" : ", ") + Name(kv.Key) + " " + Storage.F1(kv.Value) + " t");
-            string line = Storage.Where(d) + ": " + Storage.F1(done) + " t (" + b + ")";
+            string line = Storage.Where(d) + ": " + Storage.F1(done) + " t (" + Describe(cuts, false) + ")";
             Plugin.Log.LogInfo("Storage: deleted at " + line + ", left without storage.");
             return line;
+        }
+
+        // The warning for an action that takes capacity `cap` -> `cap1` (and stock `s` -> `s1`) at d: what will be
+        // deleted, or null if everything still fits.
+        private static string LossWarning(ObjectInfoData d, double[] cap, double[] s, double[] cap1, double[] s1, string when)
+        {
+            double e0 = Storage.Excess(cap, s), e1 = Storage.Excess(cap1, s1);
+            if (e1 <= e0 + Tol) return null;
+            string head = "Storage at " + Storage.Where(d) + ": " + when + ", nothing else there can hold " + Storage.F0(e1 - e0) + " t.";
+            if (!Storage.deleteOverflow.Value)
+                return head + " It stays, but nothing more can be added there until it is used.";
+            string list = Describe(Plan(d, cap1, s1, e1 - e0), true);
+            return head + " These resources will be deleted: " + (list.Length > 0 ? list : Storage.F0(e1 - e0) + " t") + ".";
+        }
+
+        private static string Orange(string text) { return "<color=#FF9060>" + text + "</color>"; }
+
+        // A Yes/No confirmation, with the same settings as the game's own scrap dialog.
+        private static void Confirm(string text, Action onYes)
+        {
+            Game.UI.UIManager ui = SerializedMonoBehaviourSingleton<Game.UI.UIManager>.Instance;
+            if (ui == null) { onYes(); return; }
+            ui.ShowPopUP(text, onYes, () => { }, true, true, true, false, true, "", null, false, "", "BTN.YESText", "BTN.NOText", "BTN.YESText");
         }
 
         private static List<ObjectInfoData> PlayerDatas()
@@ -141,15 +192,10 @@ namespace RealisticStorage
         private static PMMissionParameter lastParam;
         private static string lastReason;
 
-        // Null when the flight is fine.
-        internal static string CheckFlight(PMMissionParameter p)
+        private static double[] CargoByClass(PMMissionParameter p, out double total)
         {
-            if (p == null || !Storage.Active()) return null;
-            Game.Company c = p.FlyCompany;
-            if (c == null || !c.IsPlayer) return null;
-
             double[] cargo = new double[Storage.NClass];
-            double cargoTotal = 0;
+            total = 0;
             CargoAll ca = p.CargoAll;
             if (ca != null && ca.listCargo != null)
                 foreach (Cargo g in ca.listCargo)
@@ -157,41 +203,64 @@ namespace RealisticStorage
                     if (g == null || g.crew) continue;
                     int k = Storage.ClassOf(g.resourceType);
                     double m = g.cargoMass;
-                    if (k >= 0 && m > 0) { cargo[k] += m; cargoTotal += m; }
+                    if (k >= 0 && m > 0) { cargo[k] += m; total += m; }
                 }
+            return cargo;
+        }
 
+        private static List<ISpacecraftInfo> Ships(PMMissionParameter p)
+        {
             List<ISpacecraftInfo> ships = new List<ISpacecraftInfo>();
             if (p.SCList != null) ships.AddRange(p.SCList);
             if (ships.Count == 0 && p.SC != null) ships.Add(p.SC);
+            return ships;
+        }
 
-            // Start: the departing ships' holds go, the cargo goes with them.
+        private static bool PlayerFlight(PMMissionParameter p)
+        {
+            if (p == null || !Storage.Active()) return false;
+            Game.Company c = p.FlyCompany;
+            return c != null && c.IsPlayer;
+        }
+
+        // Start of a flight: the departing ships' holds and tanks go, the cargo and the propellant go with them.
+        // The warning for the confirmation pop-up, or null when what stays still fits.
+        internal static string DepartureWarning(PMMissionParameter p)
+        {
+            if (!PlayerFlight(p)) return null;
+            Game.Company c = p.FlyCompany;
             ObjectInfoData start = p.StartData;
-            bool container = false;
+            if (!Storage.Applies(start) || start.ListSpaceCrafts == null) return null;
             double holds = 0, tanks = 0;
-            foreach (ISpacecraftInfo sc in ships)
+            foreach (ISpacecraftInfo sc in Ships(p))
             {
-                if (sc == null) continue;
-                if (Storage.IsContainer(sc.GetTypeSpaceCraft())) container = true;
                 CustomUpdate.Spacecraft s = sc as CustomUpdate.Spacecraft;
-                if (s != null && start != null && start.ListSpaceCrafts != null && start.ListSpaceCrafts.Contains(s) && Storage.Parked(s))
+                if (s != null && start.ListSpaceCrafts.Contains(s) && Storage.Parked(s))
                 { holds += Storage.Hold(s, c); tanks += Storage.Tanks(s, c); }
             }
-            if (holds + tanks > 0 && Storage.Applies(start))
-            {
-                double[] cap = Storage.Capacity(start), s = Storage.Stock(start);
-                double e0 = Storage.Excess(cap, s);
-                double[] cap1 = (double[])cap.Clone();
-                cap1[Storage.Any] = Math.Max(0, cap1[Storage.Any] - holds);
-                cap1[Storage.Fluids] = Math.Max(0, cap1[Storage.Fluids] - tanks);
-                double[] s1 = (double[])s.Clone();
-                for (int k = 0; k < Storage.NClass; k++) s1[k] = Math.Max(0, s1[k] - cargo[k]);
-                int fk = Storage.ClassOf(p.FuelNeedToStart);
-                if (fk >= 0) s1[fk] = Math.Max(0, s1[fk] - Math.Max(0, p.FuelValueToRemove));
-                double e1 = Storage.Excess(cap1, s1);
-                if (e1 > e0 + Tol)
-                    return "Storage at " + Storage.Where(start) + ": " + Storage.F0(e1 - e0) + " t would be left without storage " +
-                        "when the ship leaves (its hold or tanks are needed). Load it as cargo, use it, or build storage first.";
-            }
+            if (holds + tanks <= 0) return null;
+            double cargoTotal;
+            double[] cargo = CargoByClass(p, out cargoTotal);
+            double[] cap = Storage.Capacity(start), s0 = Storage.Stock(start);
+            double[] cap1 = (double[])cap.Clone();
+            cap1[Storage.Any] = Math.Max(0, cap1[Storage.Any] - holds);
+            cap1[Storage.Fluids] = Math.Max(0, cap1[Storage.Fluids] - tanks);
+            double[] s1 = (double[])s0.Clone();
+            for (int k = 0; k < Storage.NClass; k++) s1[k] = Math.Max(0, s1[k] - cargo[k]);
+            int fk = Storage.ClassOf(p.FuelNeedToStart);
+            if (fk >= 0) s1[fk] = Math.Max(0, s1[fk] - Math.Max(0, p.FuelValueToRemove));
+            return LossWarning(start, cap, s0, cap1, s1, "when the ship leaves (its hold or tanks hold part of the stock)");
+        }
+
+        // Null when the flight is fine; the reason the Schedule button is greyed out otherwise.
+        internal static string CheckFlight(PMMissionParameter p)
+        {
+            if (!PlayerFlight(p)) return null;
+            bool container = false;
+            foreach (ISpacecraftInfo sc in Ships(p))
+                if (sc != null && Storage.IsContainer(sc.GetTypeSpaceCraft())) container = true;
+            double cargoTotal;
+            double[] cargo = CargoByClass(p, out cargoTotal);
 
             // Destination of a payload container: the cargo must fit.
             if (container && cargoTotal > Tol)
@@ -252,89 +321,96 @@ namespace RealisticStorage
             }
         }
 
-        // ---------------------------------------------------------------- scrapping
-
-        // Why scrapping would be refused: taking `lost` capacity from d would leave stock without storage. Null if fine.
-        private static string ScrapReason(ObjectInfoData d, double[] lost, string what)
+        // The Schedule click: when the departing ships hold part of the stock and nothing else there can hold it, a
+        // confirmation pop-up lists what will be deleted. Yes schedules the flight; the backstop then deletes it.
+        [HarmonyPatch(typeof(PMTabSchedule), "OnClickScheduleButton", new Type[0])]
+        internal static class SchedulePatch
         {
-            if (d == null || !Storage.Applies(d)) return null;
-            double[] cap = Storage.Capacity(d), s = Storage.Stock(d);
-            double[] cap1 = (double[])cap.Clone();
-            for (int k = 0; k <= Storage.NClass; k++) cap1[k] = Math.Max(0, cap1[k] - lost[k]);
-            double e0 = Storage.Excess(cap, s), e1 = Storage.Excess(cap1, s);
-            if (e1 <= e0 + Tol) return null;
-            return "Cannot scrap " + what + ": " + Storage.F0(e1 - e0) + " t stored at " + Storage.Where(d) +
-                " would be left without storage. Move or use it first, or build other storage.";
+            private static bool failed, confirmed;
+            private static FieldInfo fWindow;
+            private static MethodInfo click;
+
+            private static bool Prefix(PMTabSchedule __instance)
+            {
+                if (failed) return true;
+                if (confirmed) return true;
+                try
+                {
+                    if (fWindow == null) fWindow = AccessTools.Field(typeof(PMTab), "planMissionWindow");
+                    Game.UI.Windows.Windows.PlanMissionWindow w = fWindow == null ? null : fWindow.GetValue(__instance) as Game.UI.Windows.Windows.PlanMissionWindow;
+                    if (w == null || w.ForCode) return true;   // flights made by code (cyclical missions)
+                    PMMissionParameter p = w.PMMissionParameter;
+                    if (p == null || p.Hypothetical) return true;
+                    string why = DepartureWarning(p);
+                    if (why == null) return true;
+                    PMTabSchedule tab = __instance;
+                    Confirm(Orange(why) + "\n\nSchedule the flight anyway?", () =>
+                    {
+                        if (click == null) click = AccessTools.Method(typeof(PMTabSchedule), "OnClickScheduleButton", new Type[0]);
+                        confirmed = true;
+                        try { click.Invoke(tab, null); }
+                        catch (Exception e) { Plugin.Log.LogError("Storage: scheduling after the confirmation failed: " + e); }
+                        finally { confirmed = false; }
+                    });
+                    return false;
+                }
+                catch (Exception e)
+                {
+                    failed = true;
+                    Plugin.Log.LogError("Storage: departure check failed, turned off for this session: " + e);
+                    return true;
+                }
+            }
         }
 
-        private static string FacilityReason(Facility f)
+        // ---------------------------------------------------------------- scrapping
+
+        // Scrapping a building or a parked ship whose storage is needed: the game's own confirmation (one unit) or
+        // "how many" dialog (a stack) also lists what will be deleted. The backstop deletes it after the scrap.
+        private sealed class ScrapCtx { public ObjectInfoData Data; public double[] PerUnit; public string What; }
+        private static ScrapCtx scrap;
+        private static int scrapFrame = -1;
+
+        private static string ScrapWarning(long n)
+        {
+            ScrapCtx c = scrap;
+            if (c == null || n <= 0 || !Storage.Applies(c.Data)) return null;
+            double[] cap = Storage.Capacity(c.Data), s = Storage.Stock(c.Data);
+            double[] cap1 = (double[])cap.Clone();
+            for (int k = 0; k <= Storage.NClass; k++) cap1[k] = Math.Max(0, cap1[k] - n * c.PerUnit[k]);
+            string when = n == 1 ? "when this " + c.What + " is scrapped" : "when " + n + " of these " + c.What + "s are scrapped";
+            return LossWarning(c.Data, cap, s, cap1, s, when);
+        }
+
+        private static string Append(string text, string warning)
+        {
+            return warning == null ? text : (text ?? "") + "\n\n" + Orange(warning);
+        }
+
+        private static ScrapCtx FacilityCtx(Facility f)
         {
             if (f == null || f.facilityDescriptor == null || f.Quantity <= 0) return null;
             ObjectInfoData d = f.ObjectInfoData;
-            if (d == null) return null;
+            if (d == null || !Storage.Applies(d)) return null;
             double[] one = new double[Storage.NClass + 1];
             Storage.AddBuilding(one, f.facilityDescriptor, d.company, 1);
-            return ScrapReason(d, one, "this building");
+            return new ScrapCtx { Data = d, PerUnit = one, What = "building" };
         }
 
-        private static string ShipReason(CustomUpdate.Spacecraft s)
+        private static ScrapCtx ShipCtx(CustomUpdate.Spacecraft s)
         {
             if (s == null || !Storage.Parked(s)) return null;
             Game.Company c = s.GetCompany();
             ObjectInfo at = s.GetActualPosition();
             ObjectInfoData d = at == null || c == null ? null : at.GetObjectInfoData(c);
-            if (d == null || d.ListSpaceCrafts == null || !d.ListSpaceCrafts.Contains(s)) return null;
+            if (d == null || !Storage.Applies(d) || d.ListSpaceCrafts == null || !d.ListSpaceCrafts.Contains(s)) return null;
             double[] lost = new double[Storage.NClass + 1];
             Storage.AddShip(lost, s, c);
-            return ScrapReason(d, lost, "this ship");
-        }
-
-        // The windows' Scrap buttons: greyed out, with the reason as tooltip, while scrapping would be refused.
-        private sealed class TipState { public string Text, KeyNonInteractable; public bool ShowCustom, NoTipWhenOff, Added; }
-        private static readonly Dictionary<UnityEngine.UI.Button, TipState> greyed = new Dictionary<UnityEngine.UI.Button, TipState>();
-        private static readonly FieldInfo fShowCustom = AccessTools.Field(typeof(ShowToolTip), "showCustomFromCode");
-        private static readonly FieldInfo fNoTipWhenOff = AccessTools.Field(typeof(ShowToolTip), "notInteractableNoTooltip");
-
-        private static void SetButton(UnityEngine.UI.Button b, string why)
-        {
-            if (b == null) return;
-            TipState st;
-            bool had = greyed.TryGetValue(b, out st);
-            ShowToolTip tip = b.GetComponent<ShowToolTip>();
-            if (why != null)
-            {
-                if (!had)
-                {
-                    st = new TipState();
-                    if (tip == null) { tip = b.gameObject.AddComponent<ShowToolTip>(); st.Added = true; }
-                    st.Text = tip.CustomTextFromCode;
-                    st.KeyNonInteractable = tip.KeyNonInteractableTooltip;
-                    st.ShowCustom = fShowCustom != null && (bool)fShowCustom.GetValue(tip);
-                    st.NoTipWhenOff = fNoTipWhenOff != null && (bool)fNoTipWhenOff.GetValue(tip);
-                    greyed[b] = st;
-                }
-                b.interactable = false;
-                if (tip == null) return;
-                if (fShowCustom != null) fShowCustom.SetValue(tip, true);
-                if (fNoTipWhenOff != null) fNoTipWhenOff.SetValue(tip, false);
-                tip.KeyNonInteractableTooltip = null;
-                if (tip.CustomTextFromCode != why) tip.CustomTextFromCode = why;
-            }
-            else if (had)
-            {
-                greyed.Remove(b);
-                b.interactable = true;
-                if (tip == null) return;
-                if (st.Added) { UnityEngine.Object.Destroy(tip); return; }
-                if (fShowCustom != null) fShowCustom.SetValue(tip, st.ShowCustom);
-                if (fNoTipWhenOff != null) fNoTipWhenOff.SetValue(tip, st.NoTipWhenOff);
-                tip.KeyNonInteractableTooltip = st.KeyNonInteractable;
-                tip.CustomTextFromCode = st.Text;
-            }
+            return new ScrapCtx { Data = d, PerUnit = lost, What = "ship" };
         }
 
         private static Type facilityWindow, shipWindow;
-        private static FieldInfo fCurrent, fRow, fShip, fFacButton, fShipButton;
+        private static FieldInfo fCurrent, fRow, fShip;
 
         private static void LookUp()
         {
@@ -342,83 +418,97 @@ namespace RealisticStorage
             facilityWindow = AccessTools.TypeByName("Game.UI.Windows.Windows.FacilityInfoWindow");
             shipWindow = AccessTools.TypeByName("Game.UI.Windows.Windows.SpaceCraftInfoWindow");
             fCurrent = AccessTools.Field(facilityWindow, "currentFacility");
-            fFacButton = AccessTools.Field(facilityWindow, "scrapButton");
             fRow = AccessTools.Field(shipWindow, "rowRocketData");
-            fShipButton = AccessTools.Field(shipWindow, "scrapButton");
             fShip = AccessTools.Field(AccessTools.TypeByName("Game.UI.Windows.Elements.ObjectInfoElements.RowRocketData"), "spacecraft");
         }
 
-        private static string FacilityWindowReason(object w)
-        {
-            return FacilityReason(fCurrent == null ? null : fCurrent.GetValue(w) as Facility);
-        }
-
-        private static string ShipWindowReason(object w)
-        {
-            object r = fRow == null ? null : fRow.GetValue(w);
-            return ShipReason(r == null || fShip == null ? null : fShip.GetValue(r) as CustomUpdate.Spacecraft);
-        }
-
+        // The Scrap buttons: note what is being scrapped, for the dialog the game opens in the same frame.
         [HarmonyPatch]
-        internal static class ScrapFacilityPatch
+        internal static class ScrapClickPatch
         {
             private static bool failed;
 
             private static IEnumerable<MethodBase> TargetMethods()
             {
                 LookUp();
-                yield return AccessTools.Method(facilityWindow, "Update");
                 yield return AccessTools.Method(facilityWindow, "OnScrapButtonClick");
-            }
-
-            private static bool Prefix(object __instance, MethodBase __originalMethod)
-            {
-                if (failed) return true;
-                try
-                {
-                    string why = FacilityWindowReason(__instance);
-                    if (__originalMethod.Name == "OnScrapButtonClick") return why == null;   // in case the button is clicked anyway
-                    return true;
-                }
-                catch (Exception e) { failed = true; Plugin.Log.LogError("Storage: scrap check failed, turned off for this session: " + e); return true; }
-            }
-
-            private static void Postfix(object __instance, MethodBase __originalMethod)
-            {
-                if (failed || __originalMethod.Name != "Update") return;
-                try { SetButton(fFacButton == null ? null : fFacButton.GetValue(__instance) as UnityEngine.UI.Button, FacilityWindowReason(__instance)); }
-                catch (Exception e) { failed = true; Plugin.Log.LogError("Storage: scrap button failed, turned off for this session: " + e); }
-            }
-        }
-
-        [HarmonyPatch]
-        internal static class ScrapShipPatch
-        {
-            private static bool failed;
-
-            private static IEnumerable<MethodBase> TargetMethods()
-            {
-                LookUp();
-                yield return AccessTools.Method(shipWindow, "Update");
                 yield return AccessTools.Method(shipWindow, "OnScrapButtonClick");
             }
 
-            private static bool Prefix(object __instance, MethodBase __originalMethod)
+            private static void Prefix(object __instance)
             {
-                if (failed) return true;
+                if (failed) return;
                 try
                 {
-                    if (__originalMethod.Name == "OnScrapButtonClick") return ShipWindowReason(__instance) == null;
-                    return true;
+                    scrap = null;
+                    if (__instance.GetType() == facilityWindow || facilityWindow.IsInstanceOfType(__instance))
+                        scrap = FacilityCtx(fCurrent == null ? null : fCurrent.GetValue(__instance) as Facility);
+                    else
+                    {
+                        object r = fRow == null ? null : fRow.GetValue(__instance);
+                        scrap = ShipCtx(r == null || fShip == null ? null : fShip.GetValue(r) as CustomUpdate.Spacecraft);
+                    }
+                    scrapFrame = UnityEngine.Time.frameCount;
                 }
-                catch (Exception e) { failed = true; Plugin.Log.LogError("Storage: scrap check failed, turned off for this session: " + e); return true; }
+                catch (Exception e) { failed = true; scrap = null; Plugin.Log.LogError("Storage: scrap check failed, turned off for this session: " + e); }
+            }
+        }
+
+        // One unit: the game's Yes/No scrap confirmation.
+        [HarmonyPatch(typeof(Game.UI.UIManager), "ShowPopUP", new[] { typeof(string), typeof(Action), typeof(Action), typeof(bool), typeof(bool),
+            typeof(bool), typeof(bool), typeof(bool), typeof(string), typeof(Action), typeof(bool), typeof(string), typeof(string), typeof(string), typeof(string) })]
+        internal static class ScrapPopUpPatch
+        {
+            private static bool failed;
+
+            private static void Prefix(ref string __0)
+            {
+                if (failed || scrap == null || scrapFrame != UnityEngine.Time.frameCount) return;
+                try { __0 = Append(__0, ScrapWarning(1)); }
+                catch (Exception e) { failed = true; Plugin.Log.LogError("Storage: scrap warning failed, turned off for this session: " + e); }
+            }
+        }
+
+        // A stack: the game's "how many" dialog, first with its default amount (all of them)...
+        [HarmonyPatch(typeof(Game.UI.UIManager), "ShowInput")]
+        internal static class ScrapInputPatch
+        {
+            private static bool failed;
+
+            private static void Prefix(ref string __0, string __3)
+            {
+                if (failed || scrap == null || scrapFrame != UnityEngine.Time.frameCount) return;
+                try { long n; if (long.TryParse(__3, out n)) __0 = Append(__0, ScrapWarning(n)); }
+                catch (Exception e) { failed = true; Plugin.Log.LogError("Storage: scrap warning failed, turned off for this session: " + e); }
+            }
+        }
+
+        // ... then with each amount typed (the dialog's validator returns the amount and the new text).
+        [HarmonyPatch]
+        internal static class ScrapAmountPatch
+        {
+            private static bool failed;
+
+            private static IEnumerable<MethodBase> TargetMethods()
+            {
+                LookUp();
+                foreach (Type w in new[] { facilityWindow, shipWindow })
+                    foreach (Type n in w.GetNestedTypes(BindingFlags.NonPublic | BindingFlags.Public))
+                        foreach (MethodInfo m in n.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.DeclaredOnly))
+                            if (m.Name.Contains("<OnScrapButtonClick>") && m.ReturnType == typeof(ValueTuple<string, string>))
+                                yield return m;
             }
 
-            private static void Postfix(object __instance, MethodBase __originalMethod)
+            private static void Postfix(ref ValueTuple<string, string> __result)
             {
-                if (failed || __originalMethod.Name != "Update") return;
-                try { SetButton(fShipButton == null ? null : fShipButton.GetValue(__instance) as UnityEngine.UI.Button, ShipWindowReason(__instance)); }
-                catch (Exception e) { failed = true; Plugin.Log.LogError("Storage: scrap button failed, turned off for this session: " + e); }
+                if (failed || scrap == null) return;
+                try
+                {
+                    long n;
+                    if (long.TryParse(__result.Item1, out n))
+                        __result = new ValueTuple<string, string>(__result.Item1, Append(__result.Item2, ScrapWarning(n)));
+                }
+                catch (Exception e) { failed = true; Plugin.Log.LogError("Storage: scrap warning failed, turned off for this session: " + e); }
             }
         }
     }
