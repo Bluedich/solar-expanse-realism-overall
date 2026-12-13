@@ -60,3 +60,7 @@ DLLs. The game locks plugin DLLs while it is running: close it before building, 
   `iconlib.py`). `python board.py <png> [name ...]` builds a review sheet that shows the current icon beside
   the options; it reads the vanilla sprites from `vanilla/`: `python extract.py ..\..\..\Solar Expanse_Data\sharedassets0.assets iris,centaur vanilla` (needs UnityPy too).
   The chosen PNGs live in each mod's `icons/` folder and are set with Teddit's `icon:` field.
+  `python variant_badges.py` builds the ship-variant icons (base ship icon + a role badge in the top-left corner:
+  the crew resource's human, the fuel resource's drop, the tooltip's cargo cube) and their boards
+  (`boards/variants_*.png`); it needs `solar_expanse_icons_18`, `solar_expanse_icons_5`, `capacity` and the ship
+  icons in `vanilla/` (`extract.py`).
