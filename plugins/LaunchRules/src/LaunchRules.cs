@@ -107,6 +107,8 @@ namespace SolarLaunchRules
             typeof(FuelCalcDiagnosticsPatch),
             typeof(ContainerListPatch), typeof(ContainerList2Patch), typeof(ContainerPresetPatch),
             typeof(ContainerCyclePatch), typeof(ContainerSchedulePatch), typeof(ContainerShortcutPatch), typeof(ContainerDragPatch),
+            typeof(ContainerReturnButtonsPatch), typeof(ContainerReturnAddPatch), typeof(ContainerReturnDragPatch),
+            typeof(ContainerReturnSchedulePatch),
         };
 
         /// <summary>Reads the [LaunchRules] config. Returns false when the rules must not be patched in.</summary>
@@ -187,9 +189,10 @@ namespace SolarLaunchRules
                 "land on: no descent burn is charged there, and the container stays available.").Value;
             ContainerMaxSpeed = cfg.Bind(S, "ContainerMaxOrbitalSpeed", 0.05,
                 "The Orbital Payload Container, the game's free transport between a body's low orbit and its " +
-                "surface, is not offered for the way down (nor for a cyclical mission, which includes the way down) " +
-                "when the body's circular orbital speed at the surface is above this many km/s: cargo left in low " +
-                "orbit then needs a ship that can land. 0.05 keeps it free on Phobos, Deimos and small asteroids " +
+                "surface, is not offered for the way down when the body's circular orbital speed at the surface is " +
+                "above this many km/s: cargo left in low orbit then needs a ship that can land. A cyclical mission " +
+                "from the surface up to low orbit may use it, but comes back down empty. " +
+                "0.05 keeps it free on Phobos, Deimos and small asteroids " +
                 "(docking at a few m/s); Vesta (0.25), Ceres (0.36), Luna (1.68), Mars and Earth need a lander. " +
                 "The way up is not affected. 0 = no limit (vanilla).").Value;
             NoLvFromOrbit = cfg.Bind(S, "NoLvFromOrbit", true,
@@ -660,20 +663,56 @@ namespace SolarLaunchRules
 
         /// <summary>
         /// ContainerMaxOrbitalSpeed: true when the player's orbital payload container may not fly this trip:
-        /// from a body's low orbit down to its surface (or, with bothWays, either way between the two) on a body
-        /// whose circular orbital speed is above the limit.
+        /// from a body's low orbit down to its surface, on a body whose circular orbital speed is above the limit.
+        /// A cyclical mission from the surface up to low orbit is allowed: it comes back down empty (ContainerUpCycle).
         /// </summary>
-        internal static bool ContainerBlocked(ObjectInfo start, ObjectInfo target, Company company, bool bothWays)
+        internal static bool ContainerBlocked(ObjectInfo start, ObjectInfo target, Company company)
         {
             if (!(ContainerMaxSpeed > 0.0)) return false;
             if ((object)start == null || (object)target == null || start == null || target == null) return false;
             if (company == null || IsAICompany(company)) return false;
-            ObjectInfo body;
-            if (start.objectTypes == EObjectTypes.Orbit && target.objectTypes != EObjectTypes.Orbit) body = target;
-            else if (bothWays && target.objectTypes == EObjectTypes.Orbit && start.objectTypes != EObjectTypes.Orbit) body = start;
-            else return false;
+            if (start.objectTypes != EObjectTypes.Orbit || target.objectTypes == EObjectTypes.Orbit) return false;
             if (!ObjectInfo.CheckOrbitCase(start, target)) return false;
-            return ContainerBlockedOnBody(body);
+            return ContainerBlockedOnBody(target);
+        }
+
+        /// <summary>
+        /// True for the player's cyclical mission from a body's surface (a) up to its low orbit (b) on a body where the
+        /// container may not bring cargo down: the container may run it, but its way back carries nothing.
+        /// </summary>
+        internal static bool ContainerUpCycle(ObjectInfo a, ObjectInfo b, Company company)
+        {
+            if (!(ContainerMaxSpeed > 0.0)) return false;
+            if ((object)a == null || (object)b == null || a == null || b == null) return false;
+            if (company == null || IsAICompany(company)) return false;
+            if (a.objectTypes == EObjectTypes.Orbit || b.objectTypes != EObjectTypes.Orbit) return false;
+            if (!ObjectInfo.CheckOrbitCase(a, b)) return false;
+            return ContainerBlockedOnBody(a);
+        }
+
+        /// <summary>True when one of the planned flight's ships is the container.</summary>
+        internal static bool FliesContainer(PMMissionParameter p)
+        {
+            if (p == null) return false;
+            if (IsContainer(p.SC)) return true;
+            if (p.SCList != null)
+                foreach (ISpacecraftInfo sc in p.SCList)
+                    if (IsContainer(sc)) return true;
+            return false;
+        }
+
+        /// <summary>The game's own information pop-up (one OK button).</summary>
+        internal static void ShowInfo(string text)
+        {
+            try
+            {
+                Type ui = AccessTools.TypeByName("Game.UI.UIManager");
+                PropertyInfo instance = ui == null ? null : AccessTools.Property(ui, "Instance");
+                object inst = instance == null ? null : instance.GetValue(null, null);
+                MethodInfo show = ui == null ? null : AccessTools.Method(ui, "ShowPopUP", new Type[] { typeof(string), typeof(bool), typeof(bool) });
+                if (inst != null && show != null) show.Invoke(inst, new object[] { text, true, false });
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Container rule: could not show the pop-up: " + e.Message); }
         }
 
         /// <summary>True when the container may not bring cargo down to this body's surface.</summary>
@@ -714,15 +753,7 @@ namespace SolarLaunchRules
             }
             catch (Exception) { }
             Plugin.Log.LogInfo("Container rule: refused a container flight down to " + name + " (ContainerMaxOrbitalSpeed).");
-            try
-            {
-                Type ui = AccessTools.TypeByName("Game.UI.UIManager");
-                PropertyInfo instance = ui == null ? null : AccessTools.Property(ui, "Instance");
-                object inst = instance == null ? null : instance.GetValue(null, null);
-                MethodInfo show = ui == null ? null : AccessTools.Method(ui, "ShowPopUP", new Type[] { typeof(string), typeof(bool), typeof(bool) });
-                if (inst != null && show != null) show.Invoke(inst, new object[] { text, true, false });
-            }
-            catch (Exception e) { Plugin.Log.LogWarning("Container rule: could not show the pop-up: " + e.Message); }
+            ShowInfo(text);
         }
 
         internal static bool IsContainer(ISpacecraftInfo sc)
@@ -1616,18 +1647,17 @@ namespace SolarLaunchRules
 
     // ---- ContainerMaxOrbitalSpeed ------------------------------------------------------------------------
     // The game hands out the orbital payload container in four places: the planner's two ship lists, mission
-    // presets and cyclical missions. (Company.LoadMissionOne only restores missions already flying, and the AI
+    // presets and cyclical missions (allowed from a body up to its low orbit, with nothing on the way back). (Company.LoadMissionOne only restores missions already flying, and the AI
     // keeps its own lookup.)
 
     [HarmonyPatch(typeof(PMTabSelectSC), "GetListLaunchSpacecraft")]
     internal static class ContainerListPatch
     {
-        private static void Postfix(object __result, ObjectInfo objectInfo, ObjectInfo targetObjectInfo, Company company,
-            bool forCyclicalMission)
+        private static void Postfix(object __result, ObjectInfo objectInfo, ObjectInfo targetObjectInfo, Company company)
         {
             try
             {
-                if (LaunchRules.ContainerBlocked(objectInfo, targetObjectInfo, company, forCyclicalMission))
+                if (LaunchRules.ContainerBlocked(objectInfo, targetObjectInfo, company))
                     LaunchRules.RemoveContainerRows(__result as System.Collections.IList);
             }
             catch (Exception e) { Plugin.Log.LogError("Container rule (ship list) failed: " + e); }
@@ -1642,7 +1672,7 @@ namespace SolarLaunchRules
             try
             {
                 PMMissionParameter p = LaunchRules.Param(__instance);
-                if (p != null && LaunchRules.ContainerBlocked(p.Start, p.Target, p.FlyCompany, false))
+                if (p != null && LaunchRules.ContainerBlocked(p.Start, p.Target, p.FlyCompany))
                     LaunchRules.RemoveContainerRows(__result as System.Collections.IList);
             }
             catch (Exception e) { Plugin.Log.LogError("Container rule (ship list 2) failed: " + e); }
@@ -1663,15 +1693,17 @@ namespace SolarLaunchRules
             try
             {
                 if (__result != null && LaunchRules.IsContainer(__result) &&
-                    LaunchRules.ContainerBlocked(start, target, company, false))
+                    LaunchRules.ContainerBlocked(start, target, company))
                     __result = null;
             }
             catch (Exception e) { Plugin.Log.LogError("Container rule (preset) failed: " + e); }
         }
     }
 
-    // A cyclical mission flies both ways, so the container may not run one at all on such a body. This also
-    // stops the ones set up before the rule existed: they simply plan no further flight.
+    // A cyclical mission flies both ways. One defined from low orbit down to such a body is refused: it plans no more
+    // flights (this also stops those set up before the rule existed). One from the surface up to low orbit runs, but
+    // its way back carries nothing: whatever return cargo it holds (set up before, or by a preset) is taken out
+    // before each flight is planned, and modules reserved for it go back to low orbit.
     [HarmonyPatch]
     internal static class ContainerCyclePatch
     {
@@ -1693,19 +1725,211 @@ namespace SolarLaunchRules
                 Spacecraft ship = sc;
                 if (ship == null && ShipField != null) ship = ShipField.GetValue(__instance) as Spacecraft;
                 if (ship == null || !LaunchRules.IsContainer(ship)) return true;
-                object data = DataGetter == null ? null : DataGetter.Invoke(__instance, null);
+                CycleMissionsData data = DataGetter == null ? null : DataGetter.Invoke(__instance, null) as CycleMissionsData;
                 if (data == null) return true;
-                ObjectInfo a = Traverse.Create(data).Property("A").GetValue<ObjectInfo>();
-                ObjectInfo b = Traverse.Create(data).Property("B").GetValue<ObjectInfo>();
-                if (!LaunchRules.ContainerBlocked(a, b, ship.GetCompany(), true)) return true;
+                ObjectInfo a = data.A, b = data.B;
+                Company company = ship.GetCompany();
+                if (LaunchRules.ContainerUpCycle(a, b, company))
+                {
+                    string what = ContainerReturnCargo.Strip(data, b.GetObjectInfoData(company));
+                    if (what != null)
+                        Plugin.Log.LogInfo("Container rule: the cyclical mission of the orbital payload container between " +
+                            (a.ObjectName ?? "?") + " and " + (b.ObjectName ?? "?") + " no longer brings anything down (" + what +
+                            " taken out of its return cargo; ContainerMaxOrbitalSpeed).");
+                    return true;
+                }
+                if (!LaunchRules.ContainerBlocked(a, b, company)) return true;
                 if (Logged.Add(ship.GetInstanceID()))
-                    Plugin.Log.LogInfo("Container rule: the cyclical mission of the orbital payload container between " +
-                        (a.ObjectName ?? "?") + " and " + (b.ObjectName ?? "?") + " plans no more flights (ContainerMaxOrbitalSpeed).");
+                    Plugin.Log.LogInfo("Container rule: the cyclical mission of the orbital payload container from " +
+                        (a.ObjectName ?? "?") + " down to " + (b.ObjectName ?? "?") + " plans no more flights (ContainerMaxOrbitalSpeed).");
                 return false;
             }
             catch (Exception e)
             {
                 Plugin.Log.LogError("Container rule (cyclical mission) failed: " + e);
+                return true;
+            }
+        }
+    }
+
+    // The return cargo of a container cycle from a body up to its low orbit: the cyclical planner's second cargo tab
+    // ("Cargo from <orbit> to <body>") is locked to nothing (add buttons disabled, adding and dragging refused), and a
+    // cycle that still has return cargo in that tab is not scheduled. Running cycles are emptied by ContainerCyclePatch.
+    internal static class ContainerReturnCargo
+    {
+        private static readonly FieldInfo TabCargoField = AccessTools.Field(typeof(UIPlanMissionElements.ResourcesList), "tabCargo");
+        private static readonly MethodInfo TabBGetter = AccessTools.PropertyGetter(typeof(PlanCyclicalMissionWindow), "PmTabCargoB");
+        private static readonly FieldInfo CargoAllField = AccessTools.Field(typeof(PMTabCargo), "cargoAll");
+        private static readonly FieldInfo CargoAllEndField = AccessTools.Field(typeof(CycleMissionsData), "cargoAllEnd");
+        private static readonly FieldInfo CargoEndField = AccessTools.Field(typeof(CycleMissionsData), "cargoEnd");
+        private static readonly FieldInfo TabField = AccessTools.Field(typeof(InfoCargoCyclicalMission), "tab");
+        private static readonly FieldInfo Tab2Field = AccessTools.Field(typeof(InfoCargoCyclicalMission), "tab2");
+        private static readonly FieldInfo ListSMField = AccessTools.Field(typeof(InfoCargoCyclicalMission), "listSM");
+        private static readonly string[] Buttons = { "addCargo", "addCargoToOrbit", "addSpecial", "addSpecialToOrbit" };
+        private static readonly FieldInfo[] ButtonFields = new FieldInfo[Buttons.Length];
+
+        static ContainerReturnCargo()
+        {
+            for (int i = 0; i < Buttons.Length; i++)
+                ButtonFields[i] = AccessTools.Field(typeof(UIPlanMissionElements.ResourcesList), Buttons[i]);
+        }
+
+        /// <summary>True when this cargo tab is the return tab of a container cycle that must come back empty.</summary>
+        internal static bool Locked(PMTabCargo tab)
+        {
+            if ((object)tab == null) return false;
+            PlanCyclicalMissionWindow w = tab.PlanMissionWindow as PlanCyclicalMissionWindow;
+            if ((object)w == null || !ReferenceEquals(TabB(w), tab)) return false;
+            PMMissionParameter p = w.PMMissionParameter;
+            return p != null && LaunchRules.FliesContainer(p) && LaunchRules.ContainerUpCycle(p.Start, p.Target, p.FlyCompany);
+        }
+
+        /// <summary>The cyclical planner's return cargo tab.</summary>
+        internal static PMTabCargo TabB(PlanCyclicalMissionWindow w)
+        {
+            return (object)w == null || TabBGetter == null ? null : TabBGetter.Invoke(w, null) as PMTabCargo;
+        }
+
+        internal static bool Locked(UIPlanMissionElements.ResourcesList list)
+        {
+            if ((object)list == null || TabCargoField == null) return false;
+            return Locked(TabCargoField.GetValue(list) as PMTabCargo);
+        }
+
+        internal static void DisableButtons(UIPlanMissionElements.ResourcesList list)
+        {
+            foreach (FieldInfo f in ButtonFields)
+            {
+                Button b = f == null ? null : f.GetValue(list) as Button;
+                if (b != null) b.interactable = false;
+            }
+        }
+
+        /// <summary>Number of cargo rows (resources and modules) in a cargo tab.</summary>
+        internal static int Rows(PMTabCargo tab)
+        {
+            CargoAll all = CargoAllField == null ? null : CargoAllField.GetValue(tab) as CargoAll;
+            if (all == null) return 0;
+            return (all.listCargo == null ? 0 : all.listCargo.Count) + (all.listCargoToOrbit == null ? 0 : all.listCargoToOrbit.Count);
+        }
+
+        /// <summary>Empties a cycle's return cargo; modules reserved for it go back to <paramref name="from"/>.
+        /// Returns what was taken out, or null when it was already empty.</summary>
+        internal static string Strip(CycleMissionsData data, ObjectInfoData from)
+        {
+            InfoCargoCyclicalMission cargo = CargoAllEndField == null ? null : CargoAllEndField.GetValue(data) as InfoCargoCyclicalMission;
+            if (cargo == null) return null;
+            ResourceDefinition[] tab = TabField == null ? null : TabField.GetValue(cargo) as ResourceDefinition[];
+            ResourceDefinition[] tab2 = Tab2Field == null ? null : Tab2Field.GetValue(cargo) as ResourceDefinition[];
+            List<SpaceModuleDescriptor> modules = ListSMField == null ? null : ListSMField.GetValue(cargo) as List<SpaceModuleDescriptor>;
+            int nRes = tab == null ? 0 : tab.Length, nRes2 = tab2 == null ? 0 : tab2.Length, nMod = modules == null ? 0 : modules.Count;
+            if (nRes + nRes2 + nMod == 0) return null;
+            if (nMod > 0)
+            {
+                if (from != null) cargo.ReleaseSpaceModule(from);
+                else modules.Clear();
+            }
+            if (nRes > 0) TabField.SetValue(cargo, new ResourceDefinition[0]);
+            if (nRes2 > 0) Tab2Field.SetValue(cargo, new ResourceDefinition[0]);
+            if (CargoEndField != null) CargoEndField.SetValue(data, ECargoStart.FlyWithWhatIsAvailable);
+            List<string> parts = new List<string>();
+            if (nRes > 0) parts.Add(nRes + " resource(s)");
+            if (nMod > 0) parts.Add(nMod + " module(s)");
+            if (parts.Count == 0) parts.Add(nRes2 + " resource(s)");
+            return string.Join(" and ", parts.ToArray());
+        }
+    }
+
+    // The add buttons of the locked return tab: the game turns them on in these three methods.
+    [HarmonyPatch]
+    internal static class ContainerReturnButtonsPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            Type t = typeof(UIPlanMissionElements.ResourcesList);
+            yield return AccessTools.Method(t, "SetData");
+            yield return AccessTools.Method(t, "CheckAddModuleDisable");
+            yield return AccessTools.Method(t, "CargosOnFreeSpaceChange");
+        }
+
+        private static void Postfix(UIPlanMissionElements.ResourcesList __instance)
+        {
+            try
+            {
+                if (ContainerReturnCargo.Locked(__instance)) ContainerReturnCargo.DisableButtons(__instance);
+            }
+            catch (Exception e) { Plugin.Log.LogError("Container rule (return cargo buttons) failed: " + e); }
+        }
+    }
+
+    // Every way a player adds return cargo: the add buttons, the module "+" and drag and drop.
+    [HarmonyPatch]
+    internal static class ContainerReturnAddPatch
+    {
+        private static IEnumerable<MethodBase> TargetMethods()
+        {
+            Type list = typeof(UIPlanMissionElements.ResourcesList);
+            yield return AccessTools.Method(list, "OnClickAddCargo2");
+            yield return AccessTools.Method(list, "OnClickAddCargo2ToOrbit");
+            yield return AccessTools.Method(list, "OnClickAddSpecial2");
+            yield return AccessTools.Method(list, "OnClickAddSpecial2ToOrbit");
+            yield return AccessTools.Method(list, "OnClickMultiAdd");
+            Type tab = typeof(PMTabCargo);
+            yield return AccessTools.Method(tab, "AddCargo", new Type[] { typeof(ResourceDefinition) });
+            yield return AccessTools.Method(tab, "AddCargo", new Type[] { typeof(SpaceModule), typeof(bool), typeof(bool) });
+            yield return AccessTools.Method(tab, "AddCargoOrbit", new Type[] { typeof(ResourceDefinition) });
+            yield return AccessTools.Method(tab, "AddCargoOrbit", new Type[] { typeof(SpaceModule) });
+        }
+
+        private static bool Prefix(object __instance)
+        {
+            try
+            {
+                bool locked = __instance is PMTabCargo ? ContainerReturnCargo.Locked((PMTabCargo)__instance)
+                    : ContainerReturnCargo.Locked(__instance as UIPlanMissionElements.ResourcesList);
+                return !locked;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Container rule (return cargo) failed: " + e);
+                return true;
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(UIPlanMissionElements.ResourcesList), "CanDrag")]
+    internal static class ContainerReturnDragPatch
+    {
+        private static void Postfix(UIPlanMissionElements.ResourcesList __instance, ref bool __result)
+        {
+            try
+            {
+                if (__result && ContainerReturnCargo.Locked(__instance)) __result = false;
+            }
+            catch (Exception e) { Plugin.Log.LogError("Container rule (return cargo drag) failed: " + e); }
+        }
+    }
+
+    // Return cargo added before the container was chosen: the cycle is not scheduled until it is removed.
+    [HarmonyPatch(typeof(PlanCyclicalMissionWindow), "OnClickSchedule")]
+    internal static class ContainerReturnSchedulePatch
+    {
+        private static bool Prefix(PlanCyclicalMissionWindow __instance)
+        {
+            try
+            {
+                PMTabCargo tab = ContainerReturnCargo.TabB(__instance);
+                if (!ContainerReturnCargo.Locked(tab) || ContainerReturnCargo.Rows(tab) == 0) return true;
+                PMMissionParameter p = __instance.PMMissionParameter;
+                string body = p.Start.ObjectName ?? "the surface";
+                Plugin.Log.LogInfo("Container rule: refused a container cycle with return cargo down to " + body + " (ContainerMaxOrbitalSpeed).");
+                LaunchRules.ShowInfo("The orbital payload container can lift cargo to low orbit on a cycle, but it comes back down to " +
+                    body + " empty: cargo in low orbit cannot simply be dropped there. Remove the return cargo first.");
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("Container rule (cycle schedule) failed: " + e);
                 return true;
             }
         }
@@ -1722,8 +1946,8 @@ namespace SolarLaunchRules
             {
                 PMMissionParameter p = LaunchRules.Param(__instance);
                 if (p == null || !LaunchRules.IsContainer(p.SC)) return true;
-                if (!LaunchRules.ContainerBlocked(p.Start, p.Target, p.FlyCompany, p.ForCyclicalMission)) return true;
-                LaunchRules.ContainerRefused(p.Start.objectTypes == EObjectTypes.Orbit ? p.Target : p.Start);
+                if (!LaunchRules.ContainerBlocked(p.Start, p.Target, p.FlyCompany)) return true;
+                LaunchRules.ContainerRefused(p.Target);
                 return false;
             }
             catch (Exception e)

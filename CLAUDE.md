@@ -110,6 +110,9 @@ look for in the logs:
 - **Teddit creates new facilities in file order** and resolves `facilityOrModuleToInstall` while creating the
   module: list a new orbit facility before the module that installs it, or the module deploys nothing (Teddit
   logs "unknown facility ... in facilityOrModuleToInstall").
+- **Research Teddit creates has a main unlock whose item ID is null** (Unity-loaded data never has null strings).
+  Game code that reads unlock IDs without a null check throws on it; RealisticTechs `ResearchUnlockFix.cs` blanks
+  them (it was crashing the AI's ship search). Expect the same from other objects Teddit makes with `CreateInstance`.
 - **Teddit's facility `isLocked` only works on facilities Teddit creates.** RealisticTechs sets the flag
   at runtime for existing ones.
 - **New-game start dates are pre-built saves.** Edits to them hook

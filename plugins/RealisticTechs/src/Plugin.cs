@@ -168,7 +168,7 @@ namespace RealisticTechs
                 "until it has a Construction Module (In-Orbit Production). true = vanilla. Applies to saves too.");
 
             Harmony h = new Harmony(Guid);
-            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay), typeof(StationConstructionPass), typeof(ResearchIconPass) })
+            foreach (Type t in new[] { typeof(NewGamePatch), typeof(PostLoadPatch), typeof(LatePassPatch), typeof(FacilityLockPass), typeof(TreeDisplay), typeof(StationConstructionPass), typeof(ResearchIconPass), typeof(ResearchUnlockFix) })
             {
                 try { h.PatchAll(t); }
                 catch (Exception e) { Log.LogError("Patch " + t.Name + " failed: " + e); }

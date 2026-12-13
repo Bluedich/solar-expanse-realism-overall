@@ -327,6 +327,17 @@ contains it, which happens when a research that unlocks it completes. Which rese
   research, what the plugin locked, and what is still free. It also warns about any locked facility that no
   research unlocks.
 
+**Research created by Teddit: empty unlock** (`src/ResearchUnlockFix.cs`). A bug fix, not a rule. Teddit makes
+a research with `ScriptableObject.CreateInstance`, so it keeps the empty main unlock the constructor gives it, whose
+item ID is null (vanilla research is loaded by Unity, which never leaves a string null). The game's
+`ResearchManager.FindResearchForProductionItem` (which research unlocks this ship, rocket or facility?) compares every
+research's unlock IDs without a null check, so it threw for any item that no vanilla research before the Teddit ones
+unlocks. The AI asks it when it picks a ship for a flight (`CompanyBehaviour.FindSuitableSpacecraftForFlight`): each
+throw ended that flight plan, and one session logged 151,000 NullReferenceExceptions in `Player.log` (2026-12-13).
+Before that method runs, the plugin gives every unlock without an item ID an empty one, as on vanilla research. It
+rescans when the number of research changes and every 10 seconds, and logs "Research unlocks: N unlock(s) without an
+item ID ...".
+
 **Game hooks.** The plugin does not include `shared\LeaveFix.cs` (CLAUDE.md, "Gotchas"). Every method it patches
 was checked: those with try blocks end each block with a `leave` that points right behind the block, so
 patching them changes no exit. Check again before adding a patch.
@@ -337,6 +348,7 @@ patching them changes no exit. Check again before adding a patch.
 | `Company.ExtractFromSaveGameData` (interface method) | prefix, postfix | tech tree, unlock strip/grant, start assets, Earth start, facility grants | 24, fine |
 | `ObjectInfoManager.Update` | postfixes, each on its own timer | late unlock strip, facility locks, tree UI, start assets, Earth start, station rules, icons | none |
 | `ResearchTreeTypeStageUIElement.SetData` | prefix, finalizer | `[TechTree] DisplayParents` | 2, fine |
+| `ResearchManager.FindResearchForProductionItem` | prefix | empty research unlocks | none |
 
 ## Config
 

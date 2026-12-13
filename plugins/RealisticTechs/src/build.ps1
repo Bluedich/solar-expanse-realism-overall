@@ -1,4 +1,4 @@
-# Builds RealisticTechs.dll with the .NET Framework C# compiler built into Windows (C# 5).
+﻿# Builds RealisticTechs.dll with the .NET Framework C# compiler built into Windows (C# 5).
 # Run from anywhere:  powershell -ExecutionPolicy Bypass -File build.ps1 [output path]
 $ErrorActionPreference = "Stop"
 $src     = $PSScriptRoot
@@ -25,6 +25,7 @@ $csc     = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     "/reference:$core\0Harmony.dll" `
     "$src\Plugin.cs" `
     "$src\StationRules.cs" `
-    "$src\EarthStart.cs"
+    "$src\EarthStart.cs" `
+    "$src\ResearchUnlockFix.cs"
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 Write-Host "Built $out"
