@@ -410,27 +410,8 @@ namespace RealisticEconomy
                 : "Earth only";
         }
 
-        // "Yours: Earth 15 (best 12), Luna 2 (best 3, the next would earn $X a year)."
-        private static string Yours(Game.Company player, SatKind k, double ppp)
-        {
-            if (player == null) return null;
-            List<string> parts = new List<string>();
-            foreach (Game.Info.ObjectInfo orbit in EligibleOrbits())
-            {
-                Game.ObjectInfoDataScripts.ObjectInfoData data = orbit.GetObjectInfoData(player);
-                if (data == null) continue;
-                Game.Info.ObjectInfo body = orbit.parentObjectInfo;
-                if (k.Relay && IsEarth(body)) continue;
-                long have = Units(data, k.FacilityId);
-                if (have <= 0) continue;
-                double c = k.Ceiling(People(orbit, body));
-                parts.Add(body.ObjectName + " " + N(have) + " (best " + N(k.BestFleet(c)) + ", the next would earn " +
-                          M(k.NextUnitIncome(have, c) / ppp) + " a year)");
-            }
-            return parts.Count == 0 ? null : " Yours: " + string.Join("; ", parts.ToArray()) + ".";
-        }
-
-        // Text added to a facility's or module's description, or null.
+        // Text added to a facility's or module's description, or null. Kept short: the numbers for the place the
+        // player is looking at are rows of the tooltip (Rows below).
         internal static string Hint(string id)
         {
             if (string.IsNullOrEmpty(id)) return null;
@@ -438,89 +419,154 @@ namespace RealisticEconomy
                 return "No income. A space telescope studies one body at a time (or searches for new ones), so more " +
                        "telescopes only help to observe several targets at once.";
             if (!Resolve()) return null;
-            Manager.GameManager gm = Manager.GameManager.Instance;
-            Game.Company player = gm != null ? gm.Player : null;
-            double ppp = Ppp.Factor(player);
-            if (id == Econ.CommSatModuleId || id == Econ.CommSatFacilityId) return CommSatHint(player, ppp);
+            if (id == Econ.CommSatModuleId || id == Econ.CommSatFacilityId)
+            {
+                if (!Plugin.CommSatEnabled.Value) return null;
+                return "Each unit serves " + N(Math.Max(1, Plugin.CommSatCapacity.Value)) + " subscribers around the body it " +
+                       "orbits (always full around Earth)" +
+                       (MarketsOn && Relay != null && Relay.Enabled.Value ? "; away from Earth it also earns relay fees" : "") +
+                       ". Each extra unit earns less once the market is full.";
+            }
             bool module;
             SatKind k = Find(id, out module);
             if (k == null) return null;
+            string s = "Earns in the orbit of " + Where() + ". Each extra " + k.One + " around a body earns less than the one before.";
+            if (MarketsOn && PeoplePerUnit.Value > 0)
+                s += " Where nobody lives about " + N(k.BestFleet(k.Ceiling(0))) + " pay; every " + N(PeoplePerUnit.Value) +
+                     " people living there add one more.";
+            return s;
+        }
 
-            System.Text.StringBuilder sb = new System.Text.StringBuilder();
-            double up = k.UpkeepPerYear, earth = k.MaxIncome.Value;
-            sb.Append("Earns in the orbit of " + Where() + ". Each " + k.One + " around a body earns less than the one before; " +
-                      "upkeep " + M(up / ppp) + " a year.");
-            if (MarketsOn)
+        // ---- tooltip rows: what one more unit earns at the place the player is looking at ----
+
+        private const string Good = "<color=#8EE68E>", Bad = "<color=#FF7B7B>", White = "<color=white>", End = "</color>";
+
+        private static string Year(double v) { return White + M(v) + End + " a year"; }
+        private static string Net(double v)
+        {
+            return v >= 0 ? Good + "+" + M(v) + " a year" + End : Bad + "-" + M(-v) + " a year: not worth it" + End;
+        }
+
+        // The orbit and body the tooltip is about: the orbit itself, or the orbit of the body (surface) the player
+        // builds on; Earth when the tooltip has no place (research links). orbit = null: the body has no market.
+        private static bool Place(Game.Info.ObjectInfo where, out Game.Info.ObjectInfo orbit, out Game.Info.ObjectInfo body)
+        {
+            orbit = null; body = null;
+            List<Game.Info.ObjectInfo> list = EligibleOrbits();
+            if ((object)where == null)
             {
-                double c0 = k.Ceiling(0);
-                long b0 = k.BestFleet(c0);
-                sb.Append(" Where nobody lives about " + N(b0) + " are worth having (the first earns " + M(k.IncomePerYear(1, c0) / ppp) +
-                          " a year)");
-                if (PeoplePerUnit.Value > 0)
-                    sb.Append(", and every " + N(PeoplePerUnit.Value) + " people living there add one more");
-                sb.Append(".");
+                foreach (Game.Info.ObjectInfo o in list) if (IsEarth(o.parentObjectInfo)) { orbit = o; body = o.parentObjectInfo; return true; }
+                return false;
             }
-            long be = k.BestFleet(earth);
-            if (be > 0)
-                sb.Append(" Around Earth: about " + N(be) + " " + (be == 1 ? k.One : k.Many) + ", earning " +
-                          M(k.IncomePerYear(be, earth) / ppp) + " a year (" + M((k.IncomePerYear(be, earth) - be * up) / ppp) +
-                          " after upkeep).");
-            else if (be == 0)
-                sb.Append(" With the current settings even the first earns less than its upkeep.");
-            string yours = null;
-            try { yours = Yours(player, k, ppp); } catch (Exception) { }
-            if (yours != null) sb.Append(yours);
-            return sb.ToString();
+            if (where.objectTypes == Data.EObjectTypes.Orbit) body = where.parentObjectInfo;
+            else body = where;
+            if ((object)body == null) return false;
+            foreach (Game.Info.ObjectInfo o in list) if (o.parentObjectInfo == body) { orbit = o; break; }
+            if ((object)orbit == null && where.objectTypes == Data.EObjectTypes.Orbit) orbit = where;   // no market, but units count
+            return true;
+        }
+
+        // Rows for a satellite's tooltip and info window, or null.
+        internal static List<ValueTuple<string, string>> Rows(string id, Game.Company company, Game.Info.ObjectInfo where)
+        {
+            if (string.IsNullOrEmpty(id) || !Resolve()) return null;
+            bool comm = id == Econ.CommSatModuleId || id == Econ.CommSatFacilityId;
+            bool module;
+            SatKind k = comm ? null : Find(id, out module);
+            if (!(comm && Plugin.CommSatEnabled.Value) && k == null) return null;
+            if (company == null) { Manager.GameManager gm = Manager.GameManager.Instance; company = gm != null ? gm.Player : null; }
+            if (company == null) return null;
+            Game.Info.ObjectInfo orbit, body;
+            if (!Place(where, out orbit, out body)) return null;
+            double ppp = Ppp.Factor(company);
+            Game.Info.ObjectInfo marketOrbit;
+            bool market = Eligible(orbit, out marketOrbit);
+            Game.ObjectInfoDataScripts.ObjectInfoData data = (object)orbit != null ? orbit.GetObjectInfoData(company) : null;
+            List<ValueTuple<string, string>> rows = new List<ValueTuple<string, string>>();
+            string place = "Around " + body.ObjectName;
+
+            if (!comm)
+            {
+                double up = k.UpkeepPerYear / ppp;
+                long have = data != null ? Units(data, k.FacilityId) : 0;
+                if (!market)
+                {
+                    rows.Add(new ValueTuple<string, string>(place, Bad + "no market (too small): earns nothing" + End));
+                    return rows;
+                }
+                double c = k.Ceiling(People(orbit, body));
+                long best = k.BestFleet(c);
+                rows.Add(new ValueTuple<string, string>(place, "you have " + White + N(have) + End +
+                    (best >= 0 ? ", worth having " + White + N(best) + End : "")));
+                double next = k.NextUnitIncome(have, c) / ppp;
+                rows.Add(new ValueTuple<string, string>("Next unit earns", Year(next)));
+                rows.Add(new ValueTuple<string, string>("After its upkeep", Net(next - up)));
+                return rows;
+            }
+
+            // Communication satellites: subscribers (the game's curve on the people this company covers around the
+            // body) plus relay fees away from Earth.
+            double cap = Math.Max(1, Plugin.CommSatCapacity.Value), upC = Plugin.CommSatUpkeep.Value * 365.25 / ppp;
+            long units = data != null ? Units(data, Econ.CommSatFacilityId) : 0;
+            bool earth = IsEarth(body);
+            double covered, extra;
+            if (earth) { covered = units * cap; extra = cap; }
+            else
+            {
+                Game.ObjectInfoDataScripts.ObjectInfoData bd = body.GetObjectInfoData(company);
+                covered = bd != null ? bd.WholeCommunicationCoverage : 0;
+                double coveredAll = 0;
+                if (body.ObjectsInfoData != null)
+                    foreach (Game.ObjectInfoDataScripts.ObjectInfoData d in body.ObjectsInfoData)
+                        if (d != null) coveredAll += d.WholeCommunicationCoverage;
+                extra = Math.Min(cap, Math.Max(0.0, People(orbit, body) - coveredAll));
+            }
+            double subs = (CommSatYearly(covered + extra) - CommSatYearly(covered)) / ppp;
+            double relay = 0;
+            if (!earth && market && MarketsOn && Relay != null && Relay.Enabled.Value)
+                relay = Relay.NextUnitIncome(units, Relay.Ceiling(People(orbit, body))) / ppp;
+            string have2 = "you have " + White + N(units) + End;
+            if (earth)
+            {
+                long best = CommSatBestEarth();
+                if (best > 0) have2 += ", worth having " + White + N(best) + End;
+            }
+            rows.Add(new ValueTuple<string, string>(place, have2));
+            string nextText = Year(subs + relay);
+            if (!earth)
+                nextText += " (" + (extra > 0 ? N(extra) + " subscribers" : "no one to serve") +
+                            (relay > 0 ? ", relay " + M(relay) : "") + ")";
+            rows.Add(new ValueTuple<string, string>("Next unit earns", nextText));
+            rows.Add(new ValueTuple<string, string>("After its upkeep", Net(subs + relay - upC)));
+            return rows;
         }
 
         // Communication satellites: a unit serves Capacity people; around Earth it is always full. Income of all of a
-        // company's units, per month, follows Econ.ApplyCommSat's curve: full price up to MarketSize people, then a
-        // cubic slowdown to 2.5x at 5x MarketSize.
-        private static double CommSatYearly(double units)
+        // company's subscribers around one body, per year, follows Econ.ApplyCommSat's curve: full price up to
+        // MarketSize people, then a cubic slowdown to 2.5x at 5x MarketSize. Before purchasing power.
+        private static double CommSatYearly(double people)
         {
             double p = Plugin.CommSatIncome.Value, m = Math.Max(1.0, Plugin.CommSatMarket.Value);
-            double x = units * Math.Max(1, Plugin.CommSatCapacity.Value), monthly;
+            double x = Math.Max(0.0, people), monthly;
             if (x <= m) monthly = p * x;
             else if (x >= 5 * m) monthly = 2.5 * m * p;
             else { double t = (x - m) / (4 * m); monthly = m * p * (t * t * t - 3.5 * t * t + 4 * t + 1); }
             return monthly * 12.0;
         }
 
-        private static string CommSatHint(Game.Company player, double ppp)
+        // Units around Earth after which one more earns less than its upkeep (0: never worth it).
+        private static long CommSatBestEarth()
         {
-            if (!Plugin.CommSatEnabled.Value) return null;
-            double cap = Math.Max(1, Plugin.CommSatCapacity.Value);
-            double unit = CommSatYearly(1), up = Plugin.CommSatUpkeep.Value * 365.25;
+            double cap = Math.Max(1, Plugin.CommSatCapacity.Value), up = Plugin.CommSatUpkeep.Value * 365.25;
+            if (CommSatYearly(cap) <= up) return 0;
             long full = (long)Math.Floor(Plugin.CommSatMarket.Value / cap);
-            long best = 0;
-            if (unit > up)
+            long lo = full, hi = full * 5 + 1;
+            while (lo < hi)
             {
-                // One more unit pays while its share of the curve beats its upkeep.
-                long lo = full, hi = full * 5 + 1;
-                while (lo < hi) { long mid = (lo + hi) / 2; if (CommSatYearly(mid + 1) - CommSatYearly(mid) > up) lo = mid + 1; else hi = mid; }
-                best = lo;
+                long mid = (lo + hi) / 2;
+                if (CommSatYearly((mid + 1) * cap) - CommSatYearly(mid * cap) > up) lo = mid + 1; else hi = mid;
             }
-            System.Text.StringBuilder sb = new System.Text.StringBuilder();
-            sb.Append("Each unit serves " + N(cap) + " subscribers around the body it orbits: your own people there first, then " +
-                      "other companies' people without coverage. Around Earth every unit is full and earns " + M(unit / ppp) +
-                      " a year for " + M(up / ppp) + " of upkeep, the same for each unit up to " + N(full) +
-                      " units; beyond that each earns less");
-            if (best > 0) sb.Append(", and after about " + N(best) + " one more earns less than its upkeep");
-            sb.Append(".");
-            if (MarketsOn && Relay != null && Relay.Enabled.Value)
-            {
-                double c0 = Relay.Ceiling(0);
-                sb.Append(" Around other bodies at least " + N(MinRadiusKm.Value) + " km in radius, units also earn relay fees " +
-                          "from the agencies and companies working there: where nobody lives about " + N(Relay.BestFleet(c0)) +
-                          " are worth having (the first earns " + M(Relay.IncomePerYear(1, c0) / ppp) + " a year)");
-                if (PeoplePerUnit.Value > 0) sb.Append(", and every " + N(PeoplePerUnit.Value) + " people living there add one more");
-                sb.Append(".");
-                string yours = null;
-                try { yours = Yours(player, Relay, ppp); } catch (Exception) { }
-                if (yours != null) sb.Append(yours);
-            }
-            else sb.Append(" Elsewhere a unit only pays where people live.");
-            return sb.ToString();
+            return lo;
         }
 
         internal static void LogSettings()
@@ -564,6 +610,32 @@ namespace RealisticEconomy
             {
                 failed = true;
                 Plugin.Log.LogError("Satellite description hint failed; descriptions stay as they are: " + e);
+            }
+        }
+    }
+
+    // Satellite tooltips and info window: what one more unit earns at the place shown (the orbit hovered, or the body
+    // the player builds on; Earth for research links), with the units the company has there and how many pay.
+    [HarmonyPatch(typeof(Data.ScriptableObject.FacilityBaseDescriptor), "GetFacilityStats")]
+    internal static class SatelliteStatsPatch
+    {
+        private static bool failed;
+
+        private static void Postfix(Data.ScriptableObject.FacilityBaseDescriptor __instance, Game.Company company,
+            Game.Info.ObjectInfo objectInfo, List<ValueTuple<string, string>> __result)
+        {
+            if (failed || __result == null || (object)__instance == null) return;
+            try
+            {
+                List<ValueTuple<string, string>> rows = ServiceSats.Rows(__instance.ID, company, objectInfo);
+                if (rows == null || rows.Count == 0) return;
+                foreach (ValueTuple<string, string> r in __result) if (r.Item1 == rows[0].Item1) return;   // module calls the base
+                __result.AddRange(rows);
+            }
+            catch (Exception e)
+            {
+                failed = true;
+                Plugin.Log.LogError("Satellite income rows in tooltips failed (switched off): " + e);
             }
         }
     }

@@ -286,7 +286,7 @@ namespace RealisticEconomy
                                typeof(FundingTooltipPatch), typeof(OfferPriceTextPatch),
                                typeof(LaunchFeeTooltipPatch), typeof(LaunchFeePlannerPatch), typeof(ResearchSpeedPatch),
                                typeof(CompanyScreenPatch), typeof(WorldMarketOffersPatch), typeof(WorldMarketPricePatch),
-                               typeof(OfferAmountTextPatch), typeof(ServiceSatIncomePatch), typeof(SatelliteDescriptionPatch),
+                               typeof(OfferAmountTextPatch), typeof(ServiceSatIncomePatch), typeof(SatelliteDescriptionPatch), typeof(SatelliteStatsPatch),
                                typeof(CommSatRelayIncomePatch), typeof(ColonistIncomePatch) };
             List<Type> all = new List<Type>(patches);
             all.AddRange(BuildRules.PatchTypes());
@@ -1335,6 +1335,8 @@ namespace RealisticEconomy
 
         // Set by the balance patch for the tooltip patch (dollars a month).
         internal static double ShownFunding, ShownOther, ShownCommSat, ShownColonists, ShownUpkeep;
+        // The expense amounts of the shown summary, by the summary's field name (totalCost, facilityCost, ...).
+        internal static readonly Dictionary<string, double> ShownCosts = new Dictionary<string, double>();
         internal static bool ShownValid;
 
         internal static void Parse(string id, string s)
@@ -1458,6 +1460,12 @@ namespace RealisticEconomy
                 catch (Exception) { ServiceSats.ShownUpkeep = 0; }
                 FieldInfo fUpkeep = AccessTools.Field(t, "totalUpkeep");
                 Funding.ShownUpkeep = fUpkeep != null ? Convert.ToDouble(fUpkeep.GetValue(summary)) : 0;
+                Funding.ShownCosts.Clear();
+                foreach (string name in new string[] { "totalCost", "totalUpkeep", "facilityCost", "SCCost", "LVCost", "licenseCost", "researchCost" })
+                {
+                    FieldInfo f = AccessTools.Field(t, name);
+                    if (f != null) Funding.ShownCosts[name] = Convert.ToDouble(f.GetValue(summary));
+                }
                 double monthly = gm != null ? Funding.PerDay(gm.Player) * 30.0 : 0;
                 if (monthly == 0) return;
                 fOther.SetValue(incomes, other + monthly);
@@ -1485,11 +1493,40 @@ namespace RealisticEconomy
                 Extensions.MyExtensions.ToPostfixString(v, "{0}{1}", false, false, 0, "<color=white>{0}</color>") });
         }
 
+        private const string Branch = "<color=#00FFE9>└</color> ";
+        private const string Title = "<color=#00FFE9>";
+
+        private static string Label(string prefix, string key)
+        {
+            string text = Language.LEManager.Get("UIManager.UpkeepAndIncome." + key, null);
+            return prefix == Title ? Title + text + "</color>" : prefix + text;
+        }
+
+        // Index of the row with this label, -1 if none.
+        private static int Find(List<ValueTuple<string, string>> rows, string label)
+        {
+            for (int i = 0; i < rows.Count; i++) if (rows[i].Item1 == label) return i;
+            return -1;
+        }
+
         private static void Reformat(List<ValueTuple<string, string>> rows, string incomeType, double value)
         {
-            string label = Bullet + Language.LEManager.Get("UIManager.UpkeepAndIncome." + incomeType, null);
-            for (int i = 0; i < rows.Count; i++)
-                if (rows[i].Item1 == label) { rows[i] = new ValueTuple<string, string>(label, Money(value)); return; }
+            Reformat(rows, Bullet, incomeType, value);
+        }
+
+        private static void Reformat(List<ValueTuple<string, string>> rows, string prefix, string key, double value)
+        {
+            string label = Label(prefix, key);
+            int i = Find(rows, label);
+            if (i >= 0) rows[i] = new ValueTuple<string, string>(label, Money(value));
+        }
+
+        // The game prints the expense rows from whole dollars with no decimals above ten ("$21M" for $21.7M), so
+        // the rows did not add up. Print them like the other rows.
+        private static void ReformatCost(List<ValueTuple<string, string>> rows, string prefix, string key, string field)
+        {
+            double v;
+            if (Funding.ShownCosts.TryGetValue(field, out v)) Reformat(rows, prefix, key, v);
         }
 
         // The rows are rebuilt only when a new summary is waiting.
@@ -1545,16 +1582,25 @@ namespace RealisticEconomy
                     int at = commAt >= 0 ? Math.Min(commAt, rows.Count) : (otherAt >= 0 ? Math.Min(otherAt, rows.Count) : rows.Count);
                     rows.Insert(at, new ValueTuple<string, string>(satLabel, Money(satIncome)));
                 }
+                ReformatCost(rows, Title, "Expenses", "totalCost");
+                ReformatCost(rows, Bullet, "Upkeep", "totalUpkeep");
+                ReformatCost(rows, Branch, "Facility", "facilityCost");
+                ReformatCost(rows, Branch, "SC", "SCCost");
+                ReformatCost(rows, Branch, "LV", "LVCost");
+                ReformatCost(rows, Bullet, "Licenses", "licenseCost");
+                ReformatCost(rows, Bullet, "Research", "researchCost");
+                // Satellites are facilities: the game counts their upkeep in "└ Facility". Show it as a sibling
+                // sub-row of "Upkeep", right after "└ Facility", and take it out of that row.
                 double satUpkeep = ServiceSats.ShownUpkeep;
-                if (satUpkeep >= 1.0)
+                double facilityCost;
+                if (satUpkeep >= 1.0 && Funding.ShownCosts.TryGetValue("facilityCost", out facilityCost))
                 {
-                    string upkeepLabel = Bullet + Language.LEManager.Get("UIManager.UpkeepAndIncome.Upkeep", null);
-                    int up = rows.FindIndex(r => r.Item1 == upkeepLabel);
-                    if (up >= 0)
+                    string facilityLabel = Label(Branch, "Facility");
+                    int fac = Find(rows, facilityLabel);
+                    if (fac >= 0)
                     {
-                        double total = Funding.ShownUpkeep;
-                        rows[up] = new ValueTuple<string, string>(upkeepLabel, Money(Math.Max(0.0, total - satUpkeep)));
-                        rows.Insert(up + 1, new ValueTuple<string, string>(satLabel, Money(satUpkeep)));
+                        rows[fac] = new ValueTuple<string, string>(facilityLabel, Money(Math.Max(0.0, facilityCost - satUpkeep)));
+                        rows.Insert(fac + 1, new ValueTuple<string, string>(Branch + "Satellites", Money(satUpkeep)));
                     }
                 }
             }

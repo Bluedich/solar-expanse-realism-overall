@@ -399,16 +399,27 @@ This income stands for money outside the space budgets of the funding table (def
 Galileo and Copernicus programmes), which is why it adds to funding instead of replacing part of it. GPS and
 BeiDou are above the best fleet of about 12 pairs: their spares earn less than their upkeep and can be scrapped.
 
-**Descriptions tell the player the best fleet size** (the user's request). A postfix on
-`FacilityBaseDescriptor.Description` adds a paragraph to every satellite's description (module and orbit
-facility), computed from this config and the played company, so it follows any rebalance:
+**Tooltips say at a glance what the next satellite earns here** (the user's request: a long paragraph with
+Earth-only figures was too hard to read). A postfix on `FacilityBaseDescriptor.GetFacilityStats` adds three rows
+to every satellite's tooltip and info window (module and orbit facility), for the place shown: the orbit hovered,
+or the orbit of the body the player builds on (Earth for research links):
 
-- Observation, navigation, data centres: what the first unit earns and costs in upkeep (after the player's
-  purchasing-power factor), the best fleet size and what it earns, and how many the player already has in Earth
-  orbit with what the next one would earn.
-- Communication satellites: people served per unit, the income and upkeep of a unit, the number of units at the
-  full price (MarketSize ÷ Capacity) and the number after which one more earns less than its upkeep.
-- Space telescope: no income; each studies one body at a time, so more only help to observe several targets.
+| Row | Example |
+|---|---|
+| Around Luna | you have 2, worth having 3 |
+| Next unit earns | $26.6M a year |
+| After its upkeep | +$12.0M a year (green), or −$3M a year: not worth it (red) |
+
+- Observation, navigation, data centres: the market curve of this body (its people) and the units the company
+  already has there. A body too small for a market says so in red ("no market (too small): earns nothing").
+- Communication satellites: the subscribers the next unit adds (around Earth always a full unit; elsewhere the
+  people there not yet covered by anyone, up to a unit's capacity) on the game's income curve, plus the relay fee
+  away from Earth; "worth having" only around Earth.
+- All amounts are after the company's purchasing-power factor. Upkeep itself is the Upkeep Tooltips mod's row.
+
+The description (`FacilityBaseDescriptor.Description` postfix) keeps only a short rule: where they earn, that
+each extra unit earns less, and how many pay where nobody lives. Space telescope: no income; each studies one
+body at a time, so more only help to observe several targets.
 
 **Module link repair.** A module deploys the facility named in its `facilityOrModuleToInstall`. Teddit resolves
 that name when it creates the module, so a module listed before its (also new) facility would deploy nothing
@@ -1013,13 +1024,17 @@ existing values when defaults change, so the file was updated by hand for the ×
 - **Negative amounts** (a monthly deficit) are abbreviated like positive ones. The game printed them in
   full through a 32-bit integer, which overflowed below −$2.1B.
 - **Income rows in the balance tooltip** (funding, communication satellites, colonists, other) use the
-  short format ("$1.52B") like the expense rows. The game printed them as raw integers. The game's "Other"
-  row is split into "Funding" and what is left.
+  short format ("$1.52B"). The game printed them as raw integers. The game's "Other" row is split into
+  "Funding" and what is left. The expense rows are reprinted in the same format with one decimal: the game
+  rounds them to whole millions above $10M ("$21M" for $21.7M), so the rows did not add up.
 - **One "Satellites" row on each side of the balance tooltip** (the user's request). Income: the game's
   communication-satellite row (subscribers and relay fees) plus the observation, navigation and data-centre
   income, which the game pays inside "Other". Expenses: the upkeep of every satellite the player has in any orbit
-  (communication, navigation, observation, data centres, space telescopes), taken out of the "Upkeep" row and
-  computed with the game's own upkeep method (`Facility.GetFinalUpkeepAndLicenseCost`, 30 days).
+  (communication, navigation, observation, data centres, space telescopes), computed with the game's own upkeep
+  method (`Facility.GetFinalUpkeepAndLicenseCost`, 30 days). Satellites are facilities, so the game counts that
+  upkeep in "└ Facility": it is shown as a "└ Satellites" sub-row of "Upkeep" right after "└ Facility" and taken
+  out of that row; "Upkeep" keeps the full total. (It used to be a top-level row inserted between "Upkeep" and
+  its sub-rows, which made Facility/SC/LV look like a breakdown of the satellites.)
 - **Market offers** show the price per unit in the short format ("20M") instead of a raw integer
   (postfix on `OfferUIRow.SetData`), and amounts of 100,000 t or more in the same format ("18.8M").
 - **Upkeep in tooltips** is the separate Upkeep Tooltips mod (`plugins/UpkeepTooltips`). It reads the
