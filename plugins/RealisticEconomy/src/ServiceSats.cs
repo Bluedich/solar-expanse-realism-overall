@@ -226,11 +226,16 @@ namespace RealisticEconomy
             return MarketsOn && RadiusKm(body) >= MinRadiusKm.Value;
         }
 
-        // People living on the body and in this orbit, all companies (Earth: the World Government's 8 billion too).
+        // People living on the body and in all its orbits, all companies (Earth: the World Government's 8 billion too).
+        // The orbit given counts even when it has no market (it is then not in EligibleOrbits).
         internal static double People(Game.Info.ObjectInfo orbit, Game.Info.ObjectInfo body)
         {
             double n = 0;
-            foreach (Game.Info.ObjectInfo oi in new[] { body, orbit })
+            List<Game.Info.ObjectInfo> places = new List<Game.Info.ObjectInfo>();
+            places.Add(body);
+            if ((object)body != null) foreach (Game.Info.ObjectInfo o in EligibleOrbits()) if (o.parentObjectInfo == body) places.Add(o);
+            if ((object)orbit != null && !places.Contains(orbit)) places.Add(orbit);
+            foreach (Game.Info.ObjectInfo oi in places)
             {
                 if ((object)oi == null || oi.ObjectsInfoData == null) continue;
                 foreach (Game.ObjectInfoDataScripts.ObjectInfoData d in oi.ObjectsInfoData)
@@ -296,17 +301,32 @@ namespace RealisticEconomy
             return n;
         }
 
-        // Dollars a day one facility (a stack of Enabled units) of this kind earns.
+        // Units of this kind the company has in all orbits of one body: a body's orbit objects (Earth has dozens) share
+        // one market (the user's decision).
+        internal static long BodyUnits(Game.Info.ObjectInfo body, Game.Company company, string facilityId)
+        {
+            if ((object)body == null || company == null) return 0;
+            long n = 0;
+            foreach (Game.Info.ObjectInfo o in EligibleOrbits())
+            {
+                if (o.parentObjectInfo != body) continue;
+                Game.ObjectInfoDataScripts.ObjectInfoData d = o.GetObjectInfoData(company);
+                if (d != null) n += Units(d, facilityId);
+            }
+            return n;
+        }
+
+        // Dollars a day one facility (a stack of Enabled units) of this kind earns: its share of the body's income.
         private static double PerDay(Game.ObjectInfoDataScripts.Facility f, SatKind kind)
         {
             Game.ObjectInfoDataScripts.ObjectInfoData data = fItemData.GetValue(f) as Game.ObjectInfoDataScripts.ObjectInfoData;
             if (data == null) return 0.0;
             Game.Info.ObjectInfo orbit = data.ObjectInfo, body;
             if (!Eligible(orbit, out body) || (kind.Relay && IsEarth(body))) return 0.0;
-            long n = Units(data, kind.FacilityId);
+            Game.Company company = fCompany.GetValue(data) as Game.Company;
+            long n = BodyUnits(body, company, kind.FacilityId);
             if (n <= 0) return 0.0;
             double c = kind.Ceiling(People(orbit, body));
-            Game.Company company = fCompany.GetValue(data) as Game.Company;
             return kind.IncomePerYear(n, c) * ((double)f.Enabled / n) / Ppp.Factor(company) / 365.25;
         }
 
@@ -332,16 +352,16 @@ namespace RealisticEconomy
         {
             if (company == null || Kinds.Count == 0 || !Resolve()) return 0.0;
             double perYear = 0;
+            HashSet<Game.Info.ObjectInfo> done = new HashSet<Game.Info.ObjectInfo>();
             foreach (Game.Info.ObjectInfo orbit in EligibleOrbits())
             {
-                Game.ObjectInfoDataScripts.ObjectInfoData data = orbit.GetObjectInfoData(company);
-                if (data == null) continue;
                 Game.Info.ObjectInfo body = orbit.parentObjectInfo;
+                if (!done.Add(body)) continue;   // one market per body
                 double people = -1;
                 foreach (SatKind k in Kinds)
                 {
                     if (!k.Enabled.Value) continue;
-                    long n = Units(data, k.FacilityId);
+                    long n = BodyUnits(body, company, k.FacilityId);
                     if (n <= 0) continue;
                     if (people < 0) people = People(orbit, body);
                     perYear += k.IncomePerYear(n, k.Ceiling(people));
@@ -449,20 +469,33 @@ namespace RealisticEconomy
 
         // The orbit and body the tooltip is about: the orbit itself, or the orbit of the body (surface) the player
         // builds on; Earth when the tooltip has no place (research links). orbit = null: the body has no market.
-        private static bool Place(Game.Info.ObjectInfo where, out Game.Info.ObjectInfo orbit, out Game.Info.ObjectInfo body)
+        // A body has several orbit objects (Earth has dozens): a hovered orbit is used as it is; for a body, the
+        // eligible orbit where the company has the most units of this kind. The units and the market are the body's.
+        private static bool Place(Game.Info.ObjectInfo where, Game.Company company, string facilityId,
+            out Game.Info.ObjectInfo orbit, out Game.Info.ObjectInfo body)
         {
             orbit = null; body = null;
-            List<Game.Info.ObjectInfo> list = EligibleOrbits();
-            if ((object)where == null)
+            if ((object)where != null && where.objectTypes == Data.EObjectTypes.Orbit)
             {
-                foreach (Game.Info.ObjectInfo o in list) if (IsEarth(o.parentObjectInfo)) { orbit = o; body = o.parentObjectInfo; return true; }
-                return false;
+                body = where.parentObjectInfo;
+                orbit = where;   // no market maybe, but units count
+                return (object)body != null;
             }
-            if (where.objectTypes == Data.EObjectTypes.Orbit) body = where.parentObjectInfo;
-            else body = where;
-            if ((object)body == null) return false;
-            foreach (Game.Info.ObjectInfo o in list) if (o.parentObjectInfo == body) { orbit = o; break; }
-            if ((object)orbit == null && where.objectTypes == Data.EObjectTypes.Orbit) orbit = where;   // no market, but units count
+            body = where;
+            long bestUnits = -1;
+            foreach (Game.Info.ObjectInfo o in EligibleOrbits())
+            {
+                Game.Info.ObjectInfo parent = o.parentObjectInfo;
+                if ((object)body == null ? !IsEarth(parent) : parent != body) continue;
+                Game.ObjectInfoDataScripts.ObjectInfoData d = o.GetObjectInfoData(company);
+                long n = d != null ? Units(d, facilityId) : 0;
+                if (n > bestUnits) { bestUnits = n; orbit = o; }
+            }
+            if ((object)body == null)
+            {
+                if ((object)orbit == null) return false;
+                body = orbit.parentObjectInfo;
+            }
             return true;
         }
 
@@ -477,7 +510,7 @@ namespace RealisticEconomy
             if (company == null) { Manager.GameManager gm = Manager.GameManager.Instance; company = gm != null ? gm.Player : null; }
             if (company == null) return null;
             Game.Info.ObjectInfo orbit, body;
-            if (!Place(where, out orbit, out body)) return null;
+            if (!Place(where, company, comm ? Econ.CommSatFacilityId : k.FacilityId, out orbit, out body)) return null;
             double ppp = Ppp.Factor(company);
             Game.Info.ObjectInfo marketOrbit;
             bool market = Eligible(orbit, out marketOrbit);
@@ -488,7 +521,7 @@ namespace RealisticEconomy
             if (!comm)
             {
                 double up = k.UpkeepPerYear / ppp;
-                long have = data != null ? Units(data, k.FacilityId) : 0;
+                long have = market ? BodyUnits(body, company, k.FacilityId) : 0;
                 if (!market)
                 {
                     rows.Add(new ValueTuple<string, string>(place, Bad + "no market (too small): earns nothing" + End));
@@ -507,7 +540,8 @@ namespace RealisticEconomy
             // Communication satellites: subscribers (the game's curve on the people this company covers around the
             // body) plus relay fees away from Earth.
             double cap = Math.Max(1, Plugin.CommSatCapacity.Value), upC = Plugin.CommSatUpkeep.Value * 365.25 / ppp;
-            long units = data != null ? Units(data, Econ.CommSatFacilityId) : 0;
+            long units = market ? BodyUnits(body, company, Econ.CommSatFacilityId)
+                                : data != null ? Units(data, Econ.CommSatFacilityId) : 0;
             bool earth = IsEarth(body);
             double covered, extra;
             if (earth) { covered = units * cap; extra = cap; }

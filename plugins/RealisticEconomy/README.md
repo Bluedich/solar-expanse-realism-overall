@@ -416,6 +416,13 @@ or the orbit of the body the player builds on (Earth for research links):
   people there not yet covered by anyone, up to a unit's capacity) on the game's income curve, plus the relay fee
   away from Earth; "worth having" only around Earth.
 - All amounts are after the company's purchasing-power factor. Upkeep itself is the Upkeep Tooltips mod's row.
+- **One market per body.** A body has several orbit objects (Earth has dozens). All of them share the body's
+  market (the user's decision): the units are counted over every orbit of the body, the people are those on the
+  body and in all its orbits, and each stack earns its share of the body's income. Before, every orbit was its own
+  market, so satellites spread over two Earth orbits each got a fresh "3 worth having" ceiling. Applies to
+  observation, navigation, data centres and relay fees; communication subscribers already follow the game's
+  per-body coverage. The tooltip rows show the body's total. (A first tooltip version read only the first orbit
+  found, usually an empty one, and showed "you have 0".)
 
 The description (`FacilityBaseDescriptor.Description` postfix) keeps only a short rule: where they earn, that
 each extra unit earns less, and how many pay where nobody lives. Space telescope: no income; each studies one
