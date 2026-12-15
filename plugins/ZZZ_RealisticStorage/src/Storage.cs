@@ -60,6 +60,13 @@ namespace RealisticStorage
 
         internal static bool IsContainer(SpacecraftType t) { return t != null && containers.Contains(t.ID ?? ""); }
 
+        // A building's [Buildings] Fixed storage per unit (per class, Any last), or null when it has none.
+        internal static double[] FixedOf(string id)
+        {
+            double[] fix;
+            return id != null && fixedOfId.TryGetValue(id, out fix) ? fix : null;
+        }
+
         internal static void Bind(ConfigFile cfg)
         {
             enabled = cfg.Bind("General", "Enabled", true, "Limit what a company can store at a location to what its buildings and parked ships hold.");
@@ -140,7 +147,9 @@ namespace RealisticStorage
             return new[] { typeof(SoftCapPatch), typeof(RefinePatch), typeof(MinePatch), typeof(GasPatch), typeof(LandingPatch), typeof(LoadPatch), typeof(TickPatch),
                 typeof(HardCap.PlannerPatch), typeof(HardCap.PlannerTooltipPatch), typeof(HardCap.SchedulePatch),
                 typeof(HardCap.ScrapClickPatch), typeof(HardCap.ScrapPopUpPatch), typeof(HardCap.ScrapInputPatch), typeof(HardCap.ScrapAmountPatch),
-                typeof(Purchases.FullFillPatch), typeof(Purchases.CanFullFillPatch), typeof(Purchases.DialogAmountPatch), typeof(Purchases.ConstructionBuyPatch) };
+                typeof(Purchases.FullFillPatch), typeof(Purchases.CanFullFillPatch), typeof(Purchases.DialogAmountPatch), typeof(Purchases.ConstructionBuyPatch),
+                typeof(StorageTooltipPatch), typeof(StorageBadgeGridPatch), typeof(StorageBadgeBuildListPatch),
+                typeof(ResourceClassTooltipPatch), typeof(StorageBarsPatch) };
         }
 
         internal static void LogApplied()
@@ -443,6 +452,7 @@ namespace RealisticStorage
             float now = UnityEngine.Time.unscaledTime;
             if (loadedAt < 0f && !loadingNow && !Loading()) { loadedAt = now; reportedActive = false; }
             HardCap.Tick(now);
+            StorageUnlocks.Tick(now, SinceLoad());
             if (now < nextReport) return;
             nextReport = now + 30f;
             if (!reportedActive && Active()) { reportedActive = true; ReportCapacities(); }

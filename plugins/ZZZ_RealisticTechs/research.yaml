@@ -97,8 +97,13 @@ research_mine_1:           # IN-SITU RESOURCE UTILIZATION: the multi-resource mi
 research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE: branch root; station core, habitat, solar and battery modules
   requirementsResearch:
     - research_category_lifesup
-  replaceUnlocks: false
+  # replaceUnlocks: true, so the full list: vanilla's own unlock first. It overrides Realistic Storage's research.yaml
+  # (that folder loads before this one), which puts all three storage sizes here for when this mod is not installed;
+  # here only the small ones, the medium and large ones are behind Orbital Construction and Expanded Orbital Storage.
+  replaceUnlocks: true
   unlocks:
+    - action: UnlockFacility
+      id: station_modular_construction # vanilla
     - action: UnlockFacility
       id: module_station_power_solar
     - action: UnlockFacility

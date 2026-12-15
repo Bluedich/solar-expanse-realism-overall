@@ -7,14 +7,14 @@ location (a body's surface or its orbit) holds only what the company's buildings
 holds can hold.
 
 Source: `src/Storage.cs` (capacity, cut on increases, production stop), `src/HardCap.cs` (refusals,
-confirmations, deletion), `src/Purchases.cs` (purchases limited to the room), `src/StartStorage.cs` (starting storage). Data: `facilities.yaml` (the storage buildings), `icons/`. Config:
+confirmations, deletion), `src/Purchases.cs` (purchases limited to the room), `src/StartStorage.cs` (starting storage), `src/StorageUi.cs` (tooltip rows, icon badges), `src/StorageBars.cs` (storage bars), `src/Unlocks.cs` (storage unlocks of finished research). Data: `facilities.yaml` (the storage buildings), `research.yaml` (their research without Realistic Techs), `icons/`. Config:
 `config/hugos.solarexpanse.realisticstorage.cfg`.
 
 ## Status
 
 Done: capacity, the hard cap, the production stop, the storage buildings, starting storage, purchases limited to the
 room. Seen in game: capacity, starting storage, orbital storage locked until its research. Not tested yet: the
-confirmations, the payload-container refusal, the purchase limit, kits.
+confirmations, the payload-container refusal, the purchase limit, kits, the tooltip row and badges.
 
 ## Classes
 
@@ -128,8 +128,61 @@ are much cheaper per tonne. Station modules are modules in all three sizes.
   user's decision). Orbital and station storage (Realistic Techs `research.yaml`, the user's tree): Modular
   Microgravity Infrastructure unlocks the small orbital kits and the Stowage Module (the agencies start with it),
   Orbital Construction the medium sizes, Expanded Orbital Storage the large ones (the user's decision, 2026-12-13).
+- Research without Realistic Techs (asked 2026-12-15, so this mod works with Realistic Holds alone): this folder's
+  `research.yaml` puts all nine orbital and station storage buildings, every size, on Modular Microgravity
+  Infrastructure; nothing else would unlock them. Realistic Techs overrides it: its folder loads after this one and
+  replaces that research's unlocks (`replaceUnlocks: true`), keeping only the small sizes there. `src/Unlocks.cs`
+  grants these unlocks for 90 s after each load to companies that had already finished the research (the game
+  applies unlocks only when a research completes, and Teddit patches the research after the companies load); it
+  reads the live research data, so it follows Realistic Techs' split when that mod is installed. Log: "granted
+  storage unlocks of completed research".
 - Each has its own icon, chosen by the user from three drawn options (`tools/icons/storage_*.py`); a kit shares its
   building's icon.
+
+## In the UI (`src/StorageUi.cs`)
+
+The user asked for both (2026-12-15): the description gave one unit's capacity in words only, so a stack's total
+and its class had to be worked out.
+
+- **Tooltip row "Storage"** in every facility and module tooltip (build list, the location's grid, research links,
+  info window): what the building adds to its location, per class, with the class icon. On a built stack it is the
+  whole stack ("for 2"); a kit shows what it holds once installed. Mines, factories and habitats get the row too,
+  since their buffers count as storage (see Capacity).
+- **Badge** in the top-right corner of the icon, on the location's grid and in the build list, for buildings with
+  dedicated storage (`[Buildings] Fixed`: the storage buildings and modules, launch pads, assemblies, drydocks,
+  construction modules). On the grid it hides while the cell shows its cancel cross in that corner.
+- **Icons:** the ones the Realistic Holds variant badges use, so a class has one picture everywhere: fluids = the
+  propellant's drop, bulk = the metal's ingot, goods = the cargo cube of the game's "Cargo Capacity" row; any class
+  = all three side by side. They are the game's TextMeshPro sprites (no new picture), so the badge is a small text
+  element on a dark plate.
+- **Resource tooltips** (asked 2026-12-15): every resource that has a class gets one line under its description,
+  "Storage: <icon> Fluids", and nothing more (the user's choice: a longer line with where it can be stored, and a
+  second line with the numbers at the location, were tried and dropped the same day; the numbers are in the bars).
+  It shows wherever the game shows a resource's description (the location's grid, deposits, resource links).
+  Energy and people have no class and no line.
+- **Storage bars** (`src/StorageBars.cs`, asked 2026-12-15): in the location window's Resources header, between the
+  title and the market button, four compact bars: fluids, bulk, goods and crew, each its class icon and a thin bar
+  (teal, amber from 80 %, red from 95 %). A class's bar is stored / (stored + room), room counting the class's own
+  storage and what the other classes' overflow leaves of the shared any-class storage (`Storage.Room`); crew is
+  people living there / housing, as the game counts them (`GetPopulationHabitats`: crews aboard parked ships not
+  counted; each enabled habitat's places x the housing bonus x its power share). Hovering a bar opens a panel: the
+  numbers, what has no storage (orange), then every source (a building stack per row, each parked ship), each with
+  a thin bar for its share of the total; for fluids, bulk and goods a second list, "Shared (any class)", gives the shared any-class storage.
+  The panel is built from plain UI images (the game's tooltip is text only and cannot draw bars), on its own canvas
+  sorted above the window (parts of the window have their own canvases and drew over it). Only for the
+  company the limit applies to; refreshed twice a second.
+- **Energy bar** (asked 2026-12-15): a fifth bar after crew, with the game's energy icon: the charge in the
+  location's batteries over their capacity, as the game counts them (`EnergyInBattery` / `EnergyMaxCapacityBattery`:
+  every battery facility and module, capacity x enabled units), in the game's energy format. Always teal, since a
+  full battery is not a problem. The panel adds production and demand (as the game's energy tooltip gives them;
+  demand in orange when above production) and lists the battery stacks by capacity. Energy is not part of the
+  storage limit; the bar is information only.
+- **The cube needs care:** it is not in the default sprite sheet, and Teddit hangs one copy of a game sheet per custom
+  icon behind the default one (same sprite names, the icon's picture), so `<sprite name=capacity>` drew the Selene
+  tanker variant. The plugin finds the game sheet that really holds the cube (the biggest texture with that name,
+  never a 128 px one-icon copy), registers a copy under its own name (`RealisticStorageIcons`) and names it in the
+  tag. LogOutput says which sheet: "Storage icons: the cargo cube is sprite N of '...'". Until it is found, goods show
+  the consumer goods icon.
 
 ## Starting storage
 

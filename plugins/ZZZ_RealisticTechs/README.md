@@ -122,7 +122,9 @@ Three features moved out to their own plugins: the contract-chain rules and cycl
    orbital and station storage follows the same line (the user's decision, 2026-12-13): the small orbital kits and the
    Stowage Module come with Modular Microgravity Infrastructure (so the agencies have them from the start), the medium
    sizes with Orbital Construction, the large ones with Expanded Orbital Storage. Ground storage (tanks, yards, warehouses) needs no research: it
-   existed in 2020 (the user's decision). Modular Spin-Grav Infrastructure is drawn under Spin-Grav Habitation and
+   existed in 2020 (the user's decision). Realistic Storage on its own puts every size on Modular Microgravity
+   Infrastructure (its `research.yaml`, 2026-12-15); this mod's entry for that research therefore replaces its unlocks
+   (`replaceUnlocks: true`, vanilla's station construction listed again) to take the medium and large sizes off it. Modular Spin-Grav Infrastructure is drawn under Spin-Grav Habitation and
    needs it, and still needs In-Orbit Production as in vanilla. The two new research are created by Teddit
    (`research.yaml`), each with its own icon (`icons/`, chosen by the user from three drawn options).
 

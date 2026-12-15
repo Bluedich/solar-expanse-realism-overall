@@ -22,6 +22,7 @@ $csc     = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     "/reference:$managed\UnityEngine.ImageConversionModule.dll" `
     "/reference:$managed\Unity.TextMeshPro.dll" `
     "/reference:$managed\Assembly-CSharp.dll" `
+    "/reference:$managed\LeanPool.dll" `
     "/reference:$managed\Sirenix.Serialization.dll" `
     "/reference:$managed\Sirenix.Serialization.Config.dll" `
     "/reference:$managed\Sirenix.OdinInspector.Attributes.dll" `
@@ -32,6 +33,9 @@ $csc     = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
     "$src\StartStorage.cs" `
     "$src\HardCap.cs" `
     "$src\Purchases.cs" `
+    "$src\StorageUi.cs" `
+    "$src\StorageBars.cs" `
+    "$src\Unlocks.cs" `
     "$src\..\..\..\shared\LeaveFix.cs"
 if ($LASTEXITCODE -ne 0) { throw "Build failed ($LASTEXITCODE)" }
 Write-Host "Built $out"

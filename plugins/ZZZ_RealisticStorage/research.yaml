@@ -1,0 +1,35 @@
+# Realistic Storage - research (Teddit): what unlocks the orbital and station storage when this mod runs without
+# Realistic Techs. Ground storage needs no research (facilities.yaml: isLocked false).
+#
+# Every orbital and station storage building, all three sizes, comes with Modular Microgravity Infrastructure (the
+# station tech; storage is part of modular station infrastructure, every ISS flight brought stowage). Without this
+# nothing would unlock them: they are locked in facilities.yaml.
+#
+# Realistic Techs overrides this: its folder loads after this one (Teddit applies the folders alphabetically) and
+# its research.yaml replaces this research's unlocks (replaceUnlocks: true), keeping only the small sizes here and
+# putting the medium and large ones behind its own research (Orbital Construction, Expanded Orbital Storage).
+#
+# The game applies unlocks only when a research completes; the plugin (src/Unlocks.cs) grants these to companies
+# that had already finished the research, reading the live data, so it follows Realistic Techs too.
+
+research_station_modular:  # MODULAR MICROGRAVITY INFRASTRUCTURE
+  replaceUnlocks: false
+  unlocks:
+    - action: UnlockFacility
+      id: module_storage_otank_s       # orbital tank kit
+    - action: UnlockFacility
+      id: build_storage_otank_m
+    - action: UnlockFacility
+      id: build_storage_otank_l
+    - action: UnlockFacility
+      id: module_storage_rack_s        # orbital cargo rack kit
+    - action: UnlockFacility
+      id: build_storage_rack_m
+    - action: UnlockFacility
+      id: build_storage_rack_l
+    - action: UnlockFacility
+      id: module_station_storage_s     # station storage modules
+    - action: UnlockFacility
+      id: module_station_storage_m
+    - action: UnlockFacility
+      id: module_station_storage_l
