@@ -1540,7 +1540,9 @@ namespace SolarLaunchRules
 
             if (!p.RemoveFuelOk && p.CargoAll != null)
             {
-                try { text += Grey + "Fuel required: " + LaunchRules.Mass(p.AllFuelNeed, f) + End; }
+                try { text += FuelLines(p, f); }
+                catch { }
+                try { FixCyclicalFuelPlace(p, ref __result); }
                 catch { }
             }
 
@@ -1571,6 +1573,59 @@ namespace SolarLaunchRules
             }
 
             if (text.Length > 0) __result = __result + text;
+        }
+
+        private const string CyclicalFuelKey = "Game.UI.Windows.Windows.PlanMissionWindow.Tooltip.InsufficientFuelAddForCyclicalMission";
+
+        /// <summary>
+        /// The two fuel sources the game checks: the spacecraft's fuel where the ship will be (for a cyclical mission,
+        /// where it is parked after its planned flights) and the launch vehicle's propellant at the launch site.
+        /// </summary>
+        private static string FuelLines(PMMissionParameter p, string f)
+        {
+            string text = "";
+            ObjectInfo scPlace = p.StartHermesCase;
+            double scNeed = p.AllFuelNeed;
+            double scHave = p.StartHermesCaseDataCheckResources.CheckResourcesInterface(p.FuelNeedToStart);
+            text += Grey + "Spacecraft fuel: " + LaunchRules.Mass(scNeed, f) + " needed, " + LaunchRules.Mass(scHave, f) +
+                " in stock at " + PlaceName(scPlace) + End;
+            double lvNeed = p.LV != null ? p.AllFuelNeedLV : 0.0;
+            if (lvNeed > 0.0)
+            {
+                double lvHave = p.StartDataCheckResources.CheckResourcesInterface(p.FuelNeedToStartLV);
+                text += Grey + "Launch vehicle propellant: " + LaunchRules.Mass(lvNeed, f) + " needed, " +
+                    LaunchRules.Mass(lvHave, f) + " in stock at " + PlaceName(p.Start) + End;
+            }
+            if (p.ForCyclicalMission && !p.UseVirtualStorageForFuel)
+                text += Grey + "A cyclical mission takes fuel only from stock; it never buys any." + End;
+            return text;
+        }
+
+        private static string PlaceName(ObjectInfo o)
+        {
+            return o == null ? "?" : (o.ObjectName ?? "?");
+        }
+
+        /// <summary>
+        /// The game's cyclical-mission line names the spacecraft's fuel place ("You need more Fuel on EARTH [ORBIT]")
+        /// even when the launch vehicle's propellant at the launch site is what is missing (it names the launch site
+        /// only when the mission also carries cargo to orbit). Point it at the launch site in that case.
+        /// </summary>
+        private static void FixCyclicalFuelPlace(PMMissionParameter p, ref string result)
+        {
+            if (string.IsNullOrEmpty(result) || !p.ForCyclicalMission || p.LV == null) return;
+            ObjectInfo scPlace = p.StartHermesCase, start = p.Start;
+            if (scPlace == null || start == null || scPlace == start) return;
+            double scHave = p.StartHermesCaseDataCheckResources.CheckResourcesInterface(p.FuelNeedToStart);
+            if (scHave < p.AllFuelNeed) return;                  // the spacecraft's fuel is short: the game is right
+            double lvHave = p.StartDataCheckResources.CheckResourcesInterface(p.FuelNeedToStartLV);
+            if (!(lvHave < p.AllFuelNeedLV)) return;
+            string format = LEManager.Get(CyclicalFuelKey, null);
+            string wrong = MyExtensions.MyFormat(format, new object[] {
+                p.FuelNeedToStart.GetText(true, true, null, false, null, false), scPlace.ObjectNameHighLight });
+            string right = MyExtensions.MyFormat(format, new object[] {
+                p.FuelNeedToStartLV.GetText(true, true, null, false, null, false), start.ObjectNameHighLight });
+            if (wrong.Length > 0 && result.Contains(wrong)) result = result.Replace(wrong, right);
         }
     }
 
