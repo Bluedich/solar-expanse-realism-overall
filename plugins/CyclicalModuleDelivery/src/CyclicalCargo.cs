@@ -13,12 +13,14 @@
 //
 // Here every module that can be cargo can be put on a cyclical route. A crew compartment keeps the vanilla
 // behaviour. Any other module is freight on the outbound leg (A to B):
-//   - the route remembers its type and leaves the unit in the base;
-//   - each trip takes one real unit per entry from A's stock by binding the cargo to it (Cargo.SourceModule):
-//     the normal launch code (ObjectInfoData.RemoveResource) then removes it, and a cancelled flight gives it
-//     back, exactly as for a hand-planned mission. Modules come first: resources are cut back to what still
-//     fits (vanilla sizes them against the whole capacity). A missing unit makes a "wait for cargo" route wait
-//     and a "fly with what is available" route leave without it;
+//   - a planner row picks a module type, each type once; the route remembers the types and leaves the units in
+//     the base;
+//   - each trip loads as many units of the listed types as fit, one of each in turn, from A's stock, binding
+//     each cargo to a real unit (Cargo.SourceModule): the normal launch code (ObjectInfoData.RemoveResource)
+//     then removes it, and a cancelled flight gives it back, exactly as for a hand-planned mission. Modules
+//     come first: resources are cut back to what still fits (vanilla sizes them against the whole capacity).
+//     The hold is full when no listed type fits in the room left. Until then a "wait for cargo" route waits
+//     for stock; a "fly with what is available" route leaves with what there is;
 //   - on arrival it is unloaded like any delivered module.
 // Nothing new is saved: the route already stores its module types, and "crew compartment or not" tells the
 // two kinds apart. Only the player makes cyclical missions (the AI has no code for them).
@@ -48,8 +50,8 @@ namespace CyclicalModuleDelivery
         {
             Enabled = cfg.Bind("General", "Enabled", true,
                 "Cyclical missions can carry any module that can be cargo, not only crew compartments. Each trip from the " +
-                "route's first body takes one unit per listed module from that body's stock and delivers it; resources fill " +
-                "the space that is left. false = vanilla (crew compartments only); restart the game after changing it.");
+                "route's first body fills the hold with as many units of the listed module types as fit, from that body's " +
+                "stock, and delivers them; resources fill the space that is left. false = vanilla (crew compartments only); restart the game after changing it.");
         }
 
         internal static List<Type> PatchTypes()
@@ -116,22 +118,106 @@ namespace CyclicalModuleDelivery
     }
 
     // 1b. The same "crew compartments only" flag is passed to the two stock queries behind the planner: the list
-    //     of modules that can be added, and the count that enables the add-module button.
+    //     of modules that can be added, and the count that enables the add-module button. Vanilla passes true
+    //     only for a cyclical mission (CargoAll.cyclicalMissionWhenUI, PlanCyclicalMissionWindow), so the flag
+    //     also tells the two queries apart from a hand-planned mission's.
+    //     A cyclical row stands for a module type, not a unit (each trip loads as many units as fit), so each type
+    //     is offered once: not when another row already has it, and one entry per type if the stock holds several
+    //     stacks of it. The add-module button counts the types no row has yet.
+    internal static class CyclicalTypes
+    {
+        private static FieldInfo fSelects;
+
+        // Rows (dropdowns) that have picked this stack, closed rows left out.
+        internal static List<DropDownEnum> Selects(Facility f)
+        {
+            if (fSelects == null) fSelects = AccessTools.Field(typeof(Facility), "dropDownSelects");
+            List<DropDownEnum> raw = fSelects != null ? fSelects.GetValue(f) as List<DropDownEnum> : null;
+            List<DropDownEnum> live = new List<DropDownEnum>();
+            if (raw != null)
+                foreach (DropDownEnum d in raw)
+                    if (d != null) live.Add(d);
+            return live;
+        }
+
+        // Module types that a row other than `self` has picked at this location.
+        internal static HashSet<FacilityBaseDescriptor> TakenByOtherRows(ObjectInfoData data, DropDownEnum self)
+        {
+            HashSet<FacilityBaseDescriptor> taken = new HashSet<FacilityBaseDescriptor>();
+            if (data == null || data.ListFacility == null) return taken;
+            foreach (Facility f in data.ListFacility)
+            {
+                SpaceModule m = f as SpaceModule;
+                if (m == null || m.facilityDescriptor == null) continue;
+                foreach (DropDownEnum d in Selects(m))
+                    if (self == null || d != self) { taken.Add(m.facilityDescriptor); break; }
+            }
+            return taken;
+        }
+    }
+
     [HarmonyPatch(typeof(ObjectInfo), "GetAvailableModulesForCargo")]
     internal static class CyclicalModuleListPatch
     {
-        private static void Prefix(ref bool onlyCrewCompartment)
+        private static void Prefix(ref bool onlyCrewCompartment, out bool __state)
         {
+            __state = onlyCrewCompartment;   // true = the cyclical planner
             if (CyclicalCargo.Enabled.Value) onlyCrewCompartment = false;
+        }
+
+        private static void Postfix(ObjectInfo __instance, Game.Company instancePlayer, DropDownEnum dropDown,
+            bool __state, ref List<SpaceModule> __result)
+        {
+            if (!__state || !CyclicalCargo.Enabled.Value || __result == null || dropDown == null) return;
+            try
+            {
+                HashSet<FacilityBaseDescriptor> taken = CyclicalTypes.TakenByOtherRows(__instance.GetObjectInfoData(instancePlayer), dropDown);
+                // One entry per type; the stack this row has picked wins, so the row keeps showing its choice.
+                Dictionary<FacilityBaseDescriptor, int> at = new Dictionary<FacilityBaseDescriptor, int>();
+                List<SpaceModule> list = new List<SpaceModule>();
+                foreach (SpaceModule m in __result)
+                {
+                    FacilityBaseDescriptor d = m.facilityDescriptor;
+                    if (d == null || taken.Contains(d)) continue;
+                    int i;
+                    if (!at.TryGetValue(d, out i)) { at[d] = list.Count; list.Add(m); continue; }
+                    if (CyclicalTypes.Selects(m).Contains(dropDown)) list[i] = m;
+                }
+                __result = list;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Cyclical cargo: could not filter the module list: " + e.Message); }
         }
     }
 
     [HarmonyPatch(typeof(ObjectInfo), "GetCountAvailableModulesForCargo")]
     internal static class CyclicalModuleCountPatch
     {
-        private static void Prefix(ref bool onlyCrewCapsule)
+        private static void Prefix(ref bool onlyCrewCapsule, out bool __state)
         {
+            __state = onlyCrewCapsule;   // true = the cyclical planner
             if (CyclicalCargo.Enabled.Value) onlyCrewCapsule = false;
+        }
+
+        // The number of module types in stock that no row has picked yet (vanilla's stock test).
+        private static void Postfix(ObjectInfo __instance, Game.Company instancePlayer, bool __state, ref int __result)
+        {
+            if (!__state || !CyclicalCargo.Enabled.Value) return;
+            try
+            {
+                ObjectInfoData data = __instance.GetObjectInfoData(instancePlayer);
+                if (data == null || data.ListFacility == null) return;
+                HashSet<FacilityBaseDescriptor> taken = CyclicalTypes.TakenByOtherRows(data, null);
+                HashSet<FacilityBaseDescriptor> free = new HashSet<FacilityBaseDescriptor>();
+                foreach (Facility f in data.ListFacility)
+                {
+                    SpaceModule m = f as SpaceModule;
+                    SpaceModuleDescriptor d = m != null ? m.facilityDescriptor as SpaceModuleDescriptor : null;
+                    if (d == null || !d.CanBeLoadAsCargo || taken.Contains(d)) continue;
+                    if (m.Quantity > m.MinEnabledQuantity || m.Quantity == 0) free.Add(d);
+                }
+                __result = free.Count;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Cyclical cargo: could not count the module types: " + e.Message); }
         }
     }
 
@@ -220,6 +306,7 @@ namespace CyclicalModuleDelivery
                 SpaceModuleDescriptor d = CyclicalCargo.DescriptorOf(c);
                 if (!CyclicalCargo.IsFreight(d)) continue;
                 removed.Insert(0, new KeyValuePair<int, Cargo>(i, c));
+                h.Types.Remove(d);   // a type once: each trip loads as many units as fit
                 h.Types.Insert(0, d);
                 list.RemoveAt(i);
             }
@@ -272,7 +359,8 @@ namespace CyclicalModuleDelivery
     }
 
     // 5. A trip's cargo. Vanilla runs without the freight types (it would fill them with crew and has no stock
-    //    behind them); the freight is added afterwards, bound to real units of the first body's stock.
+    //    behind them); the freight is added afterwards, as many units as fit, bound to real units of the first
+    //    body's stock.
     [HarmonyPatch(typeof(ObjectInfoData), "CreatedCargoToTakeNormal")]
     internal static class CyclicalDeparturePatch
     {
@@ -335,40 +423,59 @@ namespace CyclicalModuleDelivery
             List<Cargo> target = toOrbit ? cargo.listCargoToOrbit : cargo.listCargo;
             if (target == null) return;
 
+            // Each listed type is a kind of freight, not a count: load as many units as fit, one of each type in
+            // turn, until no listed type fits in the room left or none that fits is in stock. Older routes may
+            // list a type twice; once is enough.
+            List<SpaceModuleDescriptor> kinds = new List<SpaceModuleDescriptor>();
+            foreach (SpaceModuleDescriptor d in types)
+                if (d != null && !kinds.Contains(d)) kinds.Add(d);
+            Dictionary<SpaceModuleDescriptor, double> massOf = new Dictionary<SpaceModuleDescriptor, double>();
+            foreach (SpaceModuleDescriptor d in kinds)
+            {
+                Cargo probe = new Cargo(cargo, false, false);
+                probe.resourceTypeType = EResourceTypeType.modules;
+                probe.moduleData = d;
+                massOf[d] = Math.Max(0.0, probe.cargoMass);
+            }
+
             Dictionary<SpaceModule, int> used = new Dictionary<SpaceModule, int>();
             Dictionary<string, int> loaded = new Dictionary<string, int>();
-            List<string> missing = new List<string>(), tooHeavy = new List<string>();
-            double moduleMass = 0.0;
-            foreach (SpaceModuleDescriptor d in types)
+            HashSet<SpaceModuleDescriptor> outOfStock = new HashSet<SpaceModuleDescriptor>();
+            List<string> tooHeavy = new List<string>();
+            foreach (SpaceModuleDescriptor d in kinds)
+                if (massOf[d] > cap + 1e-6) tooHeavy.Add(d.ID);
+            double room = cap;
+            bool progress = true;
+            while (progress)
             {
-                SpaceModule unit = null;
-                foreach (Facility f in stock.ListFacility)
+                progress = false;
+                foreach (SpaceModuleDescriptor d in kinds)
                 {
-                    SpaceModule m = f as SpaceModule;
-                    if (m == null || !ReferenceEquals(m.facilityDescriptor, d)) continue;
-                    int taken;
-                    used.TryGetValue(m, out taken);
-                    if (m.Quantity - m.MinEnabledQuantity - taken < 1) continue;
-                    unit = m;
-                    break;
-                }
-                if (unit == null) { missing.Add(d.ID); continue; }
+                    if (outOfStock.Contains(d) || massOf[d] > room + 1e-6) continue;
+                    SpaceModule unit = FreeUnit(stock, d, used);
+                    if (unit == null) { outOfStock.Add(d); continue; }
 
-                Cargo c = new Cargo(cargo, false, false);
-                c.objectInfo = start;
-                c.resourceTypeType = EResourceTypeType.modules;
-                c.moduleData = d;
-                c.SourceModule = unit;
-                double mass = c.cargoMass;
-                if (moduleMass + mass > cap + 1e-6) { tooHeavy.Add(d.ID); continue; }
-                moduleMass += mass;
-                int n;
-                used.TryGetValue(unit, out n);
-                used[unit] = n + 1;
-                loaded.TryGetValue(d.ID, out n);
-                loaded[d.ID] = n + 1;
-                target.Add(c);
+                    Cargo c = new Cargo(cargo, false, false);
+                    c.objectInfo = start;
+                    c.resourceTypeType = EResourceTypeType.modules;
+                    c.moduleData = d;
+                    c.SourceModule = unit;
+                    room -= c.cargoMass;
+                    int n;
+                    used.TryGetValue(unit, out n);
+                    used[unit] = n + 1;
+                    loaded.TryGetValue(d.ID, out n);
+                    loaded[d.ID] = n + 1;
+                    target.Add(c);
+                    progress = true;
+                }
             }
+
+            // Not full while a listed type would still fit but has no unit left (a massless module never
+            // fills the hold, so it never makes the route wait).
+            List<string> waitingFor = new List<string>();
+            foreach (SpaceModuleDescriptor d in kinds)
+                if (outOfStock.Contains(d) && massOf[d] > 1e-6 && massOf[d] <= room + 1e-6) waitingFor.Add(d.ID);
 
             // Modules first: cut the resources back to what still fits, last loaded first.
             double over = Total(cargo) - cap;
@@ -386,16 +493,36 @@ namespace CyclicalModuleDelivery
                 }
             }
 
-            if (missing.Count > 0 && cargoStart == ECargoStart.WaitForCargoToFill) allResourceOnPlanet = false;
+            // "Wait for cargo to fill": wait while a listed module that fits is missing. Vanilla's own verdict is
+            // about the resources, sized against the whole capacity; once the modules have taken their room, a
+            // hold that is full anyway (resources fill what the modules left) is ready too.
+            bool wait = cargoStart == ECargoStart.WaitForCargoToFill;
+            if (wait)
+                allResourceOnPlanet = waitingFor.Count == 0 && (allResourceOnPlanet || Total(cargo) >= cap - 1e-6);
 
             List<string> parts = new List<string>();
             foreach (KeyValuePair<string, int> kv in loaded) parts.Add(kv.Value + " x " + kv.Key);
             string msg = "Cyclical cargo: " + start.ObjectName + " -> " + (b != null ? b.ObjectName : "?") + ": " +
                 (parts.Count > 0 ? "loads " + string.Join(", ", parts.ToArray()) : "no module loaded") +
-                (missing.Count > 0 ? "; not in stock: " + string.Join(", ", missing.ToArray()) +
-                    (cargoStart == ECargoStart.WaitForCargoToFill ? " (waiting)" : "") : "") +
-                (tooHeavy.Count > 0 ? "; over the " + cap.ToString("0.#") + " t limit: " + string.Join(", ", tooHeavy.ToArray()) : "") + ".";
+                ", " + Math.Max(0.0, room).ToString("0.#") + " of " + cap.ToString("0.#") + " t left for modules" +
+                (waitingFor.Count > 0 ? "; more would fit but none in stock: " + string.Join(", ", waitingFor.ToArray()) +
+                    (wait ? " (waiting)" : " (flies with what is available)") : "; full") +
+                (tooHeavy.Count > 0 ? "; heavier than the whole " + cap.ToString("0.#") + " t limit: " + string.Join(", ", tooHeavy.ToArray()) : "") + ".";
             CyclicalCargo.LogOnce(msg);
+        }
+
+        // A unit of this type in the stock that no cargo of this trip has taken yet.
+        private static SpaceModule FreeUnit(ObjectInfoData stock, SpaceModuleDescriptor d, Dictionary<SpaceModule, int> used)
+        {
+            foreach (Facility f in stock.ListFacility)
+            {
+                SpaceModule m = f as SpaceModule;
+                if (m == null || !ReferenceEquals(m.facilityDescriptor, d)) continue;
+                int taken;
+                used.TryGetValue(m, out taken);
+                if (m.Quantity - m.MinEnabledQuantity - taken >= 1) return m;
+            }
+            return null;
         }
 
         private static double Total(CargoAll cargo)
