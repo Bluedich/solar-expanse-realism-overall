@@ -1,0 +1,1704 @@
+# Realistic Spacecraft (Teddit data) - spacecraft
+#
+# How the game builds a ship's stats (completed hull designs):
+#   mass / fuel / cargo / life support = hull base values (the parts add nothing)
+#   thrust / exhaust velocity          = the ENGINE part only (hull base is 0)
+# Teddit writes mass, fuelCapacity, cargoCapacity and maxLifeSupport into the hull base, so they are set
+# here. Thrust and exhaust velocity live on the engine parts, which Teddit cannot edit: they are set by the
+# RealisticSpacecraft plugin (plugins\ZZZ_RealisticSpacecraft).
+#
+# Units: tonnes, newtons, km/s. "Dry" = mass without propellant or cargo.
+# Rule used: near-term ships copy a real vehicle; speculative ships keep their capacities but get
+# realistic dry-mass fractions (tanks, reactors, radiators and habitats are heavy).
+
+# --- Near-term (real analogues) -------------------------------------------------------------------
+
+spacecraft_chem_small:     # IRIS = Fregat-class storable upper stage + probe bus (Sparrow's ship)
+  mass: 0.9                # dry 1 -> 0.9   (Fregat-M: 0.93 t)
+  fuelCapacity: 7          # 20 -> 7        (Fregat-M: 7.1 t). Full ship 0.9 + 7 + 2 = 9.9 t fits a Sparrow (10 t)
+  cargoCapacity: 2         # unchanged. Delta-v: 4.0 km/s with 2 t, 5.0 with 1 t, 7.1 empty
+  reusability: 0.9         # 0 -> 0.9. At 0 the game deletes the ship when it lands on a surface, stranding what it
+                           # carried. It now survives and can take off again; refit after a landing = 10 % of a build.
+                           # 0.9 for every lander without a heat shield (Iris, Centaur, Artemis): nothing burns away
+
+spacecraft_chem_mid:       # CENTAUR = hydrolox upper stage / space tug, designed to ride a Hawk (25 t)
+  isLocked: false          # vanilla true (hidden). Unlocked by its own research, Centaur (research_sc_centaur, research.yaml)
+  canByBuildByUser: true
+  engineType: chemical
+  fuelType: id_resource_fuel
+  icon: icons/variant_centaur_freighter.png   # Centaur is the Freighter of its three variants (Realistic Holds)
+  mass: 3.1                # Centaur III dry 2.25 t (2.3) + a 4 t open cargo bay (0.8; Realistic Holds rules)
+  fuelCapacity: 17         # Centaur III carries 20.8 t; 17 t leaves room for cargo on a Hawk
+  cargoCapacity: 4         # holds of 4 t of cargo (goods, modules) and 4 t of bulk, 4 t in all. Full ship 3.1 + 17 + 4 = 24.1 t <= Hawk 25 t (5 t would be 25.2)
+  exhaustV: 4.41           # RL10C-1, Isp 450 s (was 8.25, a nuclear-class figure)
+  thrust: 101800           # RL10C-1: 101.8 kN
+  maxLifeSupport: 0        # uncrewed: crew fly in the Centaur Liner (2 seats)
+  reusability: 0.9         # as Iris: no heat shield, refit = 10 % of a build
+  timeToBuildInDays: 60
+  buildResources:          # nothing in vanilla (it was never meant to be built). ~2x dry mass:
+    id_resource_steel: 3.5     # stainless balloon tanks
+    id_resource_alloy: 0.6     # RL10 engine
+    id_resource_plastic: 0.3   # tank insulation
+    id_resource_chips: 0.2     # avionics
+  # Delta-v: 5.3 km/s with 4 t of cargo (TLI + lunar orbit, or a Mars transfer), 8.2 km/s empty.
+
+spacecraft_chem_large:     # STRATOS = Starship upper stage (rides on Eagle = Super Heavy)
+  mass: 134                # Starship dry ~100-120 t: structure 111.5 t + the Mixed variant's seats, tanks and holds (Realistic Holds)
+  fuelCapacity: 1200       # 1000 -> 1200 (Starship ~1,200 t of methalox)
+  cargoCapacity: 150       # Mixed, total payload: 2 seats, holds 45 t liquid, 105 t bulk, 90 t cargo
+                           # Full ship ~1,480 t; Eagle lifts 300 t, so it leaves with little fuel. Liner, Tanker, Freighter, Bulker: generated section
+  maxLifeSupport: 72       # 2 people for 180 days (0.2 units a person a day)
+
+# --- New ships: landers for the years before Stratos ------------------------------------------------
+# With the landing rule (Realistic Spacecraft, [LaunchRules] LandingDv) a ship pays a descent burn, and only a
+# heat shield removes most of it where there is an atmosphere. Iris and Centaur have none, so nothing but
+# Stratos could land on Mars or come back to Earth. These three are what flew, or was under contract, around
+# 2020. Teddit creates a ship for an unknown ID from a donor (cloneFrom: model and prefabs only) and reads
+# every stat from here, so each entry is complete. The game has no staging: each is the whole stack that
+# leaves low Earth orbit. Build prices: Realistic Economy (src\VanillaValues.cs, tools\gen_recipes.py).
+# Heat shields: Realistic Spacecraft, [LaunchRules] AerobrakeShips. The Realistic Spacecraft plugin creates
+# them before a save is read (Teddit alone would be too late on the first load of a session).
+
+spacecraft_chem_crewcapsule:   # HESTIA = crew capsule: heat shield + service module (Soyuz, Crew Dragon, Shenzhou)
+  cloneFrom: spacecraft_chem_mid
+  name: HESTIA
+  description: Crew capsule with a heat shield and a small service module. Carries 4 crew between the ground, low orbit and a station, and brings them back through the atmosphere. Holds for 1 t of cargo or bulk. 4 t of payload in all, 1 t per crew member, so cargo can take one crew member's place.
+  icon: icons/variant_hestia_liner.png   # the capsule under its parachutes, with the Liner badge (no other variant)
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  solarSC: false
+  solarParameter: 10
+  isLocked: true             # unlocked by Crewed Flight (research.yaml)
+  canByBuildByUser: true
+  needLaunchVehicleToGoToMoon: true
+  buildOnlyLowOrbit: false
+  lowOrbitContainer: false
+  magneticCatapult: false
+  constanceAcceleration: false
+  isInterstellarShip: false
+  asteroidPullingShip: false
+  constructionEquipmentCountIsRequired: true
+  mass: 8.5                  # heat shield, service module and structure 3 t (Soyuz without its crew cabins) + 4 seats
+                             # (1 + 1 t each, Crew Dragon class) + supply stores 0.5 t; no cargo bay (the user's decision)
+  fuelCapacity: 1.4          # Soyuz 0.9 t, Crew Dragon 1.4 t: rendezvous and the deorbit burn
+  cargoCapacity: 4           # total payload: 4 seats (each takes 1 t of it in the planner but weighs 0.1 t) and holds
+                             # of 1 t of cargo and 1 t of bulk (Realistic Holds): the full crew, or 3 and 1 t of cargo.
+                             # Ready to fly with its crew:
+                             # 8.5 + 1.4 + 0.4 = 10.3 t, 0.3 t over a Sparrow (10 t): a Hawk or a Falcon
+  exhaustV: 3.1              # storable hypergolic service engine (AJ10 class, Isp 316 s)
+  thrust: 26700              # AJ10-190: 26.7 kN
+  maxLifeSupport: 24         # 4 people for 30 days
+  reusability: 0.5           # the capsule flies again (Crew Dragon); the service module does not
+  timeToBuildInDays: 180     # base (Solex with Improved Stack Assembly): a new Crew Dragon about 6 months at SpaceX's best,
+                             # refit 90 days (Dragon 3-5 months); x2 = 1 year (Soyuz MS), x4 = 2 years (Orion took longer)
+  availableDeltaV: 100
+  maintenanceCostPerDay: 10  # vanilla scale, like every ship: Realistic Economy multiplies it by MoneyScale (-> 20,000/day)
+  buildCost: 0               # the money part is set by Realistic Economy
+  buildResources:            # ~2x dry mass
+    id_resource_metal: 3.5       # aluminium pressure shell and service module
+    id_resource_alloy: 1         # engines, heat-shield carrier structure
+    id_resource_plastic: 1       # ablative heat shield (phenolic resin), insulation
+    id_resource_chips: 0.4       # avionics, life support controls
+    id_resource_glass: 0.1       # windows
+
+spacecraft_chem_lander:        # PERSEUS = robotic lander: hydrolox transfer stage + aeroshell lander
+  cloneFrom: spacecraft_chem_small   # (Atlas V Centaur + Mars 2020; Chang'e 3 on the Moon)
+  name: PERSEUS
+  description: Robotic lander with an aeroshell on a hydrolox transfer stage. Lands a probe or a tonne of cargo on the Moon or, through the atmosphere, on Mars.
+  icon: icons/perseus.png       # aeroshell entry vehicle on its transfer stage
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  solarSC: false
+  solarParameter: 10
+  isLocked: true             # unlocked by its own research, Perseus (research_sc_perseus, research.yaml)
+  canByBuildByUser: true
+  needLaunchVehicleToGoToMoon: true
+  buildOnlyLowOrbit: false
+  lowOrbitContainer: false
+  magneticCatapult: false
+  constanceAcceleration: false
+  isInterstellarShip: false
+  asteroidPullingShip: false
+  constructionEquipmentCountIsRequired: true
+  mass: 3.2                  # Centaur-class stage (2.2 t) + aeroshell, legs and descent hardware (1 t)
+  fuelCapacity: 15.8
+  cargoCapacity: 1           # a Probe (1 t), Curiosity-class; whole tonnes, as the planner loads cargo in whole tonnes.
+                             # Full ship 3.2 + 15.8 + 1 = 20 t = Falcon 20 t (Hawk 25 t)
+  exhaustV: 4.41             # RL10C-1, as the Centaur
+  thrust: 101800
+  maxLifeSupport: 0          # uncrewed
+  reusability: 0.25          # survives a landing (0 would delete it); its ablative aeroshell is spent: refit = 75 % of a build
+  timeToBuildInDays: 270     # base: a robotic lander flight unit with its integration and tests; NASA x4 = 3 years (InSight, Perseverance)
+  availableDeltaV: 100
+  maintenanceCostPerDay: 10  # vanilla scale (see Hestia)
+  buildCost: 0
+  buildResources:            # ~2x dry mass
+    id_resource_steel: 3.5       # stainless balloon tanks
+    id_resource_metal: 1.2       # lander structure, legs
+    id_resource_alloy: 0.8       # RL10 engine, descent thrusters
+    id_resource_plastic: 0.6     # aeroshell ablator, tank insulation
+    id_resource_chips: 0.3       # avionics, landing radar
+  # Delta-v 6.9 km/s with a 1 t probe. Luna: ~3.9 to lunar orbit + 1.68 descent. Mars: ~5.6 transfer + ~0.7 landing
+  # after aerobraking (3.55 without the aeroshell, which is why Centaur cannot do it).
+
+spacecraft_chem_heavylander:   # ARTEMIS = crewed lunar lander, hydrolox, single stage (Blue Moon Mk2, Altair)
+  cloneFrom: spacecraft_chem_mid
+  name: ARTEMIS
+  description: Crewed lunar lander, hydrogen and oxygen, no heat shield. Lands 4 crew and 2 t of cargo on the Moon from lunar orbit and climbs back; up to 4 t of cargo with fewer crew. It reaches lunar orbit empty and is refuelled there, and cannot land on Earth.
+  icon: icons/variant_artemis_liner.png   # propellant spheres, crew cabin, legs, Liner badge (Tanker, Freighter: generated section)
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  solarSC: false
+  solarParameter: 10
+  isLocked: true             # unlocked by its own research, Artemis (research_sc_artemis, research.yaml)
+  canByBuildByUser: true
+  needLaunchVehicleToGoToMoon: true
+  buildOnlyLowOrbit: false
+  lowOrbitContainer: false
+  magneticCatapult: false
+  constanceAcceleration: false
+  isInterstellarShip: false
+  asteroidPullingShip: false
+  constructionEquipmentCountIsRequired: true
+  mass: 16.9                 # Blue Moon Mk2 is 16 t dry with its crew cabin: lander 11 t + 4 seats (5 t) + a 2 t cargo bay
+                             # (0.5 t) + supply stores (0.5 t)
+  fuelCapacity: 29           # Blue Moon Mk2: ~29 t (over 45 t fuelled). Like the real one it is refuelled in lunar orbit
+  cargoCapacity: 6           # total payload: 4 seats (each takes 1 t of it in the planner but weighs 0.1 t) and holds of
+                             # 4 t of cargo and 4 t of bulk (Realistic Holds): the full crew and 2 t, or 4 t and 2 crew.
+                             # The 30 t cargo lander (Blue Moon Mk2's cargo variant: 30 t to
+                             # the surface one way) is the Artemis Freighter, which lands the Mobile Refinery (25 t)
+  exhaustV: 4.41             # hydrolox, BE-7 / RL10 class (Isp 450 s)
+  thrust: 133000             # three BE-7: 3 x 44.5 kN
+  maxLifeSupport: 24         # 4 people for 30 days
+  reusability: 0.9           # refuellable and reflown, as Blue Moon is meant to be; no heat shield to replace
+  timeToBuildInDays: 360     # base (was 240): NASA x4 = 4 years, as Altair / HLS-class landers
+  availableDeltaV: 100
+  maintenanceCostPerDay: 10  # vanilla scale (see Hestia)
+  buildCost: 0
+  buildResources:            # ~2x dry mass
+    id_resource_metal: 14        # aluminium-lithium hydrogen and oxygen tanks, structure
+    id_resource_alloy: 3.5       # engines, landing legs
+    id_resource_plastic: 2.5     # multilayer insulation for the cryogenic tanks
+    id_resource_chips: 1.5       # avionics, fuel cells
+    id_resource_glass: 0.5       # solar cells
+  # Delta-v 3.8 km/s with its crew, cargo and supplies, 4.4 empty. Lunar descent or ascent: 1.68. So: from low Earth
+  # orbit to lunar orbit (~3.9) empty, refuel there, take a crew down and back up on one fill. The Freighter (15.4 t)
+  # lands 30 t one way (2.2 km/s). The empty ship fits one Hawk, its 29 t of propellant two more (pooled rockets).
+
+spacecraft_chem_mid2:      # SELENE = solar-electric (Hall thruster) cargo tug; the Freighter of its two variants
+                           # (its badge icon is set by Realistic Holds)
+  mass: 6.9                # 2 -> 6 (~600 kW of advanced solar arrays + thrusters + bus) + a 5 t cargo bay (0.9)
+  fuelCapacity: 4          # 10 -> 4    (xenon/krypton; real electric tugs are 20-40 % propellant)
+  cargoCapacity: 5         # holds of 5 t of cargo (goods, modules) and 5 t of bulk, 5 t in all. Delta-v: 5.8 km/s full, 9.1 km/s empty (Hall, 20 km/s)
+  maxLifeSupport: 0        # uncrewed (vanilla 180)
+
+spacecraft_electric_metis: # METIS = Dawn-class ion probe
+  mass: 1.2                # 1 -> 1.2
+  fuelCapacity: 0.5        # 50 -> 0.5  (Dawn carried 0.43 t of xenon; 50 t was more than a year of world output)
+
+spacecraft_electric_small: # HERMES = nuclear-electric crewed ship (Mixed variant)
+  mass: 162                # 55 -> 150 (multi-MW reactor + radiators + rotating habitat) -> 162 with the Mixed variant's seats, tanks and holds
+  fuelCapacity: 100        # 300 -> 100
+  cargoCapacity: 100       # 300 -> 100 t of payload; Mixed, total payload: 1 seat, holds 30 t liquid, 70 t bulk, 60 t cargo
+  maxLifeSupport: 54       # 1 person for 270 days
+
+# --- Speculative (capacities kept, dry mass made realistic) ---------------------------------------
+
+spacecraft_electric_mid:   # HECATE = nuclear-electric (MPD) heavy cargo hauler
+  mass: 170                # 30 -> 150 (a ~10 MWe reactor + radiators at ~10-15 kg/kW) + the Mixed variant's seats and bays
+  fuelCapacity: 180
+  cargoCapacity: 500       # Mixed, total payload: 4 seats, holds 150 t liquid, 350 t bulk, 300 t cargo
+  maxLifeSupport: 292      # 4 people for 365 days (vanilla 0: uncrewed)
+
+spacecraft_nuke_small:     # PROMETHEUS = solid-core nuclear thermal (NERVA/Phoebus class)
+  mass: 248                # 50 -> 220 (hydrogen tanks alone are ~15 % of 1,000 t of LH2, + reactor, shield, habitat) + Mixed bays
+  fuelCapacity: 1000
+  cargoCapacity: 800       # Mixed, total payload: 8 seats, holds 240 t liquid, 560 t bulk, 480 t cargo
+  maxLifeSupport: 432      # 8 people for 270 days
+
+spacecraft_nuke_mid:       # HEPHAISTOS = gas-core nuclear thermal
+  mass: 360                # 100 -> 300 + the Mixed variant's seats and bays
+  fuelCapacity: 1000
+  cargoCapacity: 1500      # Mixed, total payload: 27 seats, holds 450 t liquid, 1050 t bulk, 900 t cargo
+  maxLifeSupport: 648      # 27 people for 120 days
+
+spacecraft_nuke_large:     # ARIANE = nuclear salt-water / fission-fragment class
+  mass: 601                # 200 -> 500 + the Mixed variant's seats and bays
+  fuelCapacity: 1500
+  cargoCapacity: 2500      # Mixed, total payload: 52 seats, holds 750 t liquid, 1750 t bulk, 1500 t cargo
+  maxLifeSupport: 936      # 52 people for 90 days
+
+spacecraft_nuke_nolv:      # CRONOS = Orion nuclear-pulse ship (launches without a rocket)
+  mass: 1544               # 700 -> 1,500 (the 4,000 t Orion study needed ~1,600 t of plate, absorbers, structure) + Mixed bays
+  fuelCapacity: 1400
+  cargoCapacity: 1000      # Mixed, total payload: 18 seats, holds 300 t liquid, 700 t bulk, 600 t cargo
+  maxLifeSupport: 432      # 18 people for 120 days
+
+spacecraft_fusion_small:   # NIKE
+  mass: 789                # 400 -> 600 + the Mixed variant's seats and bays
+  fuelCapacity: 5000
+  cargoCapacity: 5000      # Mixed, total payload: 105 seats, holds 1500 t liquid, 3500 t bulk, 3000 t cargo
+  maxLifeSupport: 1890     # 105 people for 90 days
+
+spacecraft_fusion_mid:     # SIRIUS
+  mass: 1219               # 500 -> 800 + the Mixed variant's seats and bays
+  fuelCapacity: 3000
+  cargoCapacity: 10000     # Mixed, total payload: 251 seats, holds 3000 t liquid, 7000 t bulk, 6000 t cargo
+  maxLifeSupport: 3012     # 251 people for 60 days
+
+spacecraft_fusion_large:   # ZEUS
+  mass: 2491               # 1,000 -> 1,500 + the Mixed variant's seats and bays
+  fuelCapacity: 5000
+  cargoCapacity: 20000     # Mixed, total payload: 622 seats, holds 6000 t liquid, 14000 t bulk, 12000 t cargo
+  maxLifeSupport: 3732     # 622 people for 30 days
+
+# >>> GENERATED by tools/ship_variants.py: the new variants. Do not edit between these markers.
+# Realism values of the variants Realistic Holds adds to the vanilla ships (they override its vanilla-scale
+# entries) and the variants of this mod's own ships. A variant is unlocked with its base ship and flies on its
+# engine (Realistic Holds). Money: Realistic Economy (VanillaValues.BuildValues).
+
+spacecraft_chem_heavylander_tanker:   # ARTEMIS TANKER (tanker)
+  cloneFrom: spacecraft_chem_heavylander
+  name: ARTEMIS TANKER
+  description: "Tanker variant of Artemis: 30 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Artemis variants."
+  icon: icons/variant_artemis_tanker.png
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 0.9
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_chem_heavylander (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 4.41
+  thrust: 133000
+  timeToBuildInDays: 360
+  maintenanceCostPerDay: 10
+  mass: 13.9
+  fuelCapacity: 29
+  cargoCapacity: 30      # total payload; uncrewed, holds 30 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Artemis x 0.82 (dry mass)
+    id_resource_metal: 12
+    id_resource_alloy: 2.9
+    id_resource_plastic: 2.1
+    id_resource_chips: 1.2
+    id_resource_glass: 0.4
+
+spacecraft_chem_heavylander_freighter:   # ARTEMIS FREIGHTER (freighter)
+  cloneFrom: spacecraft_chem_heavylander
+  name: ARTEMIS FREIGHTER
+  description: "Freighter variant of Artemis: 1 seats with supplies for 30 days, 30 t of bulk and 20 t of cargo (goods and modules). 30 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Artemis variants."
+  icon: icons/variant_artemis_freighter.png
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 0.9
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_chem_heavylander (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 4.41
+  thrust: 133000
+  timeToBuildInDays: 360
+  maintenanceCostPerDay: 10
+  mass: 15.4
+  fuelCapacity: 29
+  cargoCapacity: 30      # total payload; 1 seat, holds 0 t liquid, 30 t bulk, 20 t cargo
+  maxLifeSupport: 6
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Artemis x 0.91 (dry mass)
+    id_resource_metal: 13
+    id_resource_alloy: 3.2
+    id_resource_plastic: 2.3
+    id_resource_chips: 1.4
+    id_resource_glass: 0.5
+
+spacecraft_chem_mid_liner:   # CENTAUR CREW (liner)
+  cloneFrom: spacecraft_chem_mid
+  name: CENTAUR CREW
+  description: "Crew variant of Centaur: 2 seats with supplies for 30 days, 1 t of bulk and 1 t of cargo (goods and modules). 2 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Centaur variants."
+  icon: icons/variant_centaur_liner.png
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 0.9
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_chem_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 4.41
+  thrust: 101800
+  timeToBuildInDays: 60
+  maintenanceCostPerDay: 10
+  mass: 5.6
+  fuelCapacity: 17
+  cargoCapacity: 2      # total payload; 2 seats, holds 0 t liquid, 1 t bulk, 1 t cargo
+  maxLifeSupport: 12
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Centaur x 1.81 (dry mass)
+    id_resource_steel: 6.3
+    id_resource_alloy: 1.1
+    id_resource_plastic: 0.5
+    id_resource_chips: 0.4
+
+spacecraft_chem_mid_tanker:   # CENTAUR TANKER (tanker)
+  cloneFrom: spacecraft_chem_mid
+  name: CENTAUR TANKER
+  description: "Tanker variant of Centaur: 4 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Centaur variants."
+  icon: icons/variant_centaur_tanker.png
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 0.9
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_chem_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 4.41
+  thrust: 101800
+  timeToBuildInDays: 60
+  maintenanceCostPerDay: 10
+  mass: 3.1
+  fuelCapacity: 17
+  cargoCapacity: 4      # total payload; uncrewed, holds 4 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Centaur x 1.00 (dry mass)
+    id_resource_steel: 3.5
+    id_resource_alloy: 0.6
+    id_resource_plastic: 0.3
+    id_resource_chips: 0.2
+
+spacecraft_chem_mid2_tanker:   # SELENE TANKER (tanker)
+  cloneFrom: spacecraft_chem_mid2
+  name: SELENE TANKER
+  description: "Tanker variant of Selene: 5 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Selene variants."
+  engineType: electric
+  fuelType: id_resource_noblegas
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_chem_mid2 (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 20
+  thrust: 40
+  timeToBuildInDays: 240
+  maintenanceCostPerDay: 10
+  mass: 6.9
+  fuelCapacity: 4
+  cargoCapacity: 5      # total payload; uncrewed, holds 5 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Selene x 1.00 (dry mass)
+    id_resource_metal: 5
+    id_resource_silicon: 2
+    id_resource_glass: 1
+    id_resource_chips: 1
+    id_resource_raremetal: 1
+    id_resource_plastic: 1
+
+spacecraft_chem_large_liner:   # STRATOS CREW (liner)
+  cloneFrom: spacecraft_chem_large
+  name: STRATOS CREW
+  description: "Crew variant of Stratos: 18 seats with supplies for 180 days, 150 t of bulk and 135 t of cargo (goods and modules). 150 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Stratos variants."
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  maxPayload: 1000
+  isLocked: true             # unlocked with spacecraft_chem_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 3.65
+  thrust: 14700000
+  timeToBuildInDays: 180
+  maintenanceCostPerDay: 10
+  mass: 152
+  fuelCapacity: 1200
+  cargoCapacity: 150      # total payload; 18 seats, holds 0 t liquid, 150 t bulk, 135 t cargo
+  maxLifeSupport: 648
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Stratos x 1.13 (dry mass)
+    id_resource_steel: 250
+    id_resource_alloy: 23
+    id_resource_glass: 17
+    id_resource_chips: 5.7
+    id_resource_raremetal: 5.7
+    id_resource_plastic: 5.7
+
+spacecraft_chem_large_tanker:   # STRATOS TANKER (tanker)
+  cloneFrom: spacecraft_chem_large
+  name: STRATOS TANKER
+  description: "Tanker variant of Stratos: 210 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Stratos variants."
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  maxPayload: 1000
+  isLocked: true             # unlocked with spacecraft_chem_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 3.65
+  thrust: 14700000
+  timeToBuildInDays: 180
+  maintenanceCostPerDay: 10
+  mass: 122
+  fuelCapacity: 1200
+  cargoCapacity: 210      # total payload; uncrewed, holds 210 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Stratos x 0.91 (dry mass)
+    id_resource_steel: 200
+    id_resource_alloy: 18
+    id_resource_glass: 14
+    id_resource_chips: 4.6
+    id_resource_raremetal: 4.6
+    id_resource_plastic: 4.6
+
+spacecraft_chem_large_freighter:   # STRATOS CARGO (freighter)
+  cloneFrom: spacecraft_chem_large
+  name: STRATOS CARGO
+  description: "Cargo variant of Stratos: 4 seats with supplies for 180 days, 150 t of bulk and 135 t of cargo (goods and modules). 150 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Stratos variants."
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  maxPayload: 1000
+  isLocked: true             # unlocked with spacecraft_chem_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 3.65
+  thrust: 14700000
+  timeToBuildInDays: 180
+  maintenanceCostPerDay: 10
+  mass: 136
+  fuelCapacity: 1200
+  cargoCapacity: 150      # total payload; 4 seats, holds 0 t liquid, 150 t bulk, 135 t cargo
+  maxLifeSupport: 144
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Stratos x 1.01 (dry mass)
+    id_resource_steel: 223
+    id_resource_alloy: 20
+    id_resource_glass: 15
+    id_resource_chips: 5.1
+    id_resource_raremetal: 5.1
+    id_resource_plastic: 5.1
+
+spacecraft_chem_large_bulker:   # STRATOS BULKER (bulker)
+  cloneFrom: spacecraft_chem_large
+  name: STRATOS BULKER
+  description: "Bulker variant of Stratos: 262 t of bulk. Uncrewed. Same engines and propellant tanks as the other Stratos variants."
+  engineType: chemical
+  fuelType: id_resource_fuel
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  maxPayload: 1000
+  isLocked: true             # unlocked with spacecraft_chem_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 3.65
+  thrust: 14700000
+  timeToBuildInDays: 180
+  maintenanceCostPerDay: 10
+  mass: 121
+  fuelCapacity: 1200
+  cargoCapacity: 262      # total payload; uncrewed, holds 0 t liquid, 262 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Stratos x 0.90 (dry mass)
+    id_resource_steel: 199
+    id_resource_alloy: 18
+    id_resource_glass: 14
+    id_resource_chips: 4.5
+    id_resource_raremetal: 4.5
+    id_resource_plastic: 4.5
+
+spacecraft_electric_small_liner:   # HERMES LINER (liner)
+  cloneFrom: spacecraft_electric_small
+  name: HERMES LINER
+  description: "Crew variant of Hermes: 8 seats with supplies for 270 days, 100 t of bulk and 90 t of cargo (goods and modules). 100 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hermes variants."
+  engineType: electric
+  fuelType: id_resource_noblegas
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_electric_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 30
+  thrust: 160
+  timeToBuildInDays: 450
+  maintenanceCostPerDay: 10
+  mass: 168
+  fuelCapacity: 100
+  cargoCapacity: 100      # total payload; 8 seats, holds 0 t liquid, 100 t bulk, 90 t cargo
+  maxLifeSupport: 432
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hermes x 1.04 (dry mass)
+    id_resource_metal: 124
+    id_resource_steel: 41
+    id_resource_alloy: 31
+    id_resource_plastic: 21
+    id_resource_chips: 10
+    id_resource_raremetal: 10
+    id_resource_uran: 5.2
+    id_resource_glass: 5.2
+
+spacecraft_electric_small_tanker:   # HERMES TANKER (tanker)
+  cloneFrom: spacecraft_electric_small
+  name: HERMES TANKER
+  description: "Tanker variant of Hermes: 140 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Hermes variants."
+  engineType: electric
+  fuelType: id_resource_noblegas
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_electric_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 30
+  thrust: 160
+  timeToBuildInDays: 450
+  maintenanceCostPerDay: 10
+  mass: 152
+  fuelCapacity: 100
+  cargoCapacity: 140      # total payload; uncrewed, holds 140 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hermes x 0.94 (dry mass)
+    id_resource_metal: 113
+    id_resource_steel: 38
+    id_resource_alloy: 28
+    id_resource_plastic: 19
+    id_resource_chips: 9.4
+    id_resource_raremetal: 9.4
+    id_resource_uran: 4.7
+    id_resource_glass: 4.7
+
+spacecraft_electric_small_freighter:   # HERMES FREIGHTER (freighter)
+  cloneFrom: spacecraft_electric_small
+  name: HERMES FREIGHTER
+  description: "Freighter variant of Hermes: 2 seats with supplies for 270 days, 100 t of bulk and 90 t of cargo (goods and modules). 100 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hermes variants."
+  engineType: electric
+  fuelType: id_resource_noblegas
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_electric_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 30
+  thrust: 160
+  timeToBuildInDays: 450
+  maintenanceCostPerDay: 10
+  mass: 163
+  fuelCapacity: 100
+  cargoCapacity: 100      # total payload; 2 seats, holds 0 t liquid, 100 t bulk, 90 t cargo
+  maxLifeSupport: 108
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hermes x 1.01 (dry mass)
+    id_resource_metal: 121
+    id_resource_steel: 40
+    id_resource_alloy: 30
+    id_resource_plastic: 20
+    id_resource_chips: 10
+    id_resource_raremetal: 10
+    id_resource_uran: 5
+    id_resource_glass: 5
+
+spacecraft_electric_small_bulker:   # HERMES BULKER (bulker)
+  cloneFrom: spacecraft_electric_small
+  name: HERMES BULKER
+  description: "Bulker variant of Hermes: 175 t of bulk. Uncrewed. Same engines and propellant tanks as the other Hermes variants."
+  engineType: electric
+  fuelType: id_resource_noblegas
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_electric_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 30
+  thrust: 160
+  timeToBuildInDays: 450
+  maintenanceCostPerDay: 10
+  mass: 151
+  fuelCapacity: 100
+  cargoCapacity: 175      # total payload; uncrewed, holds 0 t liquid, 175 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hermes x 0.93 (dry mass)
+    id_resource_metal: 112
+    id_resource_steel: 37
+    id_resource_alloy: 28
+    id_resource_plastic: 19
+    id_resource_chips: 9.3
+    id_resource_raremetal: 9.3
+    id_resource_uran: 4.7
+    id_resource_glass: 4.7
+
+spacecraft_electric_mid_liner:   # HECATE LINER (liner)
+  cloneFrom: spacecraft_electric_mid
+  name: HECATE LINER
+  description: "Crew variant of Hecate: 40 seats with supplies for 365 days, 500 t of bulk and 450 t of cargo (goods and modules). 500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hecate variants."
+  engineType: electric
+  fuelType: id_resource_noblegas
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_electric_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 50
+  thrust: 240
+  timeToBuildInDays: 365
+  maintenanceCostPerDay: 10
+  mass: 211
+  fuelCapacity: 180
+  cargoCapacity: 500      # total payload; 40 seats, holds 0 t liquid, 500 t bulk, 450 t cargo
+  maxLifeSupport: 2920
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hecate x 1.24 (dry mass)
+    id_resource_metal: 124
+    id_resource_steel: 74
+    id_resource_alloy: 50
+    id_resource_raremetal: 19
+    id_resource_chips: 12
+    id_resource_plastic: 12
+    id_resource_uran: 9.9
+
+spacecraft_electric_mid_tanker:   # HECATE TANKER (tanker)
+  cloneFrom: spacecraft_electric_mid
+  name: HECATE TANKER
+  description: "Tanker variant of Hecate: 700 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Hecate variants."
+  engineType: electric
+  fuelType: id_resource_noblegas
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_electric_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 50
+  thrust: 240
+  timeToBuildInDays: 365
+  maintenanceCostPerDay: 10
+  mass: 155
+  fuelCapacity: 180
+  cargoCapacity: 700      # total payload; uncrewed, holds 700 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hecate x 0.91 (dry mass)
+    id_resource_metal: 91
+    id_resource_steel: 55
+    id_resource_alloy: 36
+    id_resource_raremetal: 14
+    id_resource_chips: 9.1
+    id_resource_plastic: 9.1
+    id_resource_uran: 7.3
+
+spacecraft_electric_mid_freighter:   # HECATE FREIGHTER (freighter)
+  cloneFrom: spacecraft_electric_mid
+  name: HECATE FREIGHTER
+  description: "Freighter variant of Hecate: 10 seats with supplies for 365 days, 500 t of bulk and 450 t of cargo (goods and modules). 500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hecate variants."
+  engineType: electric
+  fuelType: id_resource_noblegas
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_electric_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 50
+  thrust: 240
+  timeToBuildInDays: 365
+  maintenanceCostPerDay: 10
+  mass: 177
+  fuelCapacity: 180
+  cargoCapacity: 500      # total payload; 10 seats, holds 0 t liquid, 500 t bulk, 450 t cargo
+  maxLifeSupport: 730
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hecate x 1.04 (dry mass)
+    id_resource_metal: 104
+    id_resource_steel: 62
+    id_resource_alloy: 42
+    id_resource_raremetal: 16
+    id_resource_chips: 10
+    id_resource_plastic: 10
+    id_resource_uran: 8.3
+
+spacecraft_electric_mid_bulker:   # HECATE BULKER (bulker)
+  cloneFrom: spacecraft_electric_mid
+  name: HECATE BULKER
+  description: "Bulker variant of Hecate: 875 t of bulk. Uncrewed. Same engines and propellant tanks as the other Hecate variants."
+  engineType: electric
+  fuelType: id_resource_noblegas
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: true
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_electric_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 50
+  thrust: 240
+  timeToBuildInDays: 365
+  maintenanceCostPerDay: 10
+  mass: 153
+  fuelCapacity: 180
+  cargoCapacity: 875      # total payload; uncrewed, holds 0 t liquid, 875 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hecate x 0.90 (dry mass)
+    id_resource_metal: 90
+    id_resource_steel: 54
+    id_resource_alloy: 36
+    id_resource_raremetal: 14
+    id_resource_chips: 9
+    id_resource_plastic: 9
+    id_resource_uran: 7.2
+
+spacecraft_nuke_small_liner:   # PROMETHEUS LINER (liner)
+  cloneFrom: spacecraft_nuke_small
+  name: PROMETHEUS LINER
+  description: "Crew variant of Prometheus: 83 seats with supplies for 270 days, 800 t of bulk and 720 t of cargo (goods and modules). 800 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Prometheus variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 9
+  thrust: 1000000
+  timeToBuildInDays: 365
+  maintenanceCostPerDay: 10
+  mass: 343
+  fuelCapacity: 1000
+  cargoCapacity: 800      # total payload; 83 seats, holds 0 t liquid, 800 t bulk, 720 t cargo
+  maxLifeSupport: 4482
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Prometheus x 1.38 (dry mass)
+    id_resource_metal: 346
+    id_resource_steel: 69
+    id_resource_alloy: 55
+    id_resource_plastic: 41
+    id_resource_chips: 14
+    id_resource_uran: 6.9
+    id_resource_glass: 6.9
+
+spacecraft_nuke_small_tanker:   # PROMETHEUS TANKER (tanker)
+  cloneFrom: spacecraft_nuke_small
+  name: PROMETHEUS TANKER
+  description: "Tanker variant of Prometheus: 1120 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Prometheus variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 9
+  thrust: 1000000
+  timeToBuildInDays: 365
+  maintenanceCostPerDay: 10
+  mass: 227
+  fuelCapacity: 1000
+  cargoCapacity: 1120      # total payload; uncrewed, holds 1120 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Prometheus x 0.92 (dry mass)
+    id_resource_metal: 229
+    id_resource_steel: 46
+    id_resource_alloy: 37
+    id_resource_plastic: 27
+    id_resource_chips: 9.2
+    id_resource_uran: 4.6
+    id_resource_glass: 4.6
+
+spacecraft_nuke_small_freighter:   # PROMETHEUS FREIGHTER (freighter)
+  cloneFrom: spacecraft_nuke_small
+  name: PROMETHEUS FREIGHTER
+  description: "Freighter variant of Prometheus: 20 seats with supplies for 270 days, 800 t of bulk and 720 t of cargo (goods and modules). 800 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Prometheus variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 9
+  thrust: 1000000
+  timeToBuildInDays: 365
+  maintenanceCostPerDay: 10
+  mass: 263
+  fuelCapacity: 1000
+  cargoCapacity: 800      # total payload; 20 seats, holds 0 t liquid, 800 t bulk, 720 t cargo
+  maxLifeSupport: 1080
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Prometheus x 1.06 (dry mass)
+    id_resource_metal: 265
+    id_resource_steel: 53
+    id_resource_alloy: 42
+    id_resource_plastic: 32
+    id_resource_chips: 11
+    id_resource_uran: 5.3
+    id_resource_glass: 5.3
+
+spacecraft_nuke_small_bulker:   # PROMETHEUS BULKER (bulker)
+  cloneFrom: spacecraft_nuke_small
+  name: PROMETHEUS BULKER
+  description: "Bulker variant of Prometheus: 1400 t of bulk. Uncrewed. Same engines and propellant tanks as the other Prometheus variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 9
+  thrust: 1000000
+  timeToBuildInDays: 365
+  maintenanceCostPerDay: 10
+  mass: 224
+  fuelCapacity: 1000
+  cargoCapacity: 1400      # total payload; uncrewed, holds 0 t liquid, 1400 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Prometheus x 0.90 (dry mass)
+    id_resource_metal: 226
+    id_resource_steel: 45
+    id_resource_alloy: 36
+    id_resource_plastic: 27
+    id_resource_chips: 9
+    id_resource_uran: 4.5
+    id_resource_glass: 4.5
+
+spacecraft_nuke_mid_liner:   # HEPHAISTOS LINER (liner)
+  cloneFrom: spacecraft_nuke_mid
+  name: HEPHAISTOS LINER
+  description: "Crew variant of Hephaistos: 268 seats with supplies for 120 days, 1500 t of bulk and 1350 t of cargo (goods and modules). 1500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hephaistos variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 20
+  thrust: 850000
+  timeToBuildInDays: 450
+  maintenanceCostPerDay: 10
+  mass: 691
+  fuelCapacity: 1000
+  cargoCapacity: 1500      # total payload; 268 seats, holds 0 t liquid, 1500 t bulk, 1350 t cargo
+  maxLifeSupport: 6432
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hephaistos x 1.92 (dry mass)
+    id_resource_metal: 576
+    id_resource_steel: 154
+    id_resource_alloy: 154
+    id_resource_plastic: 77
+    id_resource_raremetal: 38
+    id_resource_uran: 29
+    id_resource_chips: 29
+    id_resource_glass: 19
+
+spacecraft_nuke_mid_tanker:   # HEPHAISTOS TANKER (tanker)
+  cloneFrom: spacecraft_nuke_mid
+  name: HEPHAISTOS TANKER
+  description: "Tanker variant of Hephaistos: 2100 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Hephaistos variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 20
+  thrust: 850000
+  timeToBuildInDays: 450
+  maintenanceCostPerDay: 10
+  mass: 310
+  fuelCapacity: 1000
+  cargoCapacity: 2100      # total payload; uncrewed, holds 2100 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hephaistos x 0.86 (dry mass)
+    id_resource_metal: 258
+    id_resource_steel: 69
+    id_resource_alloy: 69
+    id_resource_plastic: 34
+    id_resource_raremetal: 17
+    id_resource_uran: 13
+    id_resource_chips: 13
+    id_resource_glass: 8.6
+
+spacecraft_nuke_mid_freighter:   # HEPHAISTOS FREIGHTER (freighter)
+  cloneFrom: spacecraft_nuke_mid
+  name: HEPHAISTOS FREIGHTER
+  description: "Freighter variant of Hephaistos: 67 seats with supplies for 120 days, 1500 t of bulk and 1350 t of cargo (goods and modules). 1500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hephaistos variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 20
+  thrust: 850000
+  timeToBuildInDays: 450
+  maintenanceCostPerDay: 10
+  mass: 414
+  fuelCapacity: 1000
+  cargoCapacity: 1500      # total payload; 67 seats, holds 0 t liquid, 1500 t bulk, 1350 t cargo
+  maxLifeSupport: 1608
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hephaistos x 1.15 (dry mass)
+    id_resource_metal: 345
+    id_resource_steel: 92
+    id_resource_alloy: 92
+    id_resource_plastic: 46
+    id_resource_raremetal: 23
+    id_resource_uran: 17
+    id_resource_chips: 17
+    id_resource_glass: 12
+
+spacecraft_nuke_mid_bulker:   # HEPHAISTOS BULKER (bulker)
+  cloneFrom: spacecraft_nuke_mid
+  name: HEPHAISTOS BULKER
+  description: "Bulker variant of Hephaistos: 2625 t of bulk. Uncrewed. Same engines and propellant tanks as the other Hephaistos variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 20
+  thrust: 850000
+  timeToBuildInDays: 450
+  maintenanceCostPerDay: 10
+  mass: 306
+  fuelCapacity: 1000
+  cargoCapacity: 2625      # total payload; uncrewed, holds 0 t liquid, 2625 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Hephaistos x 0.85 (dry mass)
+    id_resource_metal: 255
+    id_resource_steel: 68
+    id_resource_alloy: 68
+    id_resource_plastic: 34
+    id_resource_raremetal: 17
+    id_resource_uran: 13
+    id_resource_chips: 13
+    id_resource_glass: 8.5
+
+spacecraft_nuke_large_liner:   # ARIANE LINER (liner)
+  cloneFrom: spacecraft_nuke_large
+  name: ARIANE LINER
+  description: "Crew variant of Ariane: 523 seats with supplies for 90 days, 2500 t of bulk and 2250 t of cargo (goods and modules). 2500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Ariane variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 100
+  thrust: 1000000
+  timeToBuildInDays: 540
+  maintenanceCostPerDay: 10
+  mass: 1263
+  fuelCapacity: 1500
+  cargoCapacity: 2500      # total payload; 523 seats, holds 0 t liquid, 2500 t bulk, 2250 t cargo
+  maxLifeSupport: 9414
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Ariane x 2.10 (dry mass)
+    id_resource_metal: 841
+    id_resource_steel: 420
+    id_resource_alloy: 315
+    id_resource_plastic: 105
+    id_resource_raremetal: 84
+    id_resource_uran: 84
+    id_resource_chips: 42
+
+spacecraft_nuke_large_tanker:   # ARIANE TANKER (tanker)
+  cloneFrom: spacecraft_nuke_large
+  name: ARIANE TANKER
+  description: "Tanker variant of Ariane: 3500 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Ariane variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 100
+  thrust: 1000000
+  timeToBuildInDays: 540
+  maintenanceCostPerDay: 10
+  mass: 514
+  fuelCapacity: 1500
+  cargoCapacity: 3500      # total payload; uncrewed, holds 3500 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Ariane x 0.86 (dry mass)
+    id_resource_metal: 342
+    id_resource_steel: 171
+    id_resource_alloy: 128
+    id_resource_plastic: 43
+    id_resource_raremetal: 34
+    id_resource_uran: 34
+    id_resource_chips: 17
+
+spacecraft_nuke_large_freighter:   # ARIANE FREIGHTER (freighter)
+  cloneFrom: spacecraft_nuke_large
+  name: ARIANE FREIGHTER
+  description: "Freighter variant of Ariane: 130 seats with supplies for 90 days, 2500 t of bulk and 2250 t of cargo (goods and modules). 2500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Ariane variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 100
+  thrust: 1000000
+  timeToBuildInDays: 540
+  maintenanceCostPerDay: 10
+  mass: 710
+  fuelCapacity: 1500
+  cargoCapacity: 2500      # total payload; 130 seats, holds 0 t liquid, 2500 t bulk, 2250 t cargo
+  maxLifeSupport: 2340
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Ariane x 1.18 (dry mass)
+    id_resource_metal: 473
+    id_resource_steel: 236
+    id_resource_alloy: 177
+    id_resource_plastic: 59
+    id_resource_raremetal: 47
+    id_resource_uran: 47
+    id_resource_chips: 24
+
+spacecraft_nuke_large_bulker:   # ARIANE BULKER (bulker)
+  cloneFrom: spacecraft_nuke_large
+  name: ARIANE BULKER
+  description: "Bulker variant of Ariane: 4375 t of bulk. Uncrewed. Same engines and propellant tanks as the other Ariane variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 100
+  thrust: 1000000
+  timeToBuildInDays: 540
+  maintenanceCostPerDay: 10
+  mass: 509
+  fuelCapacity: 1500
+  cargoCapacity: 4375      # total payload; uncrewed, holds 0 t liquid, 4375 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Ariane x 0.85 (dry mass)
+    id_resource_metal: 339
+    id_resource_steel: 169
+    id_resource_alloy: 127
+    id_resource_plastic: 42
+    id_resource_raremetal: 34
+    id_resource_uran: 34
+    id_resource_chips: 17
+
+spacecraft_nuke_nolv_liner:   # CRONOS LINER (liner)
+  cloneFrom: spacecraft_nuke_nolv
+  name: CRONOS LINER
+  description: "Crew variant of Cronos: 177 seats with supplies for 120 days, 1000 t of bulk and 900 t of cargo (goods and modules). 1000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Cronos variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_nolv (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 40
+  thrust: 42000000
+  timeToBuildInDays: 720
+  maintenanceCostPerDay: 10
+  mass: 1759
+  fuelCapacity: 1400
+  cargoCapacity: 1000      # total payload; 177 seats, holds 0 t liquid, 1000 t bulk, 900 t cargo
+  maxLifeSupport: 4248
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Cronos x 1.14 (dry mass)
+    id_resource_steel: 2051
+    id_resource_metal: 684
+    id_resource_alloy: 342
+    id_resource_plastic: 114
+    id_resource_uran: 114
+    id_resource_raremetal: 57
+    id_resource_chips: 34
+
+spacecraft_nuke_nolv_tanker:   # CRONOS TANKER (tanker)
+  cloneFrom: spacecraft_nuke_nolv
+  name: CRONOS TANKER
+  description: "Tanker variant of Cronos: 1400 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Cronos variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_nolv (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 40
+  thrust: 42000000
+  timeToBuildInDays: 720
+  maintenanceCostPerDay: 10
+  mass: 1508
+  fuelCapacity: 1400
+  cargoCapacity: 1400      # total payload; uncrewed, holds 1400 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Cronos x 0.98 (dry mass)
+    id_resource_steel: 1758
+    id_resource_metal: 586
+    id_resource_alloy: 293
+    id_resource_plastic: 98
+    id_resource_uran: 98
+    id_resource_raremetal: 49
+    id_resource_chips: 29
+
+spacecraft_nuke_nolv_freighter:   # CRONOS FREIGHTER (freighter)
+  cloneFrom: spacecraft_nuke_nolv
+  name: CRONOS FREIGHTER
+  description: "Freighter variant of Cronos: 44 seats with supplies for 120 days, 1000 t of bulk and 900 t of cargo (goods and modules). 1000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Cronos variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_nolv (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 40
+  thrust: 42000000
+  timeToBuildInDays: 720
+  maintenanceCostPerDay: 10
+  mass: 1579
+  fuelCapacity: 1400
+  cargoCapacity: 1000      # total payload; 44 seats, holds 0 t liquid, 1000 t bulk, 900 t cargo
+  maxLifeSupport: 1056
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Cronos x 1.02 (dry mass)
+    id_resource_steel: 1841
+    id_resource_metal: 614
+    id_resource_alloy: 307
+    id_resource_plastic: 102
+    id_resource_uran: 102
+    id_resource_raremetal: 51
+    id_resource_chips: 31
+
+spacecraft_nuke_nolv_bulker:   # CRONOS BULKER (bulker)
+  cloneFrom: spacecraft_nuke_nolv
+  name: CRONOS BULKER
+  description: "Bulker variant of Cronos: 1750 t of bulk. Uncrewed. Same engines and propellant tanks as the other Cronos variants."
+  engineType: nuclear
+  fuelType: id_resource_hydrogen
+  orbitSC: false
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: false
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_nuke_nolv (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 40
+  thrust: 42000000
+  timeToBuildInDays: 720
+  maintenanceCostPerDay: 10
+  mass: 1505
+  fuelCapacity: 1400
+  cargoCapacity: 1750      # total payload; uncrewed, holds 0 t liquid, 1750 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Cronos x 0.97 (dry mass)
+    id_resource_steel: 1755
+    id_resource_metal: 585
+    id_resource_alloy: 292
+    id_resource_plastic: 97
+    id_resource_uran: 97
+    id_resource_raremetal: 49
+    id_resource_chips: 29
+
+spacecraft_fusion_small_liner:   # NIKE LINER (liner)
+  cloneFrom: spacecraft_fusion_small
+  name: NIKE LINER
+  description: "Crew variant of Nike: 1053 seats with supplies for 90 days, 5000 t of bulk and 4500 t of cargo (goods and modules). 5000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Nike variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 500
+  isLocked: true             # unlocked with spacecraft_fusion_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 500
+  thrust: 6000000
+  timeToBuildInDays: 540
+  maintenanceCostPerDay: 10
+  mass: 2140
+  fuelCapacity: 5000
+  cargoCapacity: 5000      # total payload; 1053 seats, holds 0 t liquid, 5000 t bulk, 4500 t cargo
+  maxLifeSupport: 18954
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Nike x 2.71 (dry mass)
+    id_resource_metal: 1356
+    id_resource_alloy: 814
+    id_resource_steel: 542
+    id_resource_raremetal: 407
+    id_resource_plastic: 163
+    id_resource_chips: 108
+    id_resource_glass: 54
+
+spacecraft_fusion_small_tanker:   # NIKE TANKER (tanker)
+  cloneFrom: spacecraft_fusion_small
+  name: NIKE TANKER
+  description: "Tanker variant of Nike: 7000 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Nike variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 500
+  isLocked: true             # unlocked with spacecraft_fusion_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 500
+  thrust: 6000000
+  timeToBuildInDays: 540
+  maintenanceCostPerDay: 10
+  mass: 622
+  fuelCapacity: 5000
+  cargoCapacity: 7000      # total payload; uncrewed, holds 7000 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Nike x 0.79 (dry mass)
+    id_resource_metal: 394
+    id_resource_alloy: 237
+    id_resource_steel: 158
+    id_resource_raremetal: 118
+    id_resource_plastic: 47
+    id_resource_chips: 32
+    id_resource_glass: 16
+
+spacecraft_fusion_small_freighter:   # NIKE FREIGHTER (freighter)
+  cloneFrom: spacecraft_fusion_small
+  name: NIKE FREIGHTER
+  description: "Freighter variant of Nike: 263 seats with supplies for 90 days, 5000 t of bulk and 4500 t of cargo (goods and modules). 5000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Nike variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 500
+  isLocked: true             # unlocked with spacecraft_fusion_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 500
+  thrust: 6000000
+  timeToBuildInDays: 540
+  maintenanceCostPerDay: 10
+  mass: 1013
+  fuelCapacity: 5000
+  cargoCapacity: 5000      # total payload; 263 seats, holds 0 t liquid, 5000 t bulk, 4500 t cargo
+  maxLifeSupport: 4734
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Nike x 1.28 (dry mass)
+    id_resource_metal: 642
+    id_resource_alloy: 385
+    id_resource_steel: 257
+    id_resource_raremetal: 193
+    id_resource_plastic: 77
+    id_resource_chips: 51
+    id_resource_glass: 26
+
+spacecraft_fusion_small_bulker:   # NIKE BULKER (bulker)
+  cloneFrom: spacecraft_fusion_small
+  name: NIKE BULKER
+  description: "Bulker variant of Nike: 8750 t of bulk. Uncrewed. Same engines and propellant tanks as the other Nike variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 500
+  isLocked: true             # unlocked with spacecraft_fusion_small (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 500
+  thrust: 6000000
+  timeToBuildInDays: 540
+  maintenanceCostPerDay: 10
+  mass: 614
+  fuelCapacity: 5000
+  cargoCapacity: 8750      # total payload; uncrewed, holds 0 t liquid, 8750 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Nike x 0.78 (dry mass)
+    id_resource_metal: 389
+    id_resource_alloy: 233
+    id_resource_steel: 156
+    id_resource_raremetal: 117
+    id_resource_plastic: 47
+    id_resource_chips: 31
+    id_resource_glass: 16
+
+spacecraft_fusion_mid_liner:   # SIRIUS LINER (liner)
+  cloneFrom: spacecraft_fusion_mid
+  name: SIRIUS LINER
+  description: "Crew variant of Sirius: 2514 seats with supplies for 60 days, 10000 t of bulk and 9000 t of cargo (goods and modules). 10000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Sirius variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_fusion_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 1500
+  thrust: 9800000
+  timeToBuildInDays: 630
+  maintenanceCostPerDay: 10
+  mass: 4495
+  fuelCapacity: 3000
+  cargoCapacity: 10000      # total payload; 2514 seats, holds 0 t liquid, 10000 t bulk, 9000 t cargo
+  maxLifeSupport: 30168
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Sirius x 3.69 (dry mass)
+    id_resource_metal: 2581
+    id_resource_alloy: 1475
+    id_resource_steel: 922
+    id_resource_raremetal: 737
+    id_resource_plastic: 295
+    id_resource_chips: 184
+    id_resource_glass: 74
+
+spacecraft_fusion_mid_tanker:   # SIRIUS TANKER (tanker)
+  cloneFrom: spacecraft_fusion_mid
+  name: SIRIUS TANKER
+  description: "Tanker variant of Sirius: 14000 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Sirius variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_fusion_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 1500
+  thrust: 9800000
+  timeToBuildInDays: 630
+  maintenanceCostPerDay: 10
+  mass: 835
+  fuelCapacity: 3000
+  cargoCapacity: 14000      # total payload; uncrewed, holds 14000 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Sirius x 0.68 (dry mass)
+    id_resource_metal: 479
+    id_resource_alloy: 274
+    id_resource_steel: 171
+    id_resource_raremetal: 137
+    id_resource_plastic: 55
+    id_resource_chips: 34
+    id_resource_glass: 14
+
+spacecraft_fusion_mid_freighter:   # SIRIUS FREIGHTER (freighter)
+  cloneFrom: spacecraft_fusion_mid
+  name: SIRIUS FREIGHTER
+  description: "Freighter variant of Sirius: 628 seats with supplies for 60 days, 10000 t of bulk and 9000 t of cargo (goods and modules). 10000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Sirius variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_fusion_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 1500
+  thrust: 9800000
+  timeToBuildInDays: 630
+  maintenanceCostPerDay: 10
+  mass: 1763
+  fuelCapacity: 3000
+  cargoCapacity: 10000      # total payload; 628 seats, holds 0 t liquid, 10000 t bulk, 9000 t cargo
+  maxLifeSupport: 7536
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Sirius x 1.45 (dry mass)
+    id_resource_metal: 1012
+    id_resource_alloy: 579
+    id_resource_steel: 362
+    id_resource_raremetal: 289
+    id_resource_plastic: 116
+    id_resource_chips: 72
+    id_resource_glass: 29
+
+spacecraft_fusion_mid_bulker:   # SIRIUS BULKER (bulker)
+  cloneFrom: spacecraft_fusion_mid
+  name: SIRIUS BULKER
+  description: "Bulker variant of Sirius: 17500 t of bulk. Uncrewed. Same engines and propellant tanks as the other Sirius variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_fusion_mid (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 1500
+  thrust: 9800000
+  timeToBuildInDays: 630
+  maintenanceCostPerDay: 10
+  mass: 823
+  fuelCapacity: 3000
+  cargoCapacity: 17500      # total payload; uncrewed, holds 0 t liquid, 17500 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Sirius x 0.68 (dry mass)
+    id_resource_metal: 473
+    id_resource_alloy: 270
+    id_resource_steel: 169
+    id_resource_raremetal: 135
+    id_resource_plastic: 54
+    id_resource_chips: 34
+    id_resource_glass: 14
+
+spacecraft_fusion_large_liner:   # ZEUS LINER (liner)
+  cloneFrom: spacecraft_fusion_large
+  name: ZEUS LINER
+  description: "Crew variant of Zeus: 6215 seats with supplies for 30 days, 20000 t of bulk and 18000 t of cargo (goods and modules). 20000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Zeus variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_fusion_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 11000
+  thrust: 40000000
+  timeToBuildInDays: 720
+  maintenanceCostPerDay: 10
+  mass: 10673
+  fuelCapacity: 5000
+  cargoCapacity: 20000      # total payload; 6215 seats, holds 0 t liquid, 20000 t bulk, 18000 t cargo
+  maxLifeSupport: 37290
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Zeus x 4.28 (dry mass)
+    id_resource_metal: 5142
+    id_resource_alloy: 3428
+    id_resource_steel: 2142
+    id_resource_raremetal: 1714
+    id_resource_plastic: 643
+    id_resource_chips: 428
+    id_resource_glass: 214
+
+spacecraft_fusion_large_tanker:   # ZEUS TANKER (tanker)
+  cloneFrom: spacecraft_fusion_large
+  name: ZEUS TANKER
+  description: "Tanker variant of Zeus: 28000 t of liquids in tanks. Uncrewed. Same engines and propellant tanks as the other Zeus variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_fusion_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 11000
+  thrust: 40000000
+  timeToBuildInDays: 720
+  maintenanceCostPerDay: 10
+  mass: 1556
+  fuelCapacity: 5000
+  cargoCapacity: 28000      # total payload; uncrewed, holds 28000 t liquid, 0 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Zeus x 0.62 (dry mass)
+    id_resource_metal: 750
+    id_resource_alloy: 500
+    id_resource_steel: 312
+    id_resource_raremetal: 250
+    id_resource_plastic: 94
+    id_resource_chips: 62
+    id_resource_glass: 31
+
+spacecraft_fusion_large_freighter:   # ZEUS FREIGHTER (freighter)
+  cloneFrom: spacecraft_fusion_large
+  name: ZEUS FREIGHTER
+  description: "Freighter variant of Zeus: 1553 seats with supplies for 30 days, 20000 t of bulk and 18000 t of cargo (goods and modules). 20000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Zeus variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_fusion_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 11000
+  thrust: 40000000
+  timeToBuildInDays: 720
+  maintenanceCostPerDay: 10
+  mass: 3848
+  fuelCapacity: 5000
+  cargoCapacity: 20000      # total payload; 1553 seats, holds 0 t liquid, 20000 t bulk, 18000 t cargo
+  maxLifeSupport: 9318
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Zeus x 1.54 (dry mass)
+    id_resource_metal: 1854
+    id_resource_alloy: 1236
+    id_resource_steel: 772
+    id_resource_raremetal: 618
+    id_resource_plastic: 232
+    id_resource_chips: 154
+    id_resource_glass: 77
+
+spacecraft_fusion_large_bulker:   # ZEUS BULKER (bulker)
+  cloneFrom: spacecraft_fusion_large
+  name: ZEUS BULKER
+  description: "Bulker variant of Zeus: 35000 t of bulk. Uncrewed. Same engines and propellant tanks as the other Zeus variants."
+  engineType: fusion
+  fuelType: id_resource_hydrogen
+  orbitSC: true
+  needLaunchVehicleToGoToMoon: false
+  constanceAcceleration: true
+  reusability: 1
+  availableDeltaV: 100
+  isLocked: true             # unlocked with spacecraft_fusion_large (Realistic Holds)
+  canByBuildByUser: true
+  constructionEquipmentCountIsRequired: true
+  exhaustV: 11000
+  thrust: 40000000
+  timeToBuildInDays: 720
+  maintenanceCostPerDay: 10
+  mass: 1536
+  fuelCapacity: 5000
+  cargoCapacity: 35000      # total payload; uncrewed, holds 0 t liquid, 35000 t bulk, 0 t cargo
+  maxLifeSupport: 0
+  buildCost: 0               # money: Realistic Economy (VanillaValues.BuildValues)
+  buildResources:            # Zeus x 0.62 (dry mass)
+    id_resource_metal: 740
+    id_resource_alloy: 493
+    id_resource_steel: 308
+    id_resource_raremetal: 247
+    id_resource_plastic: 92
+    id_resource_chips: 62
+    id_resource_glass: 31
+
+# <<< END GENERATED

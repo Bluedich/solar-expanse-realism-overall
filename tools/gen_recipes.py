@@ -194,7 +194,7 @@ NON_MATERIAL = {'supply', 'hel3', 'water', 'volatile'}   # provisions / fuel, no
 
 # Workers needed per enabled unit (needWorkersToWork). Basis: the staff a real plant of this kind needs at
 # the game's output, with everything that can be done remotely done from Earth, so what is left is mostly
-# hands-on maintenance. The reasoning behind each figure is in plugins/RealisticEconomy/DATA.md, "Workers".
+# hands-on maintenance. The reasoning behind each figure is in plugins/ZZZ_RealisticEconomy/DATA.md, "Workers".
 # Facilities not listed keep their vanilla value: uncrewed items, habitats, the other free-standing orbital
 # facilities, hidden "_big" variants, and (the user's decisions) the Research Laboratory and Laboratory
 # Module at 18 and the Helium-3 Extractor at 20.
@@ -229,7 +229,7 @@ WORKERS = {
 
 # Build time in days (timeToBuildInDays): id -> (days, reason). Construction only, from the start of work to
 # operation, at the size the game gives the facility (a 125 t extractor, a 500 MW reactor); design and development
-# are what research stands for. The reasoning is in plugins/RealisticEconomy/DATA.md, "Build times".
+# are what research stands for. The reasoning is in plugins/ZZZ_RealisticEconomy/DATA.md, "Build times".
 # Facilities: the time every company waits. Space modules: the BASE time, before the Realistic Spacecraft build
 # rules ([Production] in its config): x4 for everyone, halved by Improved Stack Assembly, halved again for Solex,
 # as for launch vehicles and spacecraft. So the figure here is Solex's with the research, and NASA and ESA at
@@ -734,6 +734,52 @@ vals['spacecraft_chem_mid'] = 12000.0   # Centaur: never buildable in vanilla; a
 vals['spacecraft_chem_crewcapsule'] = 20000.0   # Hestia crew capsule: $40M (Soyuz class)
 vals['spacecraft_chem_lander'] = 18000.0        # Perseus robotic lander: $36M (hydrolox transfer stage + aeroshell lander)
 vals['spacecraft_chem_heavylander'] = 60000.0   # Artemis crewed lunar lander: $120M
+# Ship variants (Realistic Holds; values from tools/ship_variants.py): the base ship's value x the dry-mass ratio.
+vals['spacecraft_chem_heavylander_tanker'] = 49349.1
+vals['spacecraft_chem_heavylander_freighter'] = 54674.6
+vals['spacecraft_chem_mid_liner'] = 21677.4
+vals['spacecraft_chem_mid_tanker'] = 12000.0
+vals['spacecraft_chem_mid2_tanker'] = 25250.0
+vals['spacecraft_chem_large_liner'] = 95283.6
+vals['spacecraft_chem_large_tanker'] = 76477.6
+vals['spacecraft_chem_large_freighter'] = 85253.7
+vals['spacecraft_chem_large_bulker'] = 75850.7
+vals['spacecraft_electric_small_liner'] = 158925.9
+vals['spacecraft_electric_small_tanker'] = 143790.1
+vals['spacecraft_electric_small_freighter'] = 154196.0
+vals['spacecraft_electric_small_bulker'] = 142844.1
+vals['spacecraft_electric_mid_liner'] = 211000.0
+vals['spacecraft_electric_mid_tanker'] = 155000.0
+vals['spacecraft_electric_mid_freighter'] = 177000.0
+vals['spacecraft_electric_mid_bulker'] = 153000.0
+vals['spacecraft_nuke_small_liner'] = 143838.7
+vals['spacecraft_nuke_small_tanker'] = 95193.5
+vals['spacecraft_nuke_small_freighter'] = 110290.3
+vals['spacecraft_nuke_small_bulker'] = 93935.5
+vals['spacecraft_nuke_mid_liner'] = 309510.4
+vals['spacecraft_nuke_mid_tanker'] = 138854.2
+vals['spacecraft_nuke_mid_freighter'] = 185437.5
+vals['spacecraft_nuke_mid_bulker'] = 137062.5
+vals['spacecraft_nuke_large_liner'] = 998211.3
+vals['spacecraft_nuke_large_tanker'] = 406239.6
+vals['spacecraft_nuke_large_freighter'] = 561148.1
+vals['spacecraft_nuke_large_bulker'] = 402287.9
+vals['spacecraft_nuke_nolv_liner'] = 1093678.8
+vals['spacecraft_nuke_nolv_tanker'] = 937616.6
+vals['spacecraft_nuke_nolv_freighter'] = 981761.7
+vals['spacecraft_nuke_nolv_bulker'] = 935751.3
+vals['spacecraft_fusion_small_liner'] = 3125918.9
+vals['spacecraft_fusion_small_tanker'] = 908561.5
+vals['spacecraft_fusion_small_freighter'] = 1479699.0
+vals['spacecraft_fusion_small_bulker'] = 896875.8
+vals['spacecraft_fusion_mid_liner'] = 11440309.7
+vals['spacecraft_fusion_mid_tanker'] = 2125174.3
+vals['spacecraft_fusion_mid_freighter'] = 4487044.7
+vals['spacecraft_fusion_mid_bulker'] = 2094632.9
+vals['spacecraft_fusion_large_liner'] = 30527950.6
+vals['spacecraft_fusion_large_tanker'] = 4450622.2
+vals['spacecraft_fusion_large_freighter'] = 11006423.1
+vals['spacecraft_fusion_large_bulker'] = 4393416.3
 for k, v in recipes('launch_vehicles.yaml').items():
     if v < 1e10: vals[k] = v
 

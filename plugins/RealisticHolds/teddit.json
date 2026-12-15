@@ -1,0 +1,10 @@
+{
+    "id": "local.realistic-holds",
+    "name": "Realistic Holds",
+    "version": "0.1.0",
+    "author": "local",
+    "description": "Liner, Tanker, Freighter and Mixed variants of the ships, with crew seats and holds per class. The data half of the Realistic Holds plugin.",
+    "workshopId": "",
+    "preview": "",
+    "tags": []
+}

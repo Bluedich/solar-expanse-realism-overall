@@ -1,0 +1,651 @@
+# Realistic Storage (Teddit data) - storage buildings
+#
+# Three sizes of each kind. Small: a kit (a cargo module built on the ground) that sets up the building where it is
+# delivered. Medium and large: built on site. Station modules are modules in all three sizes.
+# Ground storage (tanks, yards, warehouses) needs no research: it existed in 2020. Orbital and station storage is
+# unlocked by Modular Microgravity Infrastructure (small), Orbital Construction (medium) and Expanded Orbital Storage
+# (large):
+# plugins\ZZZ_RealisticTechs\research.yaml.
+#
+# What each building holds is not here but in the plugin's config ([Buildings] Fixed, the same figures).
+# Sizing (README, "Storage buildings"): small for a first base (a lander's or a Stratos's load), large much cheaper
+# per tonne. Recipes follow a template per kind; the small kits weigh half their recipe (the module rule of
+# Realistic Economy's facilities.yaml), station modules two thirds.
+# Money: buildCost is in vanilla units, like every vanilla cost. With Realistic Economy the total (materials + money)
+# is MoneyScale (2000) x (buildCost + the vanilla value of the materials); buildCost is set so that the money is
+# 60 % (small), 40 % (medium) or 25 % (large) on top of the materials. Upkeep 4, 3 or 2 % of the build cost a year.
+# Each building has its own icon (icons/); a kit shares its building's icon, as vanilla modules do.
+
+build_storage_tank_s:
+  facilityType: Other
+  possiblePlacement: Surface
+  name: Propellant Tank
+  description: "A prefabricated insulated tank for propellants, water and gases, shipped as a kit and set up where it is delivered. Stores 100 t of fluids."
+  icon: icons/storage_tank_s.png
+  isLocked: true
+  maintenanceCostPerDay: 0.74   # 4 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 60
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 0   # paid with the kit
+  buildResources: {}            # nothing to build: the kit is the building
+
+module_storage_tank_s:
+  facilityType: Module
+  possiblePlacement: Surface
+  name: Propellant Tank Kit
+  description: "A prefabricated insulated tank for propellants. Deliver it to a surface to set up a Propellant Tank (100 t of fluids)."
+  icon: icons/storage_tank_s.png
+  isLocked: false               # ground storage needs no research (the user's decision)
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: InstallationModule
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 60   # base time (x4, halved by Improved Stack Assembly and for Solex)
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 2520   # total about $13M with Realistic Economy
+  buildResources:
+    id_resource_steel: 8
+    id_resource_metal: 1
+    id_resource_plastic: 1
+  mass: 5
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: false
+  spaceModuleType: None
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+  facilityOrModuleToInstall: build_storage_tank_s
+
+build_storage_tank_m:
+  facilityType: Other
+  possiblePlacement: Surface
+  name: Tank Farm
+  description: "A field of large insulated tanks with pumps and piping, for propellants, water and gases. Stores 2,000 t of fluids."
+  icon: icons/storage_tank_m.png
+  isLocked: false               # ground storage needs no research (the user's decision)
+  maintenanceCostPerDay: 4.89   # 3 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 5
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 365
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 17000   # total about $119M with Realistic Economy
+  buildResources:
+    id_resource_steel: 80
+    id_resource_metal: 12
+    id_resource_plastic: 6
+    id_resource_chips: 2
+
+build_storage_tank_l:
+  facilityType: Other
+  possiblePlacement: Surface
+  name: Propellant Terminal
+  description: "A propellant terminal: cryogenic spheres and tank farms on the scale of a launch site. Stores 20,000 t of fluids."
+  icon: icons/storage_tank_l.png
+  isLocked: false               # ground storage needs no research (the user's decision)
+  maintenanceCostPerDay: 17.47   # 2 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 20
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 900
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 63750   # total about $638M with Realistic Economy
+  buildResources:
+    id_resource_steel: 480
+    id_resource_metal: 72
+    id_resource_plastic: 36
+    id_resource_chips: 12
+
+build_storage_yard_s:
+  facilityType: Other
+  possiblePlacement: Surface
+  name: Materials Bin
+  description: "A prefabricated bin and hopper for ore and bulk materials, shipped as a kit and set up where it is delivered. Stores 250 t of bulk."
+  icon: icons/storage_yard_s.png
+  isLocked: true
+  maintenanceCostPerDay: 0.35   # 4 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 30
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 0   # paid with the kit
+  buildResources: {}            # nothing to build: the kit is the building
+
+module_storage_yard_s:
+  facilityType: Module
+  possiblePlacement: Surface
+  name: Materials Bin Kit
+  description: "A prefabricated bin and hopper for ore and bulk materials. Deliver it to a surface to set up a Materials Bin (250 t of bulk)."
+  icon: icons/storage_yard_s.png
+  isLocked: false               # ground storage needs no research (the user's decision)
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: InstallationModule
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 30   # base time (x4, halved by Improved Stack Assembly and for Solex)
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 1200   # total about $6M with Realistic Economy
+  buildResources:
+    id_resource_steel: 4
+    id_resource_metal: 4
+  mass: 4
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: false
+  spaceModuleType: None
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+  facilityOrModuleToInstall: build_storage_yard_s
+
+build_storage_yard_m:
+  facilityType: Other
+  possiblePlacement: Surface
+  name: Materials Yard
+  description: "A paved yard with stockpiles, silos and loaders for ore and bulk materials. Stores 5,000 t of bulk."
+  icon: icons/storage_yard_m.png
+  isLocked: false               # ground storage needs no research (the user's decision)
+  maintenanceCostPerDay: 2.08   # 3 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 5
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 120
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 7220   # total about $51M with Realistic Economy
+  buildResources:
+    id_resource_steel: 30
+    id_resource_metal: 29
+    id_resource_chips: 1
+
+build_storage_yard_l:
+  facilityType: Other
+  possiblePlacement: Surface
+  name: Bulk Terminal
+  description: "A bulk terminal: rows of silos, stockpiles, conveyors and a stacker-reclaimer. Stores 100,000 t of bulk."
+  icon: icons/storage_yard_l.png
+  isLocked: false               # ground storage needs no research (the user's decision)
+  maintenanceCostPerDay: 9.61   # 2 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 20
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 540
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 35062   # total about $351M with Realistic Economy
+  buildResources:
+    id_resource_steel: 250
+    id_resource_metal: 245
+    id_resource_chips: 5
+
+build_storage_ware_s:
+  facilityType: Other
+  possiblePlacement: Surface
+  name: Storage Shelter
+  description: "A prefabricated sheltered store for electronics, supplies and fissiles, shipped as a kit and set up where it is delivered. Stores 50 t of goods."
+  icon: icons/storage_ware_s.png
+  isLocked: true
+  maintenanceCostPerDay: 0.89   # 4 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 45
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 0   # paid with the kit
+  buildResources: {}            # nothing to build: the kit is the building
+
+module_storage_ware_s:
+  facilityType: Module
+  possiblePlacement: Surface
+  name: Storage Shelter Kit
+  description: "A prefabricated sheltered store for electronics. Deliver it to a surface to set up a Storage Shelter (50 t of goods)."
+  icon: icons/storage_ware_s.png
+  isLocked: false               # ground storage needs no research (the user's decision)
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: InstallationModule
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 45   # base time (x4, halved by Improved Stack Assembly and for Solex)
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 3060   # total about $16M with Realistic Economy
+  buildResources:
+    id_resource_steel: 5
+    id_resource_metal: 2
+    id_resource_plastic: 2
+  mass: 5
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: false
+  spaceModuleType: None
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+  facilityOrModuleToInstall: build_storage_ware_s
+
+build_storage_ware_m:
+  facilityType: Other
+  possiblePlacement: Surface
+  name: Warehouse
+  description: "A climate-controlled, secured warehouse for electronics, supplies and fissiles. Stores 1,000 t of goods."
+  icon: icons/storage_ware_m.png
+  isLocked: false               # ground storage needs no research (the user's decision)
+  maintenanceCostPerDay: 5.67   # 3 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 5
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 240
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 19720   # total about $138M with Realistic Economy
+  buildResources:
+    id_resource_steel: 40
+    id_resource_metal: 18
+    id_resource_plastic: 16
+    id_resource_glass: 4
+    id_resource_chips: 2
+
+build_storage_ware_l:
+  facilityType: Other
+  possiblePlacement: Surface
+  name: Logistics Centre
+  description: "A large multi-bay logistics centre for electronics, supplies and fissiles. Stores 10,000 t of goods."
+  icon: icons/storage_ware_l.png
+  isLocked: false               # ground storage needs no research (the user's decision)
+  maintenanceCostPerDay: 21.63   # 2 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 20
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 540
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 78938   # total about $789M with Realistic Economy
+  buildResources:
+    id_resource_steel: 250
+    id_resource_metal: 110
+    id_resource_plastic: 100
+    id_resource_glass: 25
+    id_resource_chips: 15
+
+build_storage_otank_s:
+  facilityType: Other
+  possiblePlacement: Orbit
+  name: Orbital Tank
+  description: "A prefabricated orbital propellant tank with a docking port, shipped as a kit and deployed in the orbit it is delivered to. Stores 100 t of fluids."
+  icon: icons/storage_otank_s.png
+  isLocked: true
+  maintenanceCostPerDay: 6.3   # 4 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 90
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 0   # paid with the kit
+  buildResources: {}            # nothing to build: the kit is the building
+
+module_storage_otank_s:
+  facilityType: Module
+  possiblePlacement: Surface
+  name: Orbital Tank Kit
+  description: "A prefabricated orbital propellant tank with a docking port. Deliver it to a orbit to set up a Orbital Tank (100 t of fluids)."
+  icon: icons/storage_otank_s.png
+  isLocked: true
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: InstallationModule
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 90   # base time (x4, halved by Improved Stack Assembly and for Solex)
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 21570   # total about $115M with Realistic Economy
+  buildResources:
+    id_resource_alloy: 7
+    id_resource_steel: 5
+    id_resource_plastic: 2
+    id_resource_chips: 1
+  mass: 8
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: false
+  spaceModuleType: None
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+  facilityOrModuleToInstall: build_storage_otank_s
+
+build_storage_otank_m:
+  facilityType: Other
+  possiblePlacement: Orbit
+  name: Propellant Depot
+  description: "An orbital propellant depot: insulated tanks on a truss behind a sunshield, with docking ports. Stores 1,000 t of fluids."
+  icon: icons/storage_otank_m.png
+  isLocked: true
+  maintenanceCostPerDay: 16.39   # 3 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 540
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 56960   # total about $399M with Realistic Economy
+  buildResources:
+    id_resource_alloy: 27
+    id_resource_steel: 18
+    id_resource_plastic: 9
+    id_resource_chips: 4
+    id_resource_raremetal: 2
+
+build_storage_otank_l:
+  facilityType: Other
+  possiblePlacement: Orbit
+  name: Depot Complex
+  description: "A large orbital depot complex: big tanks, radiators and cryocoolers to keep propellants for whole fleets. Stores 10,000 t of fluids."
+  icon: icons/storage_otank_l.png
+  isLocked: true
+  maintenanceCostPerDay: 65.25   # 2 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 1095
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 238150   # total about $2,382M with Realistic Economy
+  buildResources:
+    id_resource_alloy: 180
+    id_resource_steel: 120
+    id_resource_plastic: 60
+    id_resource_chips: 28
+    id_resource_raremetal: 12
+
+build_storage_rack_s:
+  facilityType: Other
+  possiblePlacement: Orbit
+  name: Cargo Rack
+  description: "A prefabricated truss rack that holds cargo containers in orbit, shipped as a kit and deployed in the orbit it is delivered to. Holds any kind of cargo. Stores 50 t of cargo of any kind."
+  icon: icons/storage_rack_s.png
+  isLocked: true
+  maintenanceCostPerDay: 3.53   # 4 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 60
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 0   # paid with the kit
+  buildResources: {}            # nothing to build: the kit is the building
+
+module_storage_rack_s:
+  facilityType: Module
+  possiblePlacement: Surface
+  name: Cargo Rack Kit
+  description: "A prefabricated truss rack that holds cargo containers in orbit. Deliver it to a orbit to set up a Cargo Rack (50 t of cargo of any kind)."
+  icon: icons/storage_rack_s.png
+  isLocked: true
+  maintenanceCostPerDay: 0
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: InstallationModule
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 60   # base time (x4, halved by Improved Stack Assembly and for Solex)
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 12090   # total about $64M with Realistic Economy
+  buildResources:
+    id_resource_alloy: 4
+    id_resource_steel: 3
+    id_resource_chips: 1
+  mass: 4
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: false
+  spaceModuleType: None
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+  facilityOrModuleToInstall: build_storage_rack_s
+
+build_storage_rack_m:
+  facilityType: Other
+  possiblePlacement: Orbit
+  name: Cargo Hub
+  description: "An orbital cargo hub: container racks on a truss with several docking ports. Holds any kind of cargo. Stores 500 t of cargo of any kind."
+  icon: icons/storage_rack_m.png
+  isLocked: true
+  maintenanceCostPerDay: 8.49   # 3 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 365
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 29520   # total about $207M with Realistic Economy
+  buildResources:
+    id_resource_alloy: 16
+    id_resource_steel: 11
+    id_resource_chips: 2
+
+build_storage_rack_l:
+  facilityType: Other
+  possiblePlacement: Orbit
+  name: Freight Terminal
+  description: "A large orbital freight terminal with racks for thousands of tonnes of containers. Holds any kind of cargo. Stores 5,000 t of cargo of any kind."
+  icon: icons/storage_rack_l.png
+  isLocked: true
+  maintenanceCostPerDay: 34.82   # 2 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 900
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: Facility
+  buildCost: 127075   # total about $1,271M with Realistic Economy
+  buildResources:
+    id_resource_alloy: 110
+    id_resource_steel: 76
+    id_resource_chips: 14
+
+module_station_storage_s:
+  facilityType: SpaceStation
+  possiblePlacement: SpaceStation
+  name: Stowage Module
+  description: "A pressurised logistics module (like the ISS Leonardo) for a station. Holds any kind of cargo. Stores 20 t of cargo of any kind."
+  icon: icons/storage_stow_s.png
+  isLocked: true
+  maintenanceCostPerDay: 3.81   # 4 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 180
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 13050   # total about $70M with Realistic Economy
+  buildResources:
+    id_resource_alloy: 4
+    id_resource_steel: 3
+    id_resource_plastic: 1
+    id_resource_chips: 1
+  mass: 6
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: true
+  spaceModuleType: PowerSupply
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+
+module_station_storage_m:
+  facilityType: SpaceStation
+  possiblePlacement: SpaceStation
+  name: Logistics Module
+  description: "A larger logistics module with external pallets. Holds any kind of cargo. Stores 100 t of cargo of any kind."
+  icon: icons/storage_stow_m.png
+  isLocked: true
+  maintenanceCostPerDay: 8.27   # 3 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 270
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 28760   # total about $201M with Realistic Economy
+  buildResources:
+    id_resource_alloy: 14
+    id_resource_steel: 10
+    id_resource_plastic: 4
+    id_resource_chips: 2
+  mass: 20
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: true
+  spaceModuleType: PowerSupply
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false
+
+module_station_storage_l:
+  facilityType: SpaceStation
+  possiblePlacement: SpaceStation
+  name: Logistics Hub Module
+  description: "A logistics node with several stowage modules and cargo pallets. Holds any kind of cargo. Stores 500 t of cargo of any kind."
+  icon: icons/storage_stow_l.png
+  isLocked: true
+  maintenanceCostPerDay: 14.36   # 2 % of the build cost a year
+  energyConsumption: 0
+  needWorkersToWork: 0
+  specialAbility: None
+  specialAbilityParameter: 0
+  upkeepStacking: false
+  upkeepStackingValue: 0
+  blockStacking: false
+  canBuildBy: None
+  timeToBuildInDays: 365
+  constructionEquipmentCountIsRequired: true
+  facilityItemClass: SpaceModule
+  buildCost: 52412   # total about $524M with Realistic Economy
+  buildResources:
+    id_resource_alloy: 40
+    id_resource_steel: 31
+    id_resource_plastic: 11
+    id_resource_chips: 7
+  mass: 60
+  canBeLoadAsCargo: true
+  buildOnOrbitSpaceModuleAllow: true
+  spaceModuleType: PowerSupply
+  typeSubObjectInfo: None
+  isLockedCreate: false
+  isSpaceConstructionOnOrbit: false

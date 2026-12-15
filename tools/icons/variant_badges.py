@@ -3,20 +3,21 @@
 # sprites (the user's choice, "option C"):
 #   Liner     = the crew resource's human (solar_expanse_icons_18), in its own colours
 #   Tanker    = the fuel resource's drop (solar_expanse_icons_5), in its own colours
+#   Bulker    = the metal resource's ingot (solar_expanse_icons_1), in its own colours
 #   Freighter = the cube of the "Cargo Capacity" row in ship tooltips (capacity), white as in the game (the user
 #               chose white over green and cyan, 2026-12-13; add colours to CUBE_COLOURS to compare again)
 # The Mixed variant keeps the plain icon.
 #   python variant_badges.py   writes out/variant_<ship>_<role>.png and boards/variants_<colour>.png,
 #                              boards/variants_cargo_colours.png (with several colours, Freighter files get
 #                              a _<colour> suffix)
-# Sprites come from vanilla/ (extract.py: solar_expanse_icons_18, solar_expanse_icons_5, capacity and the ship
+# Sprites come from vanilla/ (extract.py: solar_expanse_icons_18, solar_expanse_icons_5, solar_expanse_icons_1, capacity and the ship
 # icons) and from the mods' icons/ folders for our own ships.
 from PIL import Image, ImageDraw, ImageFilter
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 V = os.path.join(HERE, 'vanilla')
-RS = os.path.join(HERE, '..', '..', 'plugins', 'RealisticSpacecraft', 'icons')
+RS = os.path.join(HERE, '..', '..', 'plugins', 'ZZZ_RealisticSpacecraft', 'icons')
 OUT = os.path.join(HERE, 'out'); BOARDS = os.path.join(HERE, 'boards')
 SIZE = 128
 GLYPH_BOX = 46      # badge glyph size in a 128 px icon
@@ -29,11 +30,11 @@ def vanilla(name):
     raise IOError(name)
 
 # ship key, label, icon path, roles (mixed = plain icon)
-BIG = ['mixed', 'liner', 'tanker', 'freighter']
+BIG = ['mixed', 'liner', 'tanker', 'freighter', 'bulker']
 SHIPS = [
-    ('hestia', 'Hestia', os.path.join(RS, 'hestia.png'), ['liner', 'freighter']),
+    ('hestia', 'Hestia', os.path.join(RS, 'hestia.png'), ['liner']),
     ('artemis', 'Artemis', os.path.join(RS, 'artemis.png'), ['liner', 'tanker', 'freighter']),
-    ('centaur', 'Centaur', vanilla('centaur'), ['tanker', 'freighter']),
+    ('centaur', 'Centaur', vanilla('centaur'), ['liner', 'tanker', 'freighter']),
     ('selene', 'Selene', vanilla('selene'), ['tanker', 'freighter']),
     ('stratos', 'Stratos', vanilla('starship'), BIG),
     ('hermes', 'Hermes', vanilla('hermes'), BIG),
@@ -48,6 +49,7 @@ SHIPS = [
 ]
 HUMAN = vanilla('solar_expanse_icons_18')
 FUEL = vanilla('solar_expanse_icons_5')
+METAL = vanilla('solar_expanse_icons_1')
 CUBE = vanilla('capacity')
 CUBE_COLOURS = [('white', (240, 240, 240))]   # rejected: ('green', (96, 210, 120)), ('cyan', (70, 200, 230))
 
@@ -87,6 +89,7 @@ def pad(im, p):
 def badge(role, cube_rgb):
     if role == 'liner': g = fit(load(HUMAN), GLYPH_BOX)
     elif role == 'tanker': g = fit(load(FUEL), GLYPH_BOX)
+    elif role == 'bulker': g = fit(load(METAL), GLYPH_BOX - 8)   # a full square: smaller to weigh as much as the others
     else: g = tint(fit(load(CUBE), GLYPH_BOX - 4), cube_rgb)   # the cube fills its box more than the others
     return outline(pad(g, 4), 3, NAVY + (230,))
 
@@ -107,7 +110,7 @@ def cell_draw(bd, dr, im, x, y, label):
 
 def board(colour_name, cube_rgb):
     cell = 2 * SIZE + 24; lab = 26
-    W = 150 + 4 * cell; H = 40 + len(SHIPS) * (cell + lab)
+    W = 150 + len(BIG) * cell; H = 40 + len(SHIPS) * (cell + lab)
     bd = Image.new('RGBA', (W, H), (20, 26, 36, 255)); dr = ImageDraw.Draw(bd)
     dr.text((10, 10), 'Ship variants, cargo cube %s (each icon at 2x, with a 48 px copy)' % colour_name, fill=(235, 235, 235, 255))
     for r, (key, label, path, roles) in enumerate(SHIPS):
@@ -139,7 +142,7 @@ if __name__ == '__main__':
     n = 0
     for key, label, path, roles in SHIPS:
         for role in roles:
-            if role in ('liner', 'tanker'):
+            if role in ('liner', 'tanker', 'bulker'):
                 make(path, role, None).save(os.path.join(OUT, 'variant_%s_%s.png' % (key, role))); n += 1
             elif role == 'freighter':
                 for name, rgb in CUBE_COLOURS:

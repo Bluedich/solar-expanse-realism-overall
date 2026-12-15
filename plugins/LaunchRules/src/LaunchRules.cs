@@ -172,11 +172,11 @@ namespace SolarLaunchRules
                 "speed at the surface, the mirror of the climb in SelfLaunchDv. Vanilla lands for free. Ships that " +
                 "only go to orbit, solar sails and the orbital payload container are not affected.").Value;
             string aeroShips = cfg.Bind(S, "AerobrakeShips",
-                "spacecraft_chem_large, spacecraft_chem_crewcapsule:0.99, spacecraft_chem_lander:0.99",
+                "spacecraft_chem_large, spacecraft_chem_large_liner, spacecraft_chem_large_tanker, spacecraft_chem_large_freighter, spacecraft_chem_large_bulker, spacecraft_chem_crewcapsule:0.99, spacecraft_chem_lander:0.99",
                 "Used by LandingDv. Spacecraft ids, comma-separated, that have a heat shield: an atmosphere removes " +
                 "part of their descent burn. id:share gives that ship its own largest share instead of " +
-                "AerobrakeMaxShare. Default: Stratos (lands on its engines: 0.95), and the Hestia capsule and the " +
-                "Perseus robotic lander (parachutes: 0.99, which leaves 0.08 km/s on Earth).").Value;
+                "AerobrakeMaxShare. Default: Stratos and its variants (land on their engines: 0.95), the Hestia capsule " +
+                "and the Perseus robotic lander (parachutes: 0.99, which leaves 0.08 km/s on Earth).").Value;
             AerobrakeMaxShare = cfg.Bind(S, "AerobrakeMaxShare", 0.95,
                 "Largest share of the descent burn a thick atmosphere removes (0..1), for ships listed without a " +
                 "share of their own. The rest is the landing burn: 0.95 leaves 0.4 km/s on Earth.").Value;

@@ -88,7 +88,7 @@ editing.
 | `AiCampaignLaunchers` | empty | `launcher id:payload:propellant`. The realism pack's config: `id_Rocket_RocketType4:1500:45000`. |
 | `AtmospherePayloadPenalty` | spin and rail launchers 0.05 | `launcher id:factor`. |
 | `AtmosphereReferencePressure` | 1.2 | |
-| `AerobrakeShips` | Stratos; Hestia and Perseus 0.99 | `spacecraft id` or `id:share`. |
+| `AerobrakeShips` | Stratos and its Liner, Tanker, Freighter and Bulker; Hestia and Perseus 0.99 | `spacecraft id` or `id:share`. The variants (Realistic Holds) share their base ship's heat shield. |
 | `AerobrakeMaxShare`, `AerobrakePressureScale` | 0.95, 0.0035 | |
 | `NoSurfaceBodies` | `Sun, Jupiter, Saturn, Uranus, Neptune` | |
 | `ContainerMaxOrbitalSpeed` | 0.05 km/s | 0 = vanilla. |

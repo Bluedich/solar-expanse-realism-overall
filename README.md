@@ -5,27 +5,28 @@ itself, the Workshop mods (Teddit, Planetary Resource Fix) and logs are not trac
 
 | Folder | What it is |
 |---|---|
-| `plugins/RealisticEconomy` | Plugin + Teddit data: real resource prices, real rocket prices and per-flight fees, MoneyScale (x2000), funding, purchasing power and research cost (`BUDGETS.md`), service satellites and their markets, colonist income, the world market, UI number fixes; the build rules (x4 price, materials and time, Improved Stack Assembly, Solex) and ship recipes; data: recipes, workers and build times, satellite modules, starting assets and staff (`DATA.md`) |
-| `plugins/RealisticSpacecraft` | Plugin + Teddit data: engine exhaust velocity and thrust, research bonus caps, unlock reconciliation, early creation of the new ships and research, crew mass and supplies; data: launch propellant and payloads, ship masses, tanks and cargo, new landers (Centaur, Hestia, Perseus, Artemis) and the ship research (`DATA.md`) |
-| `plugins/RealisticTechs` | Plugin + Teddit data "Realistic Techs" (formerly Starting Tech Rules / SolexOnlyReusables): reusable rockets for Solex only, techs nobody starts with, per-company changes, tech-tree prerequisites and layout, facility locks, starting assets and supplies, station rules; data: the Launch Vehicles tree, tech gating, satellite research (`DATA.md`) |
+| `plugins/ZZZ_RealisticEconomy` | Plugin + Teddit data: real resource prices, real rocket prices and per-flight fees, MoneyScale (x2000), funding, purchasing power and research cost (`BUDGETS.md`), service satellites and their markets, colonist income, the world market, UI number fixes; the build rules (x4 price, materials and time, Improved Stack Assembly, Solex) and ship recipes; data: recipes, workers and build times, satellite modules, starting assets and staff (`DATA.md`) |
+| `plugins/ZZZ_RealisticSpacecraft` | Plugin + Teddit data: engine exhaust velocity and thrust, research bonus caps, unlock reconciliation, early creation of the new ships and research, crew mass and supplies; data: launch propellant and payloads, ship masses, tanks and cargo, new landers (Centaur, Hestia, Perseus, Artemis) and the ship research (`DATA.md`) |
+| `plugins/ZZZ_RealisticTechs` | Plugin + Teddit data "Realistic Techs" (formerly Starting Tech Rules / SolexOnlyReusables): reusable rockets for Solex only, techs nobody starts with, per-company changes, tech-tree prerequisites and layout, facility locks, starting assets and supplies, station rules; data: the Launch Vehicles tree, tech gating, satellite research (`DATA.md`) |
 | `plugins/ResultOnlyContracts` | Plugin, stands alone: contracts keep only their end-result objectives; the Space Dock contract leaves the chain, First Orbit hands out a Hawk, cyclical missions from the start |
 | `plugins/LaunchRules` | Plugin, stands alone: mission-planner launch rules (our rewrite of the Launch Fix mod) |
 | `plugins/CyclicalModuleDelivery` | Plugin, stands alone: cyclical missions deliver modules |
 | `plugins/DebugAgency` | Plugin, stands alone: a test company with all research and $100B |
-| `plugins/RealisticStorage` | Plugin + Teddit data: storage limits; a location holds what its buildings and parked ships can hold, production stops when storage is full; storage buildings in three sizes (surface, orbit, station), starting storage |
+| `plugins/ZZZ_RealisticStorage` | Plugin + Teddit data: storage limits; a location holds what its buildings and parked ships can hold, production stops when storage is full; storage buildings in three sizes (surface, orbit, station), starting storage |
 | `plugins/UpkeepTooltips` | Plugin, stands alone: an "Upkeep" row in facility, module, spacecraft and launch vehicle tooltips |
+| `plugins/RealisticHolds` | Plugin + Teddit data, needs only Teddit: crew seats instead of Crew Compartments, holds per class (liquid, bulk, cargo), Liner / Tanker / Freighter / Mixed ship variants, seats from the capsule researches; the realism pack overrides its vanilla-scale values |
 | `shared/` | Source compiled into several plugins: `LeaveFix.cs` (see CLAUDE.md, "Gotchas") |
 | `config/*.cfg` | Our plugins' settings |
 | `tools/` | Helper scripts (below) |
 
-Each mod folder has its own README with the changes and the reasoning behind them.
+Each mod folder has its own README with the changes and the reasoning behind them. The realism mods' folders start with `ZZZ_` so that Teddit, which loads data folders alphabetically, applies them last.
 
 ## Building
 
 The built DLLs are not tracked. To build a plugin, run its `src\build.ps1`:
 
 ```
-powershell -ExecutionPolicy Bypass -File plugins\RealisticEconomy\src\build.ps1
+powershell -ExecutionPolicy Bypass -File plugins\ZZZ_RealisticEconomy\src\build.ps1
 ```
 
 The scripts use the .NET Framework C# compiler (C# 5) that ships with Windows. They reference the game's own
@@ -34,18 +35,22 @@ DLLs. The game locks plugin DLLs while it is running: close it before building, 
 
 ## Tools
 
-- **`tools/gen_recipes.py <dump dir> <plugins\RealisticEconomy dir> <VanillaValues.cs path>`** regenerates three
+- **`tools/gen_recipes.py <dump dir> <plugins\ZZZ_RealisticEconomy dir> <VanillaValues.cs path>`** regenerates three
   files from Teddit's dump (`plugins/3830119104/dump`):
   - `facilities.yaml` (recipes by facility type, worker counts from `WORKERS`, build times from `BUILD_DAYS`,
     mass overrides from `MASS`, then the hand-written satellite entries of its `EXTRA` block);
   - `resources.yaml` (real prices);
-  - `RealisticEconomy/src/VanillaValues.cs` (vanilla build values).
+  - `ZZZ_RealisticEconomy/src/VanillaValues.cs` (vanilla build values).
 
   It rewrites the first two files whole, so a change to them goes into the script. The dump must hold vanilla
   values of this game version. The script checks six known recipes, a module's build time and the Sparrow's
   materials (`VANILLA_CHECK`) and stops without writing anything if they differ. Realistic Economy's build
   rules multiply times and rocket materials before Teddit dumps, even on the first load: for a vanilla dump,
   launch once with `[Production] BuildTimeScale` and `BuildMaterialScale` at 1 (or without the plugin).
+- **`tools/ship_variants.py`** (no arguments) holds Realistic Holds' variant rules and values: it writes
+  `plugins/RealisticHolds/spacecraft.yaml` (vanilla scale) and the generated section of
+  `plugins/ZZZ_RealisticSpacecraft/spacecraft.yaml` (realism), and prints the `[Ships] Holds` tables (plugin default and
+  realism cfg), the existing ship IDs' values to edit by hand, the README tables and the variants' economy values.
 - **`tools/patch_economy_cfg.py <cfg path>`** writes the economy config values hard-coded in it (MoneyScale,
   and each rocket's build cost and per-flight fee). BepInEx keeps old values in an existing config when the
   defaults change.
