@@ -1,10 +1,10 @@
 {
-    "id": "local.realistic-holds",
+    "id": "bluedich.realistic-holds",
     "name": "Realistic Holds",
-    "version": "0.1.0",
-    "author": "local",
-    "description": "Liner, Tanker, Freighter and Mixed variants of the ships, with crew seats and holds per class. The data half of the Realistic Holds plugin.",
+    "version": "1.0.0",
+    "author": "Bluedich",
+    "description": "Crew seats instead of Crew Compartments, holds per class (liquid, bulk, cargo) and ship variants (Crew, Tanker, Cargo, Bulker, Mixed). The data half of the Realistic Holds plugin. The Workshop text is workshop/description.txt (tools/workshop_stage.ps1 puts it here in the published copy).",
     "workshopId": "",
-    "preview": "",
-    "tags": []
+    "preview": "preview.png",
+    "tags": ["BepInEx", "Teddit", "Spacecraft and Launch vehicles", "Mission Planning"]
 }

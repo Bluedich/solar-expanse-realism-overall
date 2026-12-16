@@ -1,0 +1,49 @@
+No more hundred thousand tonnes of fuel floating in lunar orbit with nothing to hold it. A location (a body's surface or its orbit) stores only what your buildings and parked ships there can hold.
+
+[h2]Three classes of storage[/h2]
+[list]
+[*][b]Fluids[/b]: fuel, hydrogen, oxygen, water, nitrogen, noble gas, CO2, helium-3 (tanks)
+[*][b]Bulk[/b]: metal, alloys, silicon, carbon, rare metal, glass, polymers (yards and silos)
+[*][b]Goods[/b]: electronics, supplies, consumer goods, fissiles (warehouses)
+[/list]
+Energy and people are not limited.
+
+[h2]Where the room comes from[/h2]
+[list]
+[*][b]Storage buildings[/b] in three sizes: Propellant Tank, Tank Farm and Propellant Terminal; Materials Bin, Materials Yard and Bulk Terminal; Storage Shelter, Warehouse and Logistics Centre; in orbit, Orbital Tank, Propellant Depot and Depot Complex, Cargo Rack, Cargo Hub and Freight Terminal; on stations, Stowage, Logistics and Logistics Hub Modules. The small ones are kits: build them at home, deliver them, and they set up where they land. Bigger is much cheaper per tonne.
+[*][b]Production buildings[/b] keep a buffer: a mine 100 days of its output, a factory 100 days of its products, a habitat a year of supplies for its people; launch pads, assemblies and station cores have their own stores.
+[*][b]Parked ships[/b]: their holds and propellant tanks count while they stay.
+[/list]
+Ground storage needs no research. Orbital and station storage comes with Modular Microgravity Infrastructure.
+
+[h2]A hard limit[/h2]
+[list]
+[*]Mines skip what they cannot store, and factories run only as far as their outputs fit.
+[*]Market purchases are capped at the room: you never pay for what cannot be stored.
+[*]A payload-container flight to a place without room is refused, with the reason in the button's tooltip.
+[*]A departing ship or a scrapped building whose storage is still needed asks first and lists what will be lost.
+[*]Your starting stock gets free storage buildings when the game loads, so nothing starts over capacity. Old saves are converted the same way.
+[/list]
+
+[h2]See it in the game[/h2]
+[list]
+[*]Storage bars in the location window's Resources header: fluids, bulk, goods, crew housing and battery charge. Hover one for the numbers and every source.
+[*]A "Storage" row in facility and module tooltips, a class badge on storage buildings, and each resource's class in its tooltip.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]Only the player is limited; AI companies are not touched.
+[*]Works with [b]Realistic Holds[/b]: a ship's liquid, bulk and cargo holds store only their own class.
+[*]Settings: BepInEx\config\hugos.solarexpanse.realisticstorage.cfg (classes, buffers, building capacities, the hard cap).
+[*]Removing it from a save that has storage buildings is not supported.
+[/list]
+
+[h2]Requirements[/h2]
+[list]
+[*]BepInEx 5 (Windows x64)
+[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3830119104]Teddit[/url] (the storage buildings are Teddit data)
+[/list]
+Linux / Steam Deck: install the Windows x64 BepInEx 5 build and add the launch option WINEDLLOVERRIDES="winhttp=n,b" %command%
+
+Version 1.0.0

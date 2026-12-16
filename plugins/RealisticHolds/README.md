@@ -104,8 +104,9 @@ the plugin (`[Ships] Names`, injected into the game's translations; Teddit names
   without the engine research bonuses. Each variant reads its base ship's (`GetExhaustV`, `GetThrust`): same engines
   and propellant tanks across a ship's variants.
 - **Created before a save is read** (`[Ships] TedditModFolder`), as Realistic Spacecraft does for its ships.
-- **Icons:** the base ship's picture with a role badge in the top-left corner (style "C", a bare glyph with a dark
-  outline): the crew resource's orange human for Liner, the fuel resource's purple drop for Tanker, the tooltip's
+- **Icons:** the base ship's picture with a role badge at the top middle, 36 px in a 128 px icon (style "C", a bare
+  glyph with a dark outline; the user moved it from the top-left corner and shrank it from 46 px on 2026-12-16, after
+  comparing top middle, top right and the centre on `boards/variants_positions.png`): the crew resource's orange human for Liner, the fuel resource's purple drop for Tanker, the tooltip's
   white "Cargo Capacity" cube for Freighter (the user chose white over green and cyan), the metal resource's grey ingot
   for Bulker (`solar_expanse_icons_1`); Mixed has none. This replaces
   CLAUDE.md's "draw 3 options" rule for variants only. Generator: `tools/icons/variant_badges.py`. A ship research keeps the plain picture (the user's
@@ -337,7 +338,7 @@ resources), `RealisticHolds`, `RealisticStorage` (standalone, no prefix), `ZZZ_R
 | `[General] Enabled` | true | Restart the game after changing. |
 | `[Ships] Holds` | the vanilla table (+ Realistic Spacecraft's ships) | `id: seats/liquid/bulk/cargo; ...` (tonnes; each hold a ceiling, the ship's cargo capacity caps the total). The tracked cfg holds the realism table. |
 | `[Ships] Names` | `spacecraft_chem_mid: CENTAUR CARGO` | Display names of existing ship types (`id: NAME; ...`). |
-| `[Ships] TedditModFolder` | `RealisticHolds` | This mod's Teddit folder (early creation of its variants). |
+| `[Ships] TedditModFolder` | empty | This mod's Teddit folder (early creation of its variants). Empty = the folder the DLL is in, so a Workshop install (`plugins\<item id>`) finds its `spacecraft.yaml`; `-` = off. |
 | `[Crew] PayloadPerSeat` | 1 | Tonnes of the Total payload a crew member takes in the player's planner (crew mass aside). 0 = only the crew's mass. |
 | `[Crew] HideCompartments` | true | No compartments for the player (build menu; planner of ships with seats). |
 | `[Crew] CabinDonor` | `module_crew_compartment` | Module the cabins are copied from. |
@@ -345,6 +346,18 @@ resources), `RealisticHolds`, `RealisticStorage` (standalone, no prefix), `ZZZ_R
 | `[Classes] Liquid / Bulk / Cargo` | Realistic Storage's lists | A resource in no list goes in the cargo hold. |
 | `[AI] CompartmentRoomPerSeat` | 1.1 | Tonnes per seat added to the AI's view of a ship's cargo capacity. |
 | `[AI] Blocked` | empty | Ship types the AI never builds or uses. |
+
+## Workshop
+
+Published as "Realistic Holds" by Bluedich (the user's decision, 2026-12-16), version 1.0.0, with Teddit as a
+required item. `workshop\`: the Steam text (`description.txt`, the player-facing summary of this README; keep it in
+step), screenshots and the preview (`preview.png`, chosen from `preview_A/B/C.png`; the user's brief,
+2026-12-16: the holds and variants first, the game's Crew Compartment icon crossed out in red as a small badge, not
+the headline; drawn by `tools\icons\workshop_holds.py`). `tools\workshop_stage.ps1 -Mod
+RealisticHolds` stages a clean copy (DLL, `teddit.json` with that text, `spacecraft.yaml`, `icons\`, preview) as
+`plugins\Workshop_RealisticHolds`; upload it from Teddit's mod list. A Workshop install lives in `plugins\<item id>`,
+so the plugin reads its Teddit data from its DLL's folder (`[Ships] TedditModFolder` empty). The realism pack still
+overrides it: its `ZZZ_` folders load after any numeric folder.
 
 ## Build
 

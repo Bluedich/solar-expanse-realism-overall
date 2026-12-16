@@ -237,6 +237,16 @@ replacing any, so nothing loaded before this folder can undo them. The one order
 - Starting storage: `Starting storage at EARTH (Solex): 2 x build_storage_tank_l, ... (built at once, free).`
 - When stock is deleted: `Storage: deleted at MOON (Solex): N t (water x t, ...), left without storage.`
 
+## Workshop
+
+Published as "Realistic Storage" by Bluedich (the user's decision, 2026-12-16), version 1.0.0, with Teddit as a
+required item. `workshop\`: the Steam text (`description.txt`, the player-facing summary of this README; keep it in
+step), screenshots and the preview (`preview.png`, chosen from `preview_A/B/C.png`; the user picked the storage
+bars screenshot). `tools\workshop_stage.ps1 -Mod RealisticStorage` stages a clean copy (DLL, `teddit.json` with that
+text, `facilities.yaml`, `research.yaml`, `icons\`, preview) as `plugins\Workshop_RealisticStorage`; upload it from
+Teddit's mod list. Nothing in the plugin depends on its folder's name. A Workshop install (`plugins\<item id>`)
+loads before the realism pack's `ZZZ_` folders, so Realistic Techs still replaces the storage research.
+
 ## Config (`[General]`, `[Classes]`, `[Buildings]`, `[Ships]`, `[StartStorage]`)
 
 | Key | Default | |

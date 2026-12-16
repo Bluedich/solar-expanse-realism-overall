@@ -40,9 +40,10 @@ namespace RealisticHolds
                 "crew compartments in them). Empty by default: the AI sees one general hold and needs freighters for its cargo.");
             foreach (string s in aiBlocked.Value.Split(','))
                 if (s.Trim().Length > 0) Blocked.Add(s.Trim());
-            EarlyShips.ModFolder = cfg.Bind("Ships", "TedditModFolder", "RealisticHolds",
+            EarlyShips.ModFolder = cfg.Bind("Ships", "TedditModFolder", "",
                 "Folder, under BepInEx\\plugins, of this mod's Teddit data. Its new ships (spacecraft.yaml entries with cloneFrom) are " +
-                "created just before a save is read. Empty = off.").Value;
+                "created just before a save is read. Empty = the folder this plugin's DLL is in (wherever the Workshop installs it); " +
+                "- = off.").Value;
             names = cfg.Bind("Ships", "Names", "spacecraft_chem_mid: CENTAUR CARGO",
                 "Display names of existing ship types, 'id: NAME' separated by ';' (Teddit names only the ships it creates). " +
                 "Default: the Centaur is the Cargo variant of its Crew and Tanker.");
@@ -328,8 +329,10 @@ namespace RealisticHolds
         private static bool Load()
         {
             newIds = new List<string>();
-            if (string.IsNullOrEmpty(ModFolder)) return true;
-            dir = System.IO.Path.Combine(Paths.PluginPath, ModFolder);
+            if (ModFolder == "-") return true;
+            dir = string.IsNullOrEmpty(ModFolder)
+                ? System.IO.Path.GetDirectoryName(typeof(Plugin).Assembly.Location)   // a Workshop install is plugins\<item id>
+                : System.IO.Path.Combine(Paths.PluginPath, ModFolder);
             string file = System.IO.Path.Combine(dir, "spacecraft.yaml");
             if (!System.IO.File.Exists(file)) { Plugin.Log.LogWarning("Variants: " + file + " not found."); return true; }
             Type tConfig = AccessTools.TypeByName("Teddit.PatchConfig");

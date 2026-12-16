@@ -1,10 +1,10 @@
 {
-    "id": "local.realistic-storage",
+    "id": "bluedich.realistic-storage",
     "name": "Realistic Storage",
-    "version": "0.2.0",
-    "author": "local",
-    "description": "Storage buildings in three sizes: surface tanks, yards and warehouses, orbital tanks and cargo racks, station logistics modules. The data half of the Realistic Storage plugin.",
+    "version": "1.0.0",
+    "author": "Bluedich",
+    "description": "Storage buildings in three sizes: surface tanks, yards and warehouses, orbital tanks and cargo racks, station logistics modules. The data half of the Realistic Storage plugin. The Workshop text is workshop/description.txt (tools/workshop_stage.ps1 puts it here in the published copy).",
     "workshopId": "",
-    "preview": "",
-    "tags": []
+    "preview": "preview.png",
+    "tags": ["BepInEx", "Teddit", "Facilities and modules", "Resource management", "UI"]
 }

@@ -18,7 +18,7 @@ namespace RealisticStorage
     {
         public const string Guid = "hugos.solarexpanse.realisticstorage";
         public const string Name = "Realistic Storage";
-        public const string Version = "0.1.0";
+        public const string Version = "1.0.0";
 
         internal static ManualLogSource Log;
 

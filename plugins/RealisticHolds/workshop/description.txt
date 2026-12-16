@@ -1,0 +1,40 @@
+Ships carry their crew in seats and their payload in holds, one for each kind of cargo. Every ship comes in variants built for a role: Crew, Tanker, Cargo and Bulker.
+
+[h2]Crew seats instead of Crew Compartments[/h2]
+Every crewed ship has seats. You no longer build or load Crew Compartments: plan a flight, add the ship's seats in the mission planner and set how many people fly. The seats travel with the ship, and cyclical routes keep their crew. The capsule research (Improved Capsule Construction, STO Transports) adds 25 % more seats each.
+
+[h2]Holds per class[/h2]
+A ship's payload is split into holds:
+[list]
+[*][b]Liquid hold[/b]: fuel, oxygen, water and the other fluids
+[*][b]Bulk hold[/b]: metal, alloys, silicon, carbon, glass, polymers...
+[*][b]Cargo hold[/b]: electronics, supplies, consumer goods and every module
+[/list]
+Each hold is a ceiling for its class, and the ship's [b]Total payload[/b] caps everything aboard (a crew member takes 1 t of it). The mission planner refuses a flight that does not fit and says why. Ship tooltips list the seats and the three holds.
+
+[h2]Ship variants[/h2]
+[list]
+[*][b]Crew[/b] (Liner): many seats, a cargo hold; an empty Liner carries as much cargo as a Freighter
+[*][b]Tanker[/b]: a large liquid hold (1.4 × the base payload), no crew
+[*][b]Cargo[/b] (Freighter): a cargo hold (0.9 ×) and a few seats
+[*][b]Bulker[/b]: bulk only, 1.75 × the base payload
+[*][b]Mixed[/b]: the original ship, a bit of everything
+[/list]
+Stratos, Hermes, Hecate and every far-future ship come in all five, Selene as Cargo and Tanker. Dry masses follow the equipment each hold needs, and every research that unlocks a ship unlocks its variants. Each variant has the base ship's picture with a role badge.
+
+[h2]Good to know[/h2]
+[list]
+[*]The AI keeps Crew Compartments and one general hold; only the player's ships change.
+[*]Works with [b]Realistic Storage[/b]: a parked ship's liquid, bulk and cargo holds store only their own class.
+[*]Settings: BepInEx\config\hugos.solarexpanse.realisticholds.cfg (seats and holds per ship, AI options).
+[*]Safe to add to a running game. Removing it from a save that has variant ships is not supported.
+[/list]
+
+[h2]Requirements[/h2]
+[list]
+[*]BepInEx 5 (Windows x64)
+[*][url=https://steamcommunity.com/sharedfiles/filedetails/?id=3830119104]Teddit[/url] (the variants are Teddit data)
+[/list]
+Linux / Steam Deck: install the Windows x64 BepInEx 5 build and add the launch option WINEDLLOVERRIDES="winhttp=n,b" %command%
+
+Version 1.0.0

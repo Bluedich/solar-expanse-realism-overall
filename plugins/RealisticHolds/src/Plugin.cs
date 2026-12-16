@@ -28,7 +28,7 @@ namespace RealisticHolds
     {
         public const string Guid = "hugos.solarexpanse.realisticholds";
         public const string Name = "Realistic Holds";
-        public const string Version = "0.1.0";
+        public const string Version = "1.0.0";
 
         internal static ManualLogSource Log;
 

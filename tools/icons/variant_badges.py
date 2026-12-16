@@ -1,5 +1,5 @@
-# Ship variant icons: the base ship's icon with a role badge in the top-left corner (the ships point from bottom-left
-# to top-right, so that corner is empty). The badge is a bare glyph with a dark outline, taken from the game's own
+# Ship variant icons: the base ship's icon with a role badge (POSITION; the first version had it top left, where the
+# ships, pointing from bottom-left to top-right, leave the corner empty). The badge is a bare glyph with a dark outline, taken from the game's own
 # sprites (the user's choice, "option C"):
 #   Liner     = the crew resource's human (solar_expanse_icons_18), in its own colours
 #   Tanker    = the fuel resource's drop (solar_expanse_icons_5), in its own colours
@@ -20,7 +20,10 @@ V = os.path.join(HERE, 'vanilla')
 RS = os.path.join(HERE, '..', '..', 'plugins', 'ZZZ_RealisticSpacecraft', 'icons')
 OUT = os.path.join(HERE, 'out'); BOARDS = os.path.join(HERE, 'boards')
 SIZE = 128
-GLYPH_BOX = 46      # badge glyph size in a 128 px icon
+GLYPH_BOX = 36      # badge glyph size in a 128 px icon (46 until 2026-12-16)
+# badge position: 'topleft' (the first version: that corner is empty), 'topmiddle', 'topright', 'middle'
+POSITIONS = ['topleft', 'topmiddle', 'topright', 'middle']
+POSITION = 'topmiddle'   # the user's choice, 2026-12-16
 NAVY = (22, 30, 44)
 
 def vanilla(name):
@@ -93,13 +96,23 @@ def badge(role, cube_rgb):
     else: g = tint(fit(load(CUBE), GLYPH_BOX - 4), cube_rgb)   # the cube fills its box more than the others
     return outline(pad(g, 4), 3, NAVY + (230,))
 
-def make(ship_path, role, cube_rgb):
+def badge_xy(b, position):
+    bb = b.getbbox() or (0, 0, b.width, b.height)   # place the visible badge, not its padding
+    w = bb[2] - bb[0]; h = bb[3] - bb[1]; m = 1
+    x = {'topleft': m, 'topmiddle': (SIZE - w) // 2, 'topright': SIZE - w - m - 3, 'middle': (SIZE - w) // 2}[position]
+    y = (SIZE - h) // 2 if position == 'middle' else m
+    return x - bb[0], y - bb[1]
+
+def make(ship_path, role, cube_rgb, position=None):
     im = base_icon(ship_path)
     if role == 'mixed': return im
     b = badge(role, cube_rgb)
     shadow = Image.new('RGBA', b.size, (0, 0, 0, 0)); shadow.putalpha(b.getchannel('A').point(lambda v: v * 0.45))
     shadow = shadow.filter(ImageFilter.GaussianBlur(2))
-    im.alpha_composite(shadow, (3, 4)); im.alpha_composite(b, (1, 1))
+    x, y = badge_xy(b, position or POSITION)
+    canvas = Image.new('RGBA', (SIZE + 8, SIZE + 8), (0, 0, 0, 0))   # room for the shadow, cropped below
+    canvas.alpha_composite(shadow, (x + 2 + 4, y + 3 + 4)); canvas.alpha_composite(b, (x + 4, y + 4))
+    im.alpha_composite(canvas.crop((4, 4, SIZE + 4, SIZE + 4)))
     return im
 
 def cell_draw(bd, dr, im, x, y, label):
@@ -112,7 +125,7 @@ def board(colour_name, cube_rgb):
     cell = 2 * SIZE + 24; lab = 26
     W = 150 + len(BIG) * cell; H = 40 + len(SHIPS) * (cell + lab)
     bd = Image.new('RGBA', (W, H), (20, 26, 36, 255)); dr = ImageDraw.Draw(bd)
-    dr.text((10, 10), 'Ship variants, cargo cube %s (each icon at 2x, with a 48 px copy)' % colour_name, fill=(235, 235, 235, 255))
+    dr.text((10, 10), 'Ship variants, badge %s, %d px (each icon at 2x, with a 48 px copy)' % (POSITION, GLYPH_BOX), fill=(235, 235, 235, 255))
     for r, (key, label, path, roles) in enumerate(SHIPS):
         y = 40 + r * (cell + lab)
         dr.text((10, y + cell // 2), label, fill=(235, 235, 235, 255))
@@ -137,18 +150,53 @@ def cargo_colours(keys):
             cell_draw(bd, dr, make(path, 'freighter', rgb), x, y, 'Freighter, ' + name); x += cell
     return bd
 
-if __name__ == '__main__':
-    os.makedirs(OUT, exist_ok=True); os.makedirs(BOARDS, exist_ok=True)
+def positions_board(rows):
+    # one row per (ship, role), one column per position
+    cell = 2 * SIZE + 24; lab = 26
+    W = 220 + len(POSITIONS) * cell; H = 40 + len(rows) * (cell + lab)
+    bd = Image.new('RGBA', (W, H), (20, 26, 36, 255)); dr = ImageDraw.Draw(bd)
+    dr.text((10, 10), 'Badge positions, %d px badge (each icon at 2x, with a 48 px copy)' % GLYPH_BOX, fill=(235, 235, 235, 255))
+    ships = dict((k, (l, p)) for k, l, p, r in SHIPS)
+    for r, (key, role) in enumerate(rows):
+        label, path = ships[key]; y = 40 + r * (cell + lab)
+        dr.text((10, y + cell // 2), '%s %s' % (label, role.capitalize()), fill=(235, 235, 235, 255))
+        for c, pos in enumerate(POSITIONS):
+            cell_draw(bd, dr, make(path, role, CUBE_COLOURS[0][1], pos), 220 + c * cell, y, pos)
+    return bd
+
+def write_all(out):
+    os.makedirs(out, exist_ok=True)
     n = 0
     for key, label, path, roles in SHIPS:
         for role in roles:
             if role in ('liner', 'tanker', 'bulker'):
-                make(path, role, None).save(os.path.join(OUT, 'variant_%s_%s.png' % (key, role))); n += 1
+                make(path, role, None).save(os.path.join(out, 'variant_%s_%s.png' % (key, role))); n += 1
             elif role == 'freighter':
                 for name, rgb in CUBE_COLOURS:
                     suffix = '' if len(CUBE_COLOURS) == 1 else '_' + name
-                    make(path, role, rgb).save(os.path.join(OUT, 'variant_%s_freighter%s.png' % (key, suffix))); n += 1
-    for name, rgb in CUBE_COLOURS:
-        board(name, rgb).save(os.path.join(BOARDS, 'variants_%s.png' % name))
-    cargo_colours(['hestia', 'artemis', 'stratos', 'hecate', 'zeus']).save(os.path.join(BOARDS, 'variants_cargo_colours.png'))
-    print('%d icons, %d boards' % (n, len(CUBE_COLOURS) + 1))
+                    make(path, role, rgb).save(os.path.join(out, 'variant_%s_freighter%s.png' % (key, suffix))); n += 1
+    return n
+
+if __name__ == '__main__':
+    #   python variant_badges.py              icons at POSITION in out/, boards as before
+    #   python variant_badges.py <position>   icons in out/variants_<position>/, board boards/variants_<position>.png
+    #   python variant_badges.py positions    boards/variants_positions.png: every position side by side
+    import sys
+    os.makedirs(OUT, exist_ok=True); os.makedirs(BOARDS, exist_ok=True)
+    arg = sys.argv[1] if len(sys.argv) > 1 else None
+    if arg == 'positions':
+        positions_board([('hestia', 'liner'), ('artemis', 'tanker'), ('centaur', 'freighter'), ('stratos', 'bulker'),
+                         ('hecate', 'liner'), ('zeus', 'freighter')]).save(os.path.join(BOARDS, 'variants_positions.png'))
+        print('positions board')
+    elif arg:
+        if arg not in POSITIONS: raise SystemExit('position: ' + ', '.join(POSITIONS))
+        POSITION = arg
+        n = write_all(os.path.join(OUT, 'variants_' + arg))
+        board(*CUBE_COLOURS[0]).save(os.path.join(BOARDS, 'variants_%s.png' % arg))
+        print('%d icons at %s, 1 board' % (n, arg))
+    else:
+        n = write_all(OUT)
+        for name, rgb in CUBE_COLOURS:
+            board(name, rgb).save(os.path.join(BOARDS, 'variants_%s.png' % name))
+        cargo_colours(['hestia', 'artemis', 'stratos', 'hecate', 'zeus']).save(os.path.join(BOARDS, 'variants_cargo_colours.png'))
+        print('%d icons, %d boards' % (n, len(CUBE_COLOURS) + 1))

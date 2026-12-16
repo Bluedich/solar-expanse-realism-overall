@@ -70,9 +70,11 @@ Realistic Holds, Realistic Storage and Upkeep Tooltips are published on the Stea
    "[Teddit] Workshop upload complete. ID: <id>".
 4. Game closed: `tools\workshop_stage.ps1 -Mod <Mod> -Unstage` saves the Workshop ID (dev `teddit.json`, Upkeep
    Tooltips: `workshop\workshop_id.txt`) and switches the dev copy back on.
-5. Commit the released state (that mod's files only) and tag that commit with an annotated tag
-   `<mod-name>-v<version>`, e.g. `git tag -a upkeep-tooltips-v1.0.0 -m "Upkeep Tooltips 1.0.0, Steam Workshop item 3856914934"`.
-   Push the branch and the tag (`git push origin <tag>`) only when the user asks.
+5. Without being asked (the user's standing instruction, 2026-12-16; the exception to "commit and push only when
+   asked"): commit the released state (that mod's files only), tag that commit with an annotated tag
+   `<mod-name>-v<version>`, e.g. `git tag -a upkeep-tooltips-v1.0.0 -m "Upkeep Tooltips 1.0.0, Steam Workshop item 3856914934"`,
+   and push both to GitHub: `git push origin <branch> <tag>` (fetch first; if the branch moved, push it after the
+   other session's commits, never force). Then add the release to the line below.
 
 Released so far: `upkeep-tooltips-v1.0.0` (item 3856914934, 2026-12-16).
 
@@ -292,7 +294,8 @@ look for in the logs:
 
 ## Git
 
-- Remote `origin` is the GitHub backup (`Bluedich/solar-expanse-realism-overall`). Branch off `main` for new work, and commit and push only when asked.
+- Remote `origin` is the GitHub backup (`Bluedich/solar-expanse-realism-overall`). Branch off `main` for new work, and commit and push only when asked
+  (exception: a Workshop release is committed, tagged and pushed without asking; "Workshop releases").
 - Several Claude sessions may work in this tree at once. Check `git status` and `git log` before committing,
   and stage only your own files.
 - A new top-level file or a new mod folder needs a `!` rule in `.gitignore`.
