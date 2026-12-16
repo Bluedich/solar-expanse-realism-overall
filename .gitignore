@@ -31,7 +31,7 @@ __pycache__/
 !/plugins/LaunchRules/
 !/plugins/CyclicalModuleDelivery/
 !/plugins/DebugAgency/
-!/plugins/ZZZ_RealisticStorage/
+!/plugins/RealisticStorage/
 !/plugins/UpkeepTooltips/
 !/plugins/RealisticHolds/
 

@@ -219,6 +219,14 @@ Not while a save loads, and only 150 s (real time) after (`StartGraceSeconds`): 
 the same setter, Realistic Techs feeds the Earth start supplies over the first 120 s, and Teddit adds starting
 resources a little after loading.
 
+## Folder and load order
+
+The folder is `plugins\RealisticStorage`, without the realism pack's `ZZZ_` prefix (the user's decision, 2026-12-16:
+this is a standalone mod). Teddit loads data folders alphabetically, a later one overwriting an earlier one, and the
+prefix is not needed here: `facilities.yaml` only creates new buildings, and `research.yaml` adds unlocks without
+replacing any, so nothing loaded before this folder can undo them. The one order that matters is that Realistic Techs
+(`ZZZ_RealisticTechs`) loads after it, to replace the storage research, and it does.
+
 ## Log lines (`BepInEx\LogOutput.log`)
 
 - At load: `Storage limit on for the player's company: ...`

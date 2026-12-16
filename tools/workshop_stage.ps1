@@ -29,7 +29,7 @@ $plugins = "$root\plugins"
 
 $defs = [ordered]@{
     RealisticHolds   = @{ Dev = "RealisticHolds"; Dll = "RealisticHolds.dll"; Data = @("teddit.json", "spacecraft.yaml", "icons") }
-    RealisticStorage = @{ Dev = "ZZZ_RealisticStorage"; Dll = "RealisticStorage.dll"; Data = @("teddit.json", "facilities.yaml", "research.yaml", "icons") }
+    RealisticStorage = @{ Dev = "RealisticStorage"; Dll = "RealisticStorage.dll"; Data = @("teddit.json", "facilities.yaml", "research.yaml", "icons") }
     UpkeepTooltips   = @{ Dev = "UpkeepTooltips"; Dll = "UpkeepTooltips.dll"; Data = @();
                           # No Teddit data, but a manifest so that Teddit's uploader can send it: the game's own Mods-menu
                           # upload (click a mod's row) did nothing for the user (2026-12-16).

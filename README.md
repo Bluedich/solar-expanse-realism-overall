@@ -12,14 +12,14 @@ itself, the Workshop mods (Teddit, Planetary Resource Fix) and logs are not trac
 | `plugins/LaunchRules` | Plugin, stands alone: mission-planner launch rules (our rewrite of the Launch Fix mod) |
 | `plugins/CyclicalModuleDelivery` | Plugin, stands alone: cyclical missions deliver modules |
 | `plugins/DebugAgency` | Plugin, stands alone: a test company with all research and $100B |
-| `plugins/ZZZ_RealisticStorage` | Plugin + Teddit data: storage limits; a location holds what its buildings and parked ships can hold, production stops when storage is full; storage buildings in three sizes (surface, orbit, station), starting storage |
+| `plugins/RealisticStorage` | Plugin + Teddit data: storage limits; a location holds what its buildings and parked ships can hold, production stops when storage is full; storage buildings in three sizes (surface, orbit, station), starting storage |
 | `plugins/UpkeepTooltips` | Plugin, stands alone: an "Upkeep" row in facility, module, spacecraft and launch vehicle tooltips |
 | `plugins/RealisticHolds` | Plugin + Teddit data, needs only Teddit: crew seats instead of Crew Compartments, holds per class (liquid, bulk, cargo), Liner / Tanker / Freighter / Mixed ship variants, seats from the capsule researches; the realism pack overrides its vanilla-scale values |
 | `shared/` | Source compiled into several plugins: `LeaveFix.cs` (see CLAUDE.md, "Gotchas") |
 | `config/*.cfg` | Our plugins' settings |
 | `tools/` | Helper scripts (below) |
 
-Each mod folder has its own README with the changes and the reasoning behind them. The realism mods' folders start with `ZZZ_` so that Teddit, which loads data folders alphabetically, applies them last.
+Each mod folder has its own README with the changes and the reasoning behind them. The realism mods' folders start with `ZZZ_` so that Teddit, which loads data folders alphabetically, applies them last. Realistic Storage has no prefix: it is a standalone mod that only creates new buildings, and it still loads before Realistic Techs, which replaces its storage research.
 
 ## Building
 

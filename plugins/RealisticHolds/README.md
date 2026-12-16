@@ -318,8 +318,8 @@ arrival). Vanilla's leniency stays too: no deaths aboard, short trips need no su
 Teddit loads every folder with a `teddit.json` in alphabetical order, and a later folder overwrites what an earlier
 one set; it has no load-order setting. The realism mods' folders start with `ZZZ_` (the user's decision: the heaviest
 mods load last), so this folder comes first and the realism pack overrides it: `3838423477` (Realistic-ish planetary
-resources), `RealisticHolds`, `ZZZ_RealisticEconomy`, `ZZZ_RealisticSpacecraft`, `ZZZ_RealisticStorage`,
-`ZZZ_RealisticTechs`.
+resources), `RealisticHolds`, `RealisticStorage` (standalone, no prefix), `ZZZ_RealisticEconomy`,
+`ZZZ_RealisticSpacecraft`, `ZZZ_RealisticTechs`.
 
 ## Log lines (`BepInEx\LogOutput.log`)
 
