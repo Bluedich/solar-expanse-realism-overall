@@ -6,10 +6,11 @@
 //
 //   Capacity of a location, per class: what its buildings hold (rules below plus [Buildings] Fixed), and, for any
 //   class, the cargo capacity of the company's ships parked there (their propellant tanks for fluids) (and of a ship while it unloads on landing;
-//   with Realistic Holds, a ship's liquid, bulk and cargo holds count for fluids, bulk and goods only). A
-//   ship with a planned flight (phase PlanedMission, Launch, Fly) no longer counts: it is about to leave.
-//   Room for class k = (building capacity of k - stock of k, if positive) + (ship holds - everything that
-//   overflows its class's buildings, if positive).
+//   with Realistic Holds, a ship's liquid, bulk and cargo holds count for fluids, bulk and goods only, each a ceiling,
+//   its total payload the cap on all of them). A ship with a planned flight (phase PlanedMission, Launch, Fly) no
+//   longer counts: it is about to leave.
+//   What overflows a class's own storage goes to the shared storage (any-class buildings, ship holds); how much of it
+//   fits is the cheapest cut of a small flow problem (Fit, Room, Excess, Unfit below).
 //
 //   Hard cap: an increase is cut to the room (here); a purchase is limited to the room (Purchases.cs); a payload
 //   container flight to a place without room is refused, and a flight or a scrap that takes a needed hold or
@@ -22,8 +23,9 @@
 //   electrolysis turns water into hydrogen and oxygen, all fluids, and frees as much as it fills); an orbital gas
 //   extractor stops when none of the gases it takes has room.
 //
-// The cap is off while a save loads and for [General] StartGraceSeconds after (the start save is loaded through
-// the same setter, and the Earth start supplies and Teddit's starting resources arrive in the first minutes).
+// The cap is off while a save loads, then for [General] StartGraceSeconds on a new game (the start save is loaded through
+// the same setter, and the Earth start supplies and Teddit's starting resources arrive in the first minutes) or
+// LoadGraceSeconds on a loaded save. Market purchases are limited as soon as the load is over.
 // C# 5 (see build.ps1).
 
 using System;
@@ -43,15 +45,22 @@ namespace RealisticStorage
     internal static class Storage
     {
         internal const int Fluids = 0, Bulk = 1, Goods = 2, Any = 3, NClass = 3;
+        // A capacity array: [Fluids, Bulk, Goods] buildings and ship tanks, [Any] any-class buildings and general ship holds,
+        // then [Any + mask] (mask 1..7, a set of classes) the class holds of ships with Realistic Holds: the sum over those
+        // ships of min(total payload, their holds for the classes in the mask). Every entry adds up across buildings and
+        // ships, so a ship's or a building's share can be subtracted.
+        internal const int Len = Any + 8;
+        internal static int ShipSlot(int k) { return Any + (1 << k); }
         internal static readonly string[] ClassNames = { "Fluids", "Bulk", "Goods", "Any" };
         private const double Eps = 1e-6;
         private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
         private static ConfigEntry<bool> enabled, playerOnly;
-        private static ConfigEntry<float> graceSeconds, mineDays, refineryDays, habitatDays, supplyKg;
+        private static ConfigEntry<float> graceSeconds, loadGraceSeconds, mineDays, refineryDays, habitatDays, supplyKg;
         private static ConfigEntry<string>[] classLists = new ConfigEntry<string>[NClass];
         private static ConfigEntry<string> fixedCaps, excludedShips, containerShips;
         internal static ConfigEntry<bool> deleteOverflow;
+        private static ConfigEntry<bool> rocketTanks;
 
         private static readonly Dictionary<string, int> classOfId = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, double[]> fixedOfId = new Dictionary<string, double[]>(StringComparer.OrdinalIgnoreCase);
@@ -73,8 +82,12 @@ namespace RealisticStorage
             playerOnly = cfg.Bind("General", "PlayerOnly", true,
                 "Apply the limit to the player's company only. The AI does not know about storage and would lose what it mines and buys.");
             graceSeconds = cfg.Bind("General", "StartGraceSeconds", 150f,
-                "Seconds (real time) after a save has loaded before the limit applies. The Earth start supplies (Realistic Techs) arrive " +
-                "over the first 120 s and Teddit adds starting resources a little after loading.");
+                "New games: seconds (real time) after the start save has loaded before the limit applies to what arrives in the " +
+                "stock. The Earth start supplies (Realistic Techs) arrive over the first 120 s and Teddit adds starting resources a " +
+                "little after loading. Market purchases are limited from the start.");
+            loadGraceSeconds = cfg.Bind("General", "LoadGraceSeconds", 5f,
+                "Loaded saves: seconds (real time) after loading before the limit applies. Nothing is added to a loaded save's stock, " +
+                "so this only lets the game settle.");
 
             string[] defaults = {
                 "id_resource_fuel, id_resource_hydrogen, id_resource_oxygen, id_resource_water, id_resource_nitrogen, id_resource_noblegas, id_resource_co2, id_resource_hel3",
@@ -106,6 +119,9 @@ namespace RealisticStorage
             containerShips = cfg.Bind("Ships", "Containers", "spacecraft_capsule",
                 "Spacecraft types that deliver their cargo and do not stay (the Orbital Payload Container): a flight with one is refused " +
                 "unless the destination has room for the cargo.");
+            rocketTanks = cfg.Bind("Ships", "RocketTanks", true,
+                "A launch vehicle standing at a site, available for a flight, holds its propellant load there (its type's costLaunch, " +
+                "in the class of its fuel): a pad loads the rocket from its farm. A rocket on a planned flight no longer counts.");
             deleteOverflow = cfg.Bind("General", "DeleteOverflow", true,
                 "Hard cap: stock left without storage (a ship left, a building went, a delivery the place could not hold) is deleted. " +
                 "Off: it stays, but nothing more is added there until it is used (soft cap).");
@@ -144,7 +160,7 @@ namespace RealisticStorage
 
         internal static Type[] PatchTypes()
         {
-            return new[] { typeof(SoftCapPatch), typeof(RefinePatch), typeof(MinePatch), typeof(GasPatch), typeof(LandingPatch), typeof(LoadPatch), typeof(TickPatch),
+            return new[] { typeof(SoftCapPatch), typeof(RefinePatch), typeof(MinePatch), typeof(GasPatch), typeof(LandingPatch), typeof(LoadPatch), typeof(NewGamePatch), typeof(TickPatch),
                 typeof(HardCap.PlannerPatch), typeof(HardCap.PlannerTooltipPatch), typeof(HardCap.SchedulePatch),
                 typeof(HardCap.ScrapClickPatch), typeof(HardCap.ScrapPopUpPatch), typeof(HardCap.ScrapInputPatch), typeof(HardCap.ScrapAmountPatch),
                 typeof(Purchases.FullFillPatch), typeof(Purchases.CanFullFillPatch), typeof(Purchases.DialogAmountPatch), typeof(Purchases.ConstructionBuyPatch),
@@ -158,7 +174,8 @@ namespace RealisticStorage
             Plugin.Log.LogInfo("Storage limit on" + (playerOnly.Value ? " for the player's company" : " for every company") + ": " +
                 classOfId.Count + " resources in 3 classes, " + fixedOfId.Count + " fixed building entries; mines hold " +
                 F0(mineDays.Value) + " days of output, factories " + F0(refineryDays.Value) + ", habitats " + F0(habitatDays.Value) +
-                " days of supplies. Starts " + F0(graceSeconds.Value) + " s after a save loads. " +
+                " days of supplies. Starts " + F0(graceSeconds.Value) + " s after a new game starts, " + F0(loadGraceSeconds.Value) +
+                " s after a save loads (purchases at once). " +
                 (deleteOverflow.Value ? "Hard cap: stock left without storage is deleted." : "Soft cap: stock left without storage is kept."));
         }
 
@@ -183,12 +200,36 @@ namespace RealisticStorage
             return loadingGetter != null && loadingGetter();
         }
 
+        // A new game (its start save is being or was last loaded), as opposed to a saved game. Set by the new-game hook just
+        // before the start save is read, taken by the load that follows.
+        private static float newGameAt = -1f;
+        internal static bool IsNewGame { get; private set; }
+
+        internal static void NewGameStarting() { newGameAt = UnityEngine.Time.unscaledTime; }
+
+        private static void LoadStarting()
+        {
+            IsNewGame = newGameAt >= 0f && UnityEngine.Time.unscaledTime - newGameAt < 120f;
+            newGameAt = -1f;
+        }
+
+        // Seconds after the load before the limit applies: a new game's start stock arrives over the first minutes; a
+        // loaded save only settles.
+        internal static float GraceSeconds { get { return IsNewGame ? graceSeconds.Value : Math.Max(0f, loadGraceSeconds.Value); } }
+
         // True once a save has loaded and the grace period has passed.
         internal static bool Active()
         {
             if (!enabled.Value) return false;
             if (loadingNow || Loading()) { loadedAt = -1f; return false; }
-            return loadedAt >= 0f && UnityEngine.Time.unscaledTime - loadedAt >= graceSeconds.Value;
+            return loadedAt >= 0f && UnityEngine.Time.unscaledTime - loadedAt >= GraceSeconds;
+        }
+
+        // Market purchases are limited as soon as the save has loaded, grace period or not: only the start stock is exempt,
+        // never what the player buys (it would get free starting storage).
+        internal static bool LimitsPurchases(ObjectInfoData d)
+        {
+            return d != null && ForCompany(d) && SinceLoad() >= 0f;
         }
 
         // Seconds since the current save finished loading, or -1 while loading / before the first load / when off.
@@ -284,7 +325,7 @@ namespace RealisticStorage
 
         private static double[] Compute(ObjectInfoData d)
         {
-            double[] cap = new double[NClass + 1];
+            double[] cap = new double[Len];
             Game.Company c = d.company;
             List<Facility> fac = d.ListFacility;
             if (fac != null)
@@ -293,14 +334,45 @@ namespace RealisticStorage
                     Facility f = fac[i];
                     if (f == null || f.facilityDescriptor == null) continue;
                     long q = f.Quantity;
-                    if (q <= 0) continue;
+                    // a module where it cannot work (a station module in stock on a surface, one over a station's module
+                    // limit): ValidCanAddFacility is false, the game does not run it, and it stores nothing there either
+                    if (q <= 0 || !f.ValidCanAddFacility) continue;
                     AddBuilding(cap, f.facilityDescriptor, c, q);
                 }
             List<CustomUpdate.Spacecraft> ships = d.ListSpaceCrafts;
             if (ships != null)
                 for (int i = 0; i < ships.Count; i++)
                     if (Parked(ships[i])) AddShip(cap, ships[i], c);
+            List<CustomUpdate.LaunchVehicle> rockets = Rockets(d);
+            if (rockets != null)
+                for (int i = 0; i < rockets.Count; i++) AddRocket(cap, rockets[i], c);
             return cap;
+        }
+
+        // The launch vehicles at the location (every company's; AddRocket keeps the company's own).
+        internal static List<CustomUpdate.LaunchVehicle> Rockets(ObjectInfoData d)
+        {
+            if (rocketTanks == null || !rocketTanks.Value || d == null) return null;
+            Game.Info.ObjectInfo oi = d.ObjectInfo;
+            return oi == null ? null : oi.ListLaunchVehicle;
+        }
+
+        // Available for a flight, as the game lists rockets for the planner (ObjectInfoData.GetListLaunchVehicle): not on a
+        // planned flight, and not one of the stand-in types of cyclical routes.
+        internal static bool RocketAvailable(CustomUpdate.LaunchVehicle lv, Game.Company c)
+        {
+            if (lv == null || lv.launchVehicleType == null || !ReferenceEquals(lv.company, c)) return false;
+            if (lv.launchVehicleType.ForCycleMission || lv.launchVehicleType.FakeForFacility) return false;
+            return lv.spacecraft == null || !lv.spacecraft.IsPlanMission();
+        }
+
+        // A rocket's propellant load (costLaunch), in the class of its fuel.
+        internal static void AddRocket(double[] cap, CustomUpdate.LaunchVehicle lv, Game.Company c)
+        {
+            if (!RocketAvailable(lv, c)) return;
+            int k = ClassOf(lv.launchVehicleType.FuelTypeOnStart);
+            double t = lv.launchVehicleType.costLaunch;
+            if (k >= 0 && t > 0 && !float.IsInfinity((float)t)) cap[k] += t;
         }
 
         // Parked or arriving; a ship with a planned flight is about to take its hold away.
@@ -312,34 +384,49 @@ namespace RealisticStorage
         }
 
         // A ship's storage: its hold for any class, its propellant tanks for fluids. With Realistic Holds, a ship type that
-        // has holds per class stores in each hold only its own class (liquid = fluids, bulk, cargo = goods).
+        // has holds per class stores in each hold only its own class (liquid = fluids, bulk, cargo = goods), each hold a
+        // ceiling and the total payload the cap on all of them together (the ship slots of the capacity array).
         internal static void AddShip(double[] cap, CustomUpdate.Spacecraft s, Game.Company c)
         {
-            double[] h = ClassHolds(s);
-            if (h != null) { cap[Fluids] += h[0]; cap[Bulk] += h[1]; cap[Goods] += h[2]; }
+            double[] h = ClassHolds(s, c);
+            if (h != null)
+                for (int mask = 1; mask < 8; mask++)
+                {
+                    double sum = 0;
+                    for (int k = 0; k < NClass; k++) if ((mask & (1 << k)) != 0) sum += Math.Max(0, h[k]);
+                    cap[Any + mask] += Math.Min(Math.Max(0, h[3]), sum);
+                }
             else cap[Any] += Hold(s, c);
             cap[Fluids] += Tanks(s, c);
         }
 
         private static bool holdsLookedUp;
+        private static Func<string, Game.Company, double[]> ceilingsOf;
         private static Func<string, double[]> holdsOf;
 
-        // Realistic Holds' { liquid, bulk, cargo } of the ship's type (RealisticHolds.HoldsApi.HoldsOf), or null.
-        internal static double[] ClassHolds(CustomUpdate.Spacecraft s)
+        // Realistic Holds' { liquid, bulk, cargo, total payload } of the ship's type, or null when it has one general hold.
+        // RealisticHolds.HoldsApi.Ceilings; with Realistic Holds 1.0.0, HoldsOf (a fixed split, its sum as the total).
+        internal static double[] ClassHolds(CustomUpdate.Spacecraft s, Game.Company c)
         {
             if (s == null || s.spacecraftType == null || excluded.Contains(s.spacecraftType.ID ?? "")) return null;
             if (!holdsLookedUp)
             {
                 holdsLookedUp = true;
                 Type t = AccessTools.TypeByName("RealisticHolds.HoldsApi");
-                MethodInfo m = t == null ? null : AccessTools.Method(t, "HoldsOf", new[] { typeof(string) });
-                if (m != null)
-                {
-                    holdsOf = (Func<string, double[]>)Delegate.CreateDelegate(typeof(Func<string, double[]>), m);
-                    Plugin.Log.LogInfo("Storage: Realistic Holds found; ship holds count for their own class.");
-                }
+                MethodInfo m2 = t == null ? null : AccessTools.Method(t, "Ceilings", new[] { typeof(string), typeof(Game.Company) });
+                MethodInfo m1 = t == null ? null : AccessTools.Method(t, "HoldsOf", new[] { typeof(string) });
+                if (m2 != null)
+                    ceilingsOf = (Func<string, Game.Company, double[]>)Delegate.CreateDelegate(typeof(Func<string, Game.Company, double[]>), m2);
+                else if (m1 != null)
+                    holdsOf = (Func<string, double[]>)Delegate.CreateDelegate(typeof(Func<string, double[]>), m1);
+                if (m2 != null || m1 != null)
+                    Plugin.Log.LogInfo("Storage: Realistic Holds found; ship holds count for their own class" +
+                        (m2 != null ? ", up to the ship's total payload." : " (older Realistic Holds: a fixed split of the payload)."));
             }
-            return holdsOf == null ? null : holdsOf(s.spacecraftType.ID);
+            if (ceilingsOf != null) return ceilingsOf(s.spacecraftType.ID, c);
+            if (holdsOf == null) return null;
+            double[] h = holdsOf(s.spacecraftType.ID);
+            return h == null ? null : new[] { h[0], h[1], h[2], h[0] + h[1] + h[2] };
         }
 
         internal static double Hold(CustomUpdate.Spacecraft s, Game.Company c)
@@ -398,7 +485,35 @@ namespace RealisticStorage
             }
         }
 
-        // Room for one more tonne of class k at this location, ship holds shared between classes.
+        // What overflows each class's own storage (buildings and ship tanks) goes to the shared storage: any-class
+        // buildings and general ship holds (cap[Any]), and the class holds of ships (cap[Any + mask]). How much of the
+        // overflow fits is a small flow problem (classes -> ships with a hold per class and a total payload, and -> the
+        // any-class storage); its value is the cheapest cut, over the sets X of classes:
+        //   fit = min( overflow of all classes, min over X != {} of (overflow of the classes not in X + cap[Any] + cap[Any + X]) )
+        // Without class holds this is min(overflow, cap[Any]), as before.
+        private static double[] Overflow(double[] cap, double[] stock)
+        {
+            double[] o = new double[NClass];
+            for (int k = 0; k < NClass; k++) o[k] = Math.Max(0, stock[k] - cap[k]);
+            return o;
+        }
+
+        private static double Cut(double[] cap, double[] o, int mask)
+        {
+            if (mask == 0) return o[0] + o[1] + o[2];
+            double c = cap[Any] + cap[Any + mask];
+            for (int k = 0; k < NClass; k++) if ((mask & (1 << k)) == 0) c += o[k];
+            return c;
+        }
+
+        private static double Fit(double[] cap, double[] o)
+        {
+            double f = Cut(cap, o, 0);
+            for (int mask = 1; mask < 8; mask++) f = Math.Min(f, Cut(cap, o, mask));
+            return f;
+        }
+
+        // Room for more of class k at this location: its own storage, then what the shared storage still takes of it.
         internal static double Room(ObjectInfoData d, int k)
         {
             return Room(Capacity(d), Stock(d), k);
@@ -406,17 +521,55 @@ namespace RealisticStorage
 
         internal static double Room(double[] cap, double[] stock, int k)
         {
-            double overflow = 0;
-            for (int i = 0; i < NClass; i++) overflow += Math.Max(0, stock[i] - cap[i]);
-            return Math.Max(0, cap[k] - stock[k]) + Math.Max(0, cap[Any] - overflow);
+            double[] o = Overflow(cap, stock);
+            // Adding x of class k raises every cut without k by x: the fit follows while x <= (cheapest cut with k) - (cheapest without).
+            double with = double.MaxValue, without = double.MaxValue;
+            for (int mask = 0; mask < 8; mask++)
+            {
+                double c = Cut(cap, o, mask);
+                if ((mask & (1 << k)) != 0) with = Math.Min(with, c); else without = Math.Min(without, c);
+            }
+            return Math.Max(0, cap[k] - stock[k]) + Math.Max(0, with - without);
         }
 
-        // Stock that nothing at the location can hold: what overflows its class's buildings, less the ship holds.
+        // Stock that nothing at the location can hold.
         internal static double Excess(double[] cap, double[] stock)
         {
-            double overflow = 0;
-            for (int i = 0; i < NClass; i++) overflow += Math.Max(0, stock[i] - cap[i]);
-            return Math.Max(0, overflow - cap[Any]);
+            double[] o = Overflow(cap, stock);
+            return Math.Max(0, o[0] + o[1] + o[2] - Fit(cap, o));
+        }
+
+        // Which classes `amount` t of the excess are in: the tonnes of each class whose removal lowers the excess one for one
+        // (a class that the shared storage still holds is left alone). Used for the deletion, its warnings and starting storage.
+        internal static double[] Unfit(double[] cap, double[] stock, double amount)
+        {
+            double[] o = Overflow(cap, stock);
+            double[] take = new double[NClass];
+            double left = amount;
+            for (int pass = 0; pass < 12 && left > 1e-9; pass++)
+            {
+                // Removing x of class k lowers the excess by exactly x while x <= (cheapest cut without k) - (cheapest cut
+                // with k). One class per pass (the one with the most such stock), then the cuts are worked out again.
+                int best = -1;
+                double bestX = 0;
+                for (int k = 0; k < NClass; k++)
+                {
+                    if (o[k] <= 1e-9) continue;
+                    double with = double.MaxValue, without = double.MaxValue;
+                    for (int mask = 0; mask < 8; mask++)
+                    {
+                        double c = Cut(cap, o, mask);
+                        if ((mask & (1 << k)) != 0) with = Math.Min(with, c); else without = Math.Min(without, c);
+                    }
+                    double x = Math.Min(o[k], Math.Max(0, without - with));
+                    if (x > bestX + 1e-9) { bestX = x; best = k; }
+                }
+                if (best < 0) break;
+                double step = Math.Min(left, bestX);
+                take[best] += step; o[best] -= step;
+                left -= step;
+            }
+            return take;
         }
 
         // ---------------------------------------------------------------- reporting
@@ -485,11 +638,15 @@ namespace RealisticStorage
                     ObjectInfoData d = oi.GetObjectInfoData(player);
                     if (d == null) continue;
                     double[] cap = Capacity(d), s = Stock(d);
-                    if (s[0] + s[1] + s[2] + cap[0] + cap[1] + cap[2] + cap[Any] <= 0) continue;
+                    if (s[0] + s[1] + s[2] + cap[0] + cap[1] + cap[2] + cap[Any] + cap[Any + 7] <= 0) continue;
                     StringBuilder b = new StringBuilder("Storage at " + Where(d) + ":");
                     for (int k = 0; k < NClass; k++)
                         b.Append(" " + ClassNames[k] + " " + F0(s[k]) + " / " + F0(cap[k]) + " t,");
-                    b.Append(" ship holds and any-class " + F0(cap[Any]) + " t.");
+                    b.Append(" any-class storage and general ship holds " + F0(cap[Any]) + " t");
+                    if (cap[Any + 7] > 0)
+                        b.Append(", ship class holds " + F0(cap[Any + 7]) + " t (fluids " + F0(cap[ShipSlot(Fluids)]) + ", bulk " +
+                            F0(cap[ShipSlot(Bulk)]) + ", goods " + F0(cap[ShipSlot(Goods)]) + ")");
+                    b.Append(".");
                     bool over = false;
                     for (int k = 0; k < NClass; k++) if (Room(cap, s, k) <= Eps && s[k] > 0) over = true;
                     if (over) b.Append(" FULL: nothing more is added until stock goes down" +
@@ -673,8 +830,15 @@ namespace RealisticStorage
                 return AccessTools.Method(AccessTools.TypeByName("Manager.LoadSaveManager"), "ExtractAllFromSaveData");
             }
 
-            private static void Prefix() { loadingNow = true; loadedAt = -1f; capCache.Clear(); Landing = null; HardCap.Reset(); }
+            private static void Prefix() { LoadStarting(); loadingNow = true; loadedAt = -1f; capCache.Clear(); Landing = null; HardCap.Reset(); StartStorage.Reset(); }
             private static Exception Finalizer(Exception __exception) { loadingNow = false; loadedAt = -1f; return __exception; }
+        }
+
+        // A new game: the game edits the chosen start save, then loads it (the same hook Realistic Techs uses).
+        [HarmonyPatch(typeof(Manager.GameManager), "EndGameToStartLoadFromFileAndModifySaveGameData")]
+        internal static class NewGamePatch
+        {
+            private static void Prefix() { NewGameStarting(); }
         }
 
         [HarmonyPatch(typeof(Manager.ObjectInfoManager), "Update")]

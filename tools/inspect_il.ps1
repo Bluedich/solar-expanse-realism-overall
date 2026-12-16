@@ -5,7 +5,7 @@ param(
     [string]$MethodName = "",
     [string]$Assembly = ""          # other DLL to read (default: the game's Assembly-CSharp.dll)
 )
-$game = "C:\Program Files (x86)\Steam\steamapps\common\Solar Expanse"
+$game = (Resolve-Path "$PSScriptRoot\..\..").Path   # tools\ -> BepInEx\ -> the game folder
 [void][System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes("$game\BepInEx\core\Mono.Cecil.dll"))
 if (-not $Assembly) { $Assembly = "$game\Solar Expanse_Data\Managed\Assembly-CSharp.dll" }
 $asm = [Mono.Cecil.AssemblyDefinition]::ReadAssembly($Assembly)

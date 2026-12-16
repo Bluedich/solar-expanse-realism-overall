@@ -261,7 +261,9 @@ namespace RealisticHolds
             {
                 Facility f;
                 long q = have.TryGetValue(kv.Key, out f) && f != null ? f.Quantity : 0;
-                if (q < kv.Value) d.AddFacility(kv.Key, true, (int)(kv.Value - q), true, null);
+                // One at a time: with a count above 1 and no stack yet, the game builds only the first unit and queues the
+                // rest as construction, which needs Construction Equipment there (a cabin copies the compartment's rule).
+                for (long i = q; i < kv.Value; i++) d.AddFacility(kv.Key, true, 1, true, null);
             }
             foreach (KeyValuePair<SpaceModuleDescriptor, Facility> kv in have)
             {

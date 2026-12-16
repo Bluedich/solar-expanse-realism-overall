@@ -1,7 +1,9 @@
 # Realistic Storage
 
-BepInEx plugin and Teddit data. The plugin runs with the game alone; the storage buildings need Teddit, the research
-that unlocks them is in Realistic Techs (`research.yaml`), and their prices assume Realistic Economy. In vanilla a company can pile up any amount of any
+BepInEx plugin and Teddit data. The plugin runs with the game alone; the storage buildings need Teddit. The research
+that unlocks the orbital and station ones is this folder's `research.yaml` (all on Modular Microgravity Infrastructure),
+which Realistic Techs replaces with its own split when installed. Their prices are in vanilla units, so they make
+sense with or without Realistic Economy. In vanilla a company can pile up any amount of any
 resource anywhere: a hundred thousand tonnes of fuel in lunar orbit with nothing there to hold it. Here a
 location (a body's surface or its orbit) holds only what the company's buildings there and its parked ships'
 holds can hold.
@@ -43,19 +45,37 @@ Per class, at each location, for the company:
     200 t of goods (materials stores at the line), a station core 200 t of any class (its own stowage), the
     orbital gas extractor 10 t of fluids (100 days of its 0.1 t/day).
 - **Storage buildings** (`facilities.yaml`, below), by `[Buildings] Fixed`.
+- **Rockets** (`[Ships] RocketTanks`, 2026-12-16, the user's request): a launch vehicle standing at a site and available
+  for a flight (as the planner lists them: not on a planned flight) holds its propellant load there, its type's
+  `costLaunch`, in the class of its fuel. A pad loads the rocket from its farm on launch day, so built rockets carry
+  the propellant for their own launches: with the realism pack an Eagle at Earth holds 4,600 t, a Falcon 520 t, so
+  the 3,000 t launch pad alone no longer blocks the first Eagle launch (cyclical launches never buy fuel, and
+  purchases are limited to the room). A rocket on a planned flight no longer counts; its propellant left the stock
+  when the flight was scheduled. A reusable rocket counts again once it is back.
+- Only a building or module that works where it is counts: a module the game does not run there
+  (`Facility.ValidCanAddFacility` false: a station module in stock on a surface, a mining or refinery module waiting at
+  Earth for a flight, a module over a station's limit) stores nothing there either (fixed 2026-12-16: a Logistics Hub
+  Module waiting at Earth added 500 t). Its tooltip row says "where it can work (none here)".
 - **Ships**: the cargo hold of every company ship parked there, for any class, and its propellant tanks, for
   fluids (a parked ship's tanks hold the location's propellant until it leaves). A landing ship's hold and tanks
   count while it unloads, so a delivery always fits: the cargo stays in the hold. A ship with a planned flight
   (scheduled, launching, flying) no longer counts: it is about to take its hold and tanks away. Not counted: the Orbital
   Payload Container and the game's test ships, which list 999,999 t (`[Ships] Excluded`).
   **With Realistic Holds** (`plugins\RealisticHolds`), a ship type that has holds per class stores in each only its
-  own class: its liquid hold fluids, its bulk hold bulk, its cargo hold goods (read from that plugin's
-  `RealisticHolds.HoldsApi.HoldsOf`; the log says "Realistic Holds found"). Types it does not list keep one hold for
-  any class. The departure and scrap confirmations count the same per-class holds.
+  own class: its liquid hold fluids, its bulk hold bulk, its cargo hold goods, each hold a ceiling and the ship's total
+  payload the cap on all of them together, as in flight (read from that plugin's `RealisticHolds.HoldsApi.Ceilings`; the
+  log says "Realistic Holds found"). A parked Stratos Freighter (bulk 150, cargo 135, total 150) holds 150 t of bulk, or
+  135 t of goods, or any mix up to 150 t. Types it does not list keep one hold for any class. The departure and scrap
+  confirmations count the same holds. (1.0.0 read a fixed split of each ship's payload, liquid then cargo then bulk, so
+  a Freighter stored only 15 t of bulk and a delivery of 150 t of steel lost 135 t on landing; fixed 2026-12-16.)
 
-Room for class k = (building capacity for k − stock of k, if positive) + (ship holds − everything that
-overflows its own class's buildings, if positive). Ship holds are shared by all classes (without Realistic Holds;
-with it, per class as above).
+Each class first fills its own storage: its buildings (and, for fluids, ship tanks). What overflows goes to the shared
+storage: any-class buildings, general ship holds and the class holds of ships. How much of the overflow fits is a small
+flow problem (each class to the ships that have a hold for it, each ship up to its total payload, or to any-class
+storage); its value is the cheapest cut over the sets of classes, `src/Storage.cs` (`Fit`, `Room`, `Excess`). Without
+class holds it is simply min(overflow, any-class storage), the 1.0.0 rule. Room for class k = its own free storage + how
+much more of k the shared storage still takes. When stock must be deleted, it comes from the classes nothing holds any
+more (`Unfit`): stock a ship still holds is never deleted for another class's overflow.
 
 ## Hard cap
 
@@ -81,7 +101,18 @@ increases, was tried first and dropped). Four layers:
      tooltip.
    - a flight whose departing ships' holds or tanks hold part of what stays at the start asks for confirmation:
      clicking Schedule opens a Yes/No pop-up listing the resources that will be deleted. The check counts the cargo
-     and the propellant the flight takes. Yes schedules the flight, and layer 4 deletes them.
+     and the propellant the flight takes, and, when the ship leaves from the ground, the rocket's propellant and its
+     tanks (both leave with it when the flight is scheduled). Yes schedules the flight, and layer 4 deletes them.
+   - a **cyclical route** plans each leg by code, with no one to confirm. When a leg's departure would leave stock
+     without storage where the ship is (typically a delivery it has just unloaded at a base without storage), the
+     leg is not scheduled: the route is paused (the game's own Pause, the play/pause button of the route in the
+     missions window) and the game's cyclical-route notification says where, what would be deleted and what to do;
+     clicking it opens the route. Building storage there or parking another ship lets the route resume with nothing
+     lost. Resuming it without storage is the player's choice to fly anyway: that departure goes, and layer 4
+     deletes the stock (the user's decision, 2026-12-16: pause the route before the ship leaves, with a clear
+     notification). The check runs in `PMTabSchedule.OnClickScheduleButton`, the call that schedules code-made
+     flights too: skipping it is the game's own "cannot plan" outcome. After a reload, a route this plugin paused
+     is held once more when resumed (the plugin does not save which routes it paused).
    - scrapping a building or a parked ship whose storage is needed: the game's own scrap confirmation lists the
      resources that will be deleted (for a stack, its "how many" dialog, updated with each amount typed). Yes
      scraps, and layer 4 deletes them.
@@ -90,12 +121,14 @@ increases, was tried first and dropped). Four layers:
    The list uses the same rule as the deletion, so it names what layer 4 takes.
 4. **Whatever still ends up without storage is deleted.** Once a second, at each of the player's locations, the
    stock nothing can hold (the excess) may only go down. A rise, seen on two checks in a row, is deleted from the
-   classes that overflow, in proportion to each resource's stock, and logged (no pop-up). Cases: a
-   ship left on a cyclical flight or on a flight planned when its hold was not needed yet; a ship unloaded and
-   left again; several buildings were scrapped in one go. `[General] DeleteOverflow = false` keeps such stock
-   instead (soft cap: nothing more is added until it is used).
+   classes nothing holds any more, in proportion to each resource's stock within its class, and logged. When the
+   player was not warned about it at that place in the last 20 s (a confirmation, a scrap dialog, a resumed route), a
+   pop-up titled "Storage" lists what was deleted (merged, at most one every 10 s). Cases: a ship with a flight
+   planned when its hold was not needed yet; several buildings scrapped in one go; a ship destroyed.
+   `[General] DeleteOverflow = false` keeps such stock instead (soft cap: nothing more is added until it is used);
+   cyclical routes are then not paused either.
 
-Starting storage (below) covers what overflows before the limit starts, so nothing starts over capacity.
+Starting storage (below) covers what overflows at the start of a new game, so nothing starts over capacity.
 
 ## Storage buildings
 
@@ -166,7 +199,7 @@ and its class had to be worked out.
   storage and what the other classes' overflow leaves of the shared any-class storage (`Storage.Room`); crew is
   people living there / housing, as the game counts them (`GetPopulationHabitats`: crews aboard parked ships not
   counted; each enabled habitat's places x the housing bonus x its power share). Hovering a bar opens a panel: the
-  numbers, what has no storage (orange), then every source (a building stack per row, each parked ship), each with
+  numbers, what has no storage (orange), then every source (a building stack per row, each parked ship and its hold, each rocket's tanks), each with
   a thin bar for its share of the total; for fluids, bulk and goods a second list, "Shared (any class)", gives the shared any-class storage.
   The panel is built from plain UI images (the game's tooltip is text only and cannot draw bars), on its own canvas
   sorted above the window (parts of the window have their own canvases and drew over it). Only for the
@@ -186,14 +219,19 @@ and its class had to be worked out.
 
 ## Starting storage
 
-A few seconds after a load (`DelaySeconds`, 5 s), any stock the company's buildings and ships cannot hold gets
+A few seconds after a new game starts (`DelaySeconds`, 5 s), any stock the company's buildings and ships cannot hold gets
 storage buildings, topped up every 5 s until the limit starts (the starting resources and the Earth start supplies
 arrive in the first minutes); the player sees them from the start. They are already built and free: as many full large buildings as the stock fills, then the smallest single one
 that holds the rest (few, large buildings), 10 % on top (`[StartStorage]`). The
 family is the first one the location allows (`Families`): surface buildings on a body, orbital ones in an orbit,
 station modules on a station. Measured, not configured, so it follows the start saves, Teddit's starting resources
-and the Earth start supplies as they are (the user's decision: no exception for Earth). An old save is converted
-the same way. In play overflow never lasts (it is deleted), so later loads add nothing.
+and the Earth start supplies as they are (the user's decision: no exception for Earth). A save from before
+this mod (the player has no storage building anywhere) is converted the same way, once, when the limit starts. Any other
+loaded save gets nothing, whatever overflows (fixed 2026-12-16: 1.0.0 covered every load, and the limit was off for
+150 s after each one, purchases included, so buying on the market right after a load and waiting gave free storage
+buildings, and selling the goods back kept them; with `DeleteOverflow` off, overflow also earned free storage on every
+load). A new game is recognised by the game's new-game hook (`GameManager.EndGameToStartLoadFromFileAndModifySaveGameData`,
+the one Realistic Techs uses); Teddit adds its starting resources on new games only.
 
 ## Production stop
 
@@ -215,9 +253,42 @@ not know about storage: it would buy and mine into full storage and lose the exc
 
 ## When it applies
 
-Not while a save loads, and only 150 s (real time) after (`StartGraceSeconds`): the start save is loaded through
-the same setter, Realistic Techs feeds the Earth start supplies over the first 120 s, and Teddit adds starting
-resources a little after loading.
+Not while a save loads. After a new game's start save: 150 s (real time, `StartGraceSeconds`), since the start save is
+loaded through the same setter, Realistic Techs feeds the Earth start supplies over the first 120 s, and Teddit adds
+starting resources a little after loading. After any other load: 5 s (`LoadGraceSeconds`); nothing is added to a
+loaded save's stock. Market purchases are limited as soon as the load is over, grace period or not (only the start stock
+is exempt, never what the player buys).
+
+## Current issues
+
+Open points from the review of 2026-12-16, not decided yet:
+
+- **The Orbital Tank kit may not reach lunar orbit before Stratos** (an estimate, to check in game): it weighs 8 t,
+  more than a Centaur's cargo hold (4 t) or a Selene's (5 t), and an Artemis Freighter (20 t hold) with it aboard has
+  about 3.6 km/s against the ~3.9 km/s from low Earth orbit to lunar orbit. So before Stratos an agency can store
+  fluids in low Earth orbit but perhaps not where Artemis refuels. A smaller kit (50 t, 4 t) would fit a Centaur.
+- **Parked ships beat orbital storage buildings per tonne.** Realism pack: a parked Stratos Tanker holds 1,410 t of
+  fluids (1,200 t of tanks and its 210 t hold) for $153M at Solex's price (about $108k/t; about $430k/t at agency
+  prices), against $1.15M/t for the Orbital Tank kit, $400k/t for the Propellant Depot and $240k/t for the Depot
+  Complex. Before Stratos the kits are the agencies' best option (a parked Centaur Tanker is about $4.6M/t). Vanilla:
+  a Stratos (about $84k of materials, 1,000 t of tanks and 100 t of holds) is about $76/t, against $575/t for the kit,
+  $199/t for the Depot and $119/t for the Depot Complex; even an Iris (about $270/t) beats the kit. Realistic (a
+  propellant depot is a parked Starship), but it makes the small and medium orbital storage mostly decorative.
+- **Vanilla: habitats are large goods stores.** `[Buildings] SupplyKgPerPersonDay` defaults to the realism figure, 10 kg
+  a person a day; vanilla people eat 0.45 kg. Without the realism pack a habitat stores 22 years of supplies (365 t for
+  100 people), so goods are hardly limited wherever people live. A fix: default 0.45, with the tracked realism cfg at 10.
+- **Vanilla: long build times.** The large buildings take 540-1,095 days, the mediums 120-540; vanilla facilities take
+  50-300 days (800 for its biggest plants).
+- **Vanilla money:** the storage buildings cost money as well as materials ($3k-$1.2M at vanilla prices), while vanilla
+  facilities cost materials only. Small against vanilla budgets; materials (alloy for the orbital ones) and build
+  times are the real brake.
+- **The crew bar** counts a habitat only when crew capacity is its only ability (`==`), while the storage rules test
+  the flag (`&`); a habitat with another ability too would be missing from the crew bar.
+- **After a reload**, a cyclical route this plugin paused is held once more when resumed (it does not save which routes
+  it paused).
+- **Not tested in game yet:** the hold model with Realistic Holds, starting storage on new games only, the purchase
+  limit during the grace period, the cyclical-route pause and its notification, the deletion pop-up, modules that do
+  not work where they sit, rocket tanks.
 
 ## Folder and load order
 
@@ -253,13 +324,15 @@ loads before the realism pack's `ZZZ_` folders, so Realistic Techs still replace
 |---|---|---|
 | `Enabled` | true | |
 | `PlayerOnly` | true | |
-| `StartGraceSeconds` | 150 | |
+| `StartGraceSeconds` | 150 | new games |
+| `LoadGraceSeconds` | 5 | loaded saves |
 | `DeleteOverflow` | true | false = soft cap |
 | `Fluids`, `Bulk`, `Goods` | see Classes | resource IDs |
 | `MineBufferDays`, `RefineryBufferDays` | 100, 100 | |
 | `HabitatSupplyDays`, `SupplyKgPerPersonDay` | 365, 10 | |
 | `Fixed` | see Capacity and Storage buildings | `id: Class t, Class t; id: ...`, classes Fluids, Bulk, Goods, Any |
 | `Excluded` | container, test ships | spacecraft type IDs |
+| `RocketTanks` | true | available launch vehicles hold their propellant load |
 | `Containers` | `spacecraft_capsule` | ships that deliver and do not stay |
 | `[StartStorage] Enabled`, `Margin`, `DelaySeconds` | true, 0.1, 5 | |
 | `[StartStorage] Families` | the storage buildings | per class, families tried in order, largest first |

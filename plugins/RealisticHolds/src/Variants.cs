@@ -242,8 +242,8 @@ namespace RealisticHolds
         {
             float pct = Holds.SeatBonusOf(__instance.ID);
             if (!(pct > 0)) return;
-            string line = "Crew seats on every crewed ship +" + pct.ToString("0.#") + " % (rounded down), and their life-support tanks as much. " +
-                "Crew Compartments are for AI companies only.";
+            string line = "Crew seats on every crewed ship +" + pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) +
+                " % (rounded down), and their life-support tanks by as much.";
             if (__result == null || !__result.Contains(line)) __result = (__result ?? "") + "\n\n" + line;
         }
     }
@@ -286,7 +286,7 @@ namespace RealisticHolds
                 if (pct > 0)
                 {
                     text += Pre + "Crew seats on every crewed ship +" + pct.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) +
-                        " % (rounded down), life-support tanks as much" + Post + Environment.NewLine;
+                        " % (rounded down), life-support tanks by as much" + Post + Environment.NewLine;
                     changed = true;
                 }
                 if (!changed) return;

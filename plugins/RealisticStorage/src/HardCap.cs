@@ -40,18 +40,23 @@ namespace RealisticStorage
         private static FieldInfo playerDatasField;
         private static bool playerDatasLookedUp;
 
-        internal static void Reset() { baseline.Clear(); pending.Clear(); lastParam = null; lastReason = null; }
+        internal static void Reset()
+        {
+            baseline.Clear(); pending.Clear(); lastParam = null; lastReason = null;
+            Cyclical.Reset(); warnedAt.Clear(); untold.Clear();
+        }
 
         internal static void Tick(float now)
         {
             if (now < nextCheck) return;
             nextCheck = now + 1f;
+            TellDeletions(now);
             if (!Storage.Active())
             {
                 baseline.Clear(); pending.Clear();
-                // before the limit starts: starting storage, placed early and topped up as starting stock arrives
+                // a new game, before the limit starts: starting storage, placed early and topped up as the start stock arrives
                 float since = Storage.SinceLoad();
-                if (since >= StartStorage.delay.Value && now >= nextEarly)
+                if (Storage.IsNewGame && since >= StartStorage.delay.Value && now >= nextEarly)
                 {
                     nextEarly = now + 5f;
                     List<ObjectInfoData> early = PlayerDatas();
@@ -70,8 +75,11 @@ namespace RealisticStorage
                 double b;
                 if (!baseline.TryGetValue(d, out b))
                 {
-                    // first check after a load: starting storage for whatever overflows, then the baseline
-                    if (StartStorage.Cover(d)) { cap = Storage.Capacity(d); e = Storage.Excess(cap, s); }
+                    // first check after a load: for a new game or a save from before this mod, starting storage for whatever
+                    // overflows (once Teddit has created the buildings), then the baseline. Any other save gets nothing.
+                    if (StartStorage.Covers(Storage.SinceLoad()) == StartStorage.CoverState.Wait) continue;
+                    if (StartStorage.Covers(Storage.SinceLoad()) == StartStorage.CoverState.Yes && StartStorage.Cover(d))
+                    { cap = Storage.Capacity(d); e = Storage.Excess(cap, s); }
                     baseline[d] = e;
                     continue;
                 }
@@ -81,30 +89,30 @@ namespace RealisticStorage
                 // location's list for a moment while it lands or changes phase
                 if (pending.Add(d)) continue;
                 pending.Remove(d);
-                Delete(d, cap, s, e - b);
+                string line = Delete(d, cap, s, e - b);
+                if (line != null && !RecentlyWarned(d)) untold.Add(line);
             }
         }
 
-        // What deleting `amount` t takes from each stockpile row: the classes that overflow their buildings (capacity
-        // `cap`), in proportion to each resource's stock. The confirmation pop-ups show this list before the action;
-        // the backstop deletes it with the same rule after.
+        // What deleting `amount` t takes from each stockpile row: from the classes nothing can hold any more (with capacity
+        // `cap`; Storage.Unfit), in proportion to each resource's stock within its class. The confirmation pop-ups show this
+        // list before the action; the backstop deletes it with the same rule after.
         private static List<KeyValuePair<RowResourcesData, double>> Plan(ObjectInfoData d, double[] cap, double[] s, double amount)
         {
             List<KeyValuePair<RowResourcesData, double>> cuts = new List<KeyValuePair<RowResourcesData, double>>();
-            double[] over = new double[Storage.NClass];
-            double total = 0;
-            for (int k = 0; k < Storage.NClass; k++) { over[k] = Math.Max(0, s[k] - cap[k]); total += over[k]; }
-            if (total <= 0 || amount <= 0) return cuts;
+            if (amount <= 0) return cuts;
+            double[] take = Storage.Unfit(cap, s, amount);
+            if (take[0] + take[1] + take[2] <= 0) return cuts;
             List<RowResourcesData> rows = Storage.Rows(d);
             if (rows == null) return cuts;
             for (int i = 0; i < rows.Count; i++)
             {
                 RowResourcesData r = rows[i];
                 int k = r == null ? -1 : Storage.ClassOf(r.ResourcesType);
-                if (k < 0 || over[k] <= 0 || s[k] <= 0) continue;
+                if (k < 0 || take[k] <= 0 || s[k] <= 0) continue;
                 double v = r.Value;
                 if (!(v > 0) || double.IsInfinity(v)) continue;
-                double cut = Math.Min(v, Math.Min(amount, total) * over[k] / total * v / s[k]);
+                double cut = Math.Min(v, take[k] * v / s[k]);
                 if (cut > 0) cuts.Add(new KeyValuePair<RowResourcesData, double>(r, cut));
             }
             return cuts;
@@ -143,7 +151,8 @@ namespace RealisticStorage
             if (done <= 0) return null;
             string line = Storage.Where(d) + ": " + Storage.F1(done) + " t (" + Describe(cuts, false) + ")";
             Plugin.Log.LogInfo("Storage: deleted at " + line + ", left without storage.");
-            return line;
+            Game.Info.ObjectInfo oi = d.ObjectInfo;
+            return (oi == null ? "?" : oi.TrueObjectName) + ": " + Describe(cuts, true);
         }
 
         // The warning for an action that takes capacity `cap` -> `cap1` (and stock `s` -> `s1`) at d: what will be
@@ -169,7 +178,7 @@ namespace RealisticStorage
             ui.ShowPopUP(text, onYes, () => { }, true, true, true, false, true, "", null, false, "", "BTN.YESText", "BTN.NOText", "BTN.YESText");
         }
 
-        private static List<ObjectInfoData> PlayerDatas()
+        internal static List<ObjectInfoData> PlayerDatas()
         {
             if (!playerDatasLookedUp)
             {
@@ -216,6 +225,14 @@ namespace RealisticStorage
             return ships;
         }
 
+        private static List<CustomUpdate.ILaunchVehicleInfo> Rockets(PMMissionParameter p)
+        {
+            List<CustomUpdate.ILaunchVehicleInfo> l = new List<CustomUpdate.ILaunchVehicleInfo>();
+            if (p.LVList != null) foreach (CustomUpdate.ILaunchVehicleInfo x in p.LVList) if (x != null && !l.Contains(x)) l.Add(x);
+            if (l.Count == 0 && p.LV != null) l.Add(p.LV);
+            return l;
+        }
+
         private static bool PlayerFlight(PMMissionParameter p)
         {
             if (p == null || !Storage.Active()) return false;
@@ -223,32 +240,59 @@ namespace RealisticStorage
             return c != null && c.IsPlayer;
         }
 
-        // Start of a flight: the departing ships' holds and tanks go, the cargo and the propellant go with them.
-        // The warning for the confirmation pop-up, or null when what stays still fits.
-        internal static string DepartureWarning(PMMissionParameter p)
+        // Start of a flight: the departing ships' holds and tanks go; the cargo, the ship's propellant and, for a launch
+        // from the ground, the rocket's propellant leave the stock (all taken when the flight is scheduled). False when no
+        // departing ship holds anything there. cap/s0: now; cap1/s1: after scheduling.
+        private static bool Departure(PMMissionParameter p, out ObjectInfoData start, out double[] cap, out double[] s0,
+            out double[] cap1, out double[] s1)
         {
-            if (!PlayerFlight(p)) return null;
+            start = null; cap = s0 = cap1 = s1 = null;
+            if (!PlayerFlight(p)) return false;
             Game.Company c = p.FlyCompany;
-            ObjectInfoData start = p.StartData;
-            if (!Storage.Applies(start) || start.ListSpaceCrafts == null) return null;
-            double[] gone = new double[Storage.NClass + 1];   // the departing ships' storage per class
+            start = p.StartData;
+            if (!Storage.Applies(start) || start.ListSpaceCrafts == null) return false;
+            double[] gone = new double[Storage.Len];   // the departing ships' storage per class
             foreach (ISpacecraftInfo sc in Ships(p))
             {
                 CustomUpdate.Spacecraft s = sc as CustomUpdate.Spacecraft;
                 if (s != null && start.ListSpaceCrafts.Contains(s) && Storage.Parked(s)) Storage.AddShip(gone, s, c);
             }
+            // the rockets of a launch from here take their tanks along (their propellant leaves the stock too, below)
+            List<CustomUpdate.LaunchVehicle> here = Storage.Rockets(start);
+            if (here != null)
+                foreach (CustomUpdate.ILaunchVehicleInfo li in Rockets(p))
+                {
+                    CustomUpdate.LaunchVehicle lv = li as CustomUpdate.LaunchVehicle;
+                    if (lv != null && here.Contains(lv)) Storage.AddRocket(gone, lv, c);
+                }
             double all = 0;
             foreach (double g in gone) all += g;
-            if (all <= 0) return null;
+            if (all <= 0) return false;
             double cargoTotal;
             double[] cargo = CargoByClass(p, out cargoTotal);
-            double[] cap = Storage.Capacity(start), s0 = Storage.Stock(start);
-            double[] cap1 = (double[])cap.Clone();
-            for (int k = 0; k <= Storage.NClass; k++) cap1[k] = Math.Max(0, cap1[k] - gone[k]);
-            double[] s1 = (double[])s0.Clone();
+            cap = Storage.Capacity(start); s0 = Storage.Stock(start);
+            cap1 = (double[])cap.Clone();
+            for (int k = 0; k < Storage.Len; k++) cap1[k] = Math.Max(0, cap1[k] - gone[k]);
+            s1 = (double[])s0.Clone();
             for (int k = 0; k < Storage.NClass; k++) s1[k] = Math.Max(0, s1[k] - cargo[k]);
             int fk = Storage.ClassOf(p.FuelNeedToStart);
             if (fk >= 0) s1[fk] = Math.Max(0, s1[fk] - Math.Max(0, p.FuelValueToRemove));
+            // the rocket's propellant comes from the launch site: the start itself when the ship leaves from the ground
+            Game.Info.ObjectInfo at = start.ObjectInfo;
+            if (p.LV != null && at != null && at.objectTypes != Data.EObjectTypes.Orbit)
+            {
+                int lk = Storage.ClassOf(p.FuelNeedToStartLV);
+                if (lk >= 0) s1[lk] = Math.Max(0, s1[lk] - Math.Max(0, p.FuelValueToRemoveLV));
+            }
+            return true;
+        }
+
+        // The warning for the confirmation pop-up, or null when what stays still fits.
+        internal static string DepartureWarning(PMMissionParameter p)
+        {
+            ObjectInfoData start;
+            double[] cap, s0, cap1, s1;
+            if (!Departure(p, out start, out cap, out s0, out cap1, out s1)) return null;
             return LossWarning(start, cap, s0, cap1, s1, "when the ship leaves (its hold or tanks hold part of the stock)");
         }
 
@@ -266,7 +310,7 @@ namespace RealisticStorage
             if (container && cargoTotal > Tol)
             {
                 ObjectInfoData t = p.TargetData;
-                double[] cap = t == null ? new double[Storage.NClass + 1] : Storage.Capacity(t);
+                double[] cap = t == null ? new double[Storage.Len] : Storage.Capacity(t);
                 double[] s = t == null ? new double[Storage.NClass] : Storage.Stock(t);
                 double e0 = Storage.Excess(cap, s);
                 double[] s2 = (double[])s.Clone();
@@ -338,15 +382,18 @@ namespace RealisticStorage
                 {
                     if (fWindow == null) fWindow = AccessTools.Field(typeof(PMTab), "planMissionWindow");
                     Game.UI.Windows.Windows.PlanMissionWindow w = fWindow == null ? null : fWindow.GetValue(__instance) as Game.UI.Windows.Windows.PlanMissionWindow;
-                    if (w == null || w.ForCode) return true;   // flights made by code (cyclical missions)
+                    if (w == null) return true;
+                    if (w.ForCode) return Cyclical.Allow(w.PMMissionParameter);   // flights made by code: cyclical routes
                     PMMissionParameter p = w.PMMissionParameter;
                     if (p == null || p.Hypothetical) return true;
                     string why = DepartureWarning(p);
                     if (why == null) return true;
                     PMTabSchedule tab = __instance;
+                    ObjectInfoData start = p.StartData;
                     Confirm(Orange(why) + "\n\nSchedule the flight anyway?", () =>
                     {
                         if (click == null) click = AccessTools.Method(typeof(PMTabSchedule), "OnClickScheduleButton", new Type[0]);
+                        Warned(start);
                         confirmed = true;
                         try { click.Invoke(tab, null); }
                         catch (Exception e) { Plugin.Log.LogError("Storage: scheduling after the confirmation failed: " + e); }
@@ -363,6 +410,120 @@ namespace RealisticStorage
             }
         }
 
+        // ---------------------------------------------------------------- cyclical routes
+
+        // A cyclical route plans each leg by code, with no one to confirm. When the ship's departure would leave stock
+        // without storage where it is (it holds part of it, typically a delivery it has just unloaded at a base without
+        // storage), the leg is not scheduled: the route is paused (the game's own Pause of the route, the play/pause button
+        // in the missions window) and a notification says why. Resuming the route is the player's choice to fly anyway:
+        // the next departure from that place goes, and what nothing holds is deleted. Building storage there, or parking
+        // another ship, lets the route resume with nothing lost.
+        internal static class Cyclical
+        {
+            // routes this plugin paused -> where the ship was held
+            private static readonly Dictionary<CycleMissionsData, ObjectInfoData> held = new Dictionary<CycleMissionsData, ObjectInfoData>();
+
+            internal static void Reset() { held.Clear(); }
+
+            // True: schedule the leg. False: the route is paused and the leg is not scheduled.
+            internal static bool Allow(PMMissionParameter p)
+            {
+                if (p == null || !p.ForCyclicalMission || p.LoadingFromSave || !Storage.deleteOverflow.Value) return true;
+                ObjectInfoData start;
+                double[] cap, s0, cap1, s1;
+                if (!Departure(p, out start, out cap, out s0, out cap1, out s1)) return true;
+                double e0 = Storage.Excess(cap, s0), e1 = Storage.Excess(cap1, s1);
+                CustomUpdate.Spacecraft ship = p.SC as CustomUpdate.Spacecraft;
+                CycleMissionsData route = ship == null ? null : ship.CycleMissionsData;
+                if (route == null) return true;
+                ObjectInfoData was;
+                bool resumed = held.TryGetValue(route, out was) && ReferenceEquals(was, start) && !route.Pause;
+                if (e1 <= e0 + Tol) { held.Remove(route); return true; }
+                string list = Describe(Plan(start, cap1, s1, e1 - e0), true);
+                if (list.Length == 0) list = Storage.F0(e1 - e0) + " t";
+                if (resumed)
+                {
+                    // paused by us, resumed by the player: this departure goes, and the backstop deletes what nothing holds
+                    held.Remove(route);
+                    Warned(start);
+                    Plugin.Log.LogInfo("Storage: cyclical route resumed by the player; " + Storage.Where(start) + " loses " + list + ".");
+                    return true;
+                }
+                route.Pause = true;
+                held[route] = start;
+                string place = Place(start);
+                string shipName = ship.spacecraftType != null ? ship.spacecraftType.Name : "ship";
+                string text = "Route " + Name(route.A) + " - " + Name(route.B) + " paused at " + place + ": when the " + shipName +
+                    " leaves, nothing there can hold " + Storage.F0(e1 - e0) + " t (" + list + "), and it would be deleted. " +
+                    "Build storage at " + place + " or park another ship there, then resume the route. Resuming without storage " +
+                    "flies anyway and deletes it.";
+                Plugin.Log.LogInfo("Storage: " + text);
+                Notify(route, start.ObjectInfo, text);
+                return false;
+            }
+
+            private static string Name(Game.Info.ObjectInfo o) { return o == null ? "?" : o.TrueObjectName; }
+
+            private static string Place(ObjectInfoData d) { return Name(d == null ? null : d.ObjectInfo); }
+
+            // The game's cyclical-route notification ("Cyclical Mission cannot be created") with our text; a click opens
+            // the route in the missions window, as the game's does.
+            private static void Notify(CycleMissionsData route, Game.Info.ObjectInfo where, string text)
+            {
+                try
+                {
+                    Manager.NotificationManager nm = MonoBehaviourSingleton<Manager.NotificationManager>.Instance;
+                    Manager.GameManager gm = MonoBehaviourSingleton<Manager.GameManager>.Instance;
+                    if (nm == null || gm == null) return;
+                    NotificationData nd = nm.GetNotification(ENotificationActionAfterClick.CycleMissionCanNotCreatedFly);
+                    if (nd == null) return;
+                    nm.ShowNotification2(Orange(text), nd, gm.Player, where, () =>
+                    {
+                        try
+                        {
+                            Game.UI.UIManager ui = SerializedMonoBehaviourSingleton<Game.UI.UIManager>.Instance;
+                            Game.UI.Windows.Windows.MissionsWindow mw = ui == null ? null : ui.GetWindow<Game.UI.Windows.Windows.MissionsWindow>();
+                            if (mw == null) return;
+                            if (!mw.Open) ui.Open((Game.UI.EWindowType)3, null);
+                            mw.ShowCyclicalMission(route);
+                        }
+                        catch (Exception e) { Plugin.Log.LogWarning("Storage: could not open the route: " + e.Message); }
+                    }, new object[0]);
+                }
+                catch (Exception e) { Plugin.Log.LogWarning("Storage: route notification failed: " + e.Message); }
+            }
+        }
+
+        // ---------------------------------------------------------------- deletions the player was not warned about
+
+        // Locations where the player was just warned (a confirmation, a scrap dialog, a resumed route): a deletion there
+        // within WarnedSeconds is the one they accepted. Any other deletion is told in a pop-up (one at a time, merged).
+        private const float WarnedSeconds = 20f;
+        private static readonly Dictionary<ObjectInfoData, float> warnedAt = new Dictionary<ObjectInfoData, float>();
+        private static readonly List<string> untold = new List<string>();
+        private static float nextPopUp;
+
+        internal static void Warned(ObjectInfoData d) { if (d != null) warnedAt[d] = UnityEngine.Time.unscaledTime; }
+
+        private static bool RecentlyWarned(ObjectInfoData d)
+        {
+            float t;
+            return d != null && warnedAt.TryGetValue(d, out t) && UnityEngine.Time.unscaledTime - t < WarnedSeconds;
+        }
+
+        private static void TellDeletions(float now)
+        {
+            if (untold.Count == 0 || now < nextPopUp) return;
+            nextPopUp = now + 10f;
+            Game.UI.UIManager ui = SerializedMonoBehaviourSingleton<Game.UI.UIManager>.Instance;
+            string text = "Stock was left without storage and has been deleted:\n\n" + string.Join("\n", untold.ToArray()) +
+                "\n\nStorage is what buildings and parked ships hold at a place; a ship that leaves takes its hold and tanks with it.";
+            untold.Clear();
+            if (ui == null) return;
+            try { ui.ShowPopUP(Orange(text), () => { }, true, "Storage", true, false); }
+            catch (Exception e) { Plugin.Log.LogWarning("Storage: deletion pop-up failed: " + e.Message); }
+        }
+
         // ---------------------------------------------------------------- scrapping
 
         // Scrapping a building or a parked ship whose storage is needed: the game's own confirmation (one unit) or
@@ -377,9 +538,11 @@ namespace RealisticStorage
             if (c == null || n <= 0 || !Storage.Applies(c.Data)) return null;
             double[] cap = Storage.Capacity(c.Data), s = Storage.Stock(c.Data);
             double[] cap1 = (double[])cap.Clone();
-            for (int k = 0; k <= Storage.NClass; k++) cap1[k] = Math.Max(0, cap1[k] - n * c.PerUnit[k]);
+            for (int k = 0; k < Storage.Len; k++) cap1[k] = Math.Max(0, cap1[k] - n * c.PerUnit[k]);
             string when = n == 1 ? "when this " + c.What + " is scrapped" : "when " + n + " of these " + c.What + "s are scrapped";
-            return LossWarning(c.Data, cap, s, cap1, s, when);
+            string w = LossWarning(c.Data, cap, s, cap1, s, when);
+            if (w != null) Warned(c.Data);   // the player saw the list: no second pop-up when it is deleted
+            return w;
         }
 
         private static string Append(string text, string warning)
@@ -389,10 +552,11 @@ namespace RealisticStorage
 
         private static ScrapCtx FacilityCtx(Facility f)
         {
-            if (f == null || f.facilityDescriptor == null || f.Quantity <= 0) return null;
+            // a module that does not work where it is (ValidCanAddFacility false) stores nothing there
+            if (f == null || f.facilityDescriptor == null || f.Quantity <= 0 || !f.ValidCanAddFacility) return null;
             ObjectInfoData d = f.ObjectInfoData;
             if (d == null || !Storage.Applies(d)) return null;
-            double[] one = new double[Storage.NClass + 1];
+            double[] one = new double[Storage.Len];
             Storage.AddBuilding(one, f.facilityDescriptor, d.company, 1);
             return new ScrapCtx { Data = d, PerUnit = one, What = "building" };
         }
@@ -404,7 +568,7 @@ namespace RealisticStorage
             ObjectInfo at = s.GetActualPosition();
             ObjectInfoData d = at == null || c == null ? null : at.GetObjectInfoData(c);
             if (d == null || !Storage.Applies(d) || d.ListSpaceCrafts == null || !d.ListSpaceCrafts.Contains(s)) return null;
-            double[] lost = new double[Storage.NClass + 1];
+            double[] lost = new double[Storage.Len];
             Storage.AddShip(lost, s, c);
             return new ScrapCtx { Data = d, PerUnit = lost, What = "ship" };
         }

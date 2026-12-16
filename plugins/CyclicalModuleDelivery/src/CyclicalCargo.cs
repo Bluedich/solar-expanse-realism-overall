@@ -411,6 +411,10 @@ namespace CyclicalModuleDelivery
                 if (cap > payload) cap = payload;
             }
             cap = Math.Floor(Math.Max(0.0, cap));
+            // With Realistic Holds, modules go in the cargo hold and leave the crew's reserved space free.
+            double moduleCap = cap;
+            double holds = HoldsBridge.ModuleRoom(cargo, sc, countSC);
+            if (holds >= 0) moduleCap = Math.Min(cap, Math.Floor(holds + 1e-6));
 
             // Same list as the trip's resources: cargo lifted to a ship waiting in orbit goes "to orbit".
             ObjectInfo a = route.A, b = route.B;
@@ -443,8 +447,8 @@ namespace CyclicalModuleDelivery
             HashSet<SpaceModuleDescriptor> outOfStock = new HashSet<SpaceModuleDescriptor>();
             List<string> tooHeavy = new List<string>();
             foreach (SpaceModuleDescriptor d in kinds)
-                if (massOf[d] > cap + 1e-6) tooHeavy.Add(d.ID);
-            double room = cap;
+                if (massOf[d] > moduleCap + 1e-6) tooHeavy.Add(d.ID);
+            double room = moduleCap;
             bool progress = true;
             while (progress)
             {
@@ -492,6 +496,7 @@ namespace CyclicalModuleDelivery
                     over -= cut;
                 }
             }
+            HoldsBridge.CutTrip(cargo, sc, countSC);   // resources to the holds, modules first (Realistic Holds)
 
             // "Wait for cargo to fill": wait while a listed module that fits is missing. Vanilla's own verdict is
             // about the resources, sized against the whole capacity; once the modules have taken their room, a
@@ -504,10 +509,11 @@ namespace CyclicalModuleDelivery
             foreach (KeyValuePair<string, int> kv in loaded) parts.Add(kv.Value + " x " + kv.Key);
             string msg = "Cyclical cargo: " + start.ObjectName + " -> " + (b != null ? b.ObjectName : "?") + ": " +
                 (parts.Count > 0 ? "loads " + string.Join(", ", parts.ToArray()) : "no module loaded") +
-                ", " + Math.Max(0.0, room).ToString("0.#") + " of " + cap.ToString("0.#") + " t left for modules" +
+                ", " + Math.Max(0.0, room).ToString("0.#") + " of " + moduleCap.ToString("0.#") + " t left for modules" +
+                (moduleCap < cap ? " (cargo hold)" : "") +
                 (waitingFor.Count > 0 ? "; more would fit but none in stock: " + string.Join(", ", waitingFor.ToArray()) +
                     (wait ? " (waiting)" : " (flies with what is available)") : "; full") +
-                (tooHeavy.Count > 0 ? "; heavier than the whole " + cap.ToString("0.#") + " t limit: " + string.Join(", ", tooHeavy.ToArray()) : "") + ".";
+                (tooHeavy.Count > 0 ? "; heavier than the whole " + moduleCap.ToString("0.#") + " t limit: " + string.Join(", ", tooHeavy.ToArray()) : "") + ".";
             CyclicalCargo.LogOnce(msg);
         }
 
@@ -570,6 +576,44 @@ namespace CyclicalModuleDelivery
             // This method has try/catch blocks whose exits HarmonyX would move: see LeaveFix.cs, which is applied to
             // every method this plugin patches. Without it each delivered module was also put back at the origin.
             return code;
+        }
+    }
+
+    // Realistic Holds, when installed (RealisticHolds.HoldsApi, by reflection): a ship with holds per class takes modules only
+    // in its cargo hold, and each crew member reserves part of the total payload that cargo cannot use.
+    internal static class HoldsBridge
+    {
+        private static bool looked;
+        private static Func<CargoAll, Spacecraft, int, double> moduleRoom;
+        private static Action<CargoAll, Spacecraft, int> cutTrip;
+
+        private static void Look()
+        {
+            if (looked) return;
+            looked = true;
+            Type t = AccessTools.TypeByName("RealisticHolds.HoldsApi");
+            if (t == null) return;
+            MethodInfo m1 = AccessTools.Method(t, "ModuleRoom", new[] { typeof(CargoAll), typeof(Spacecraft), typeof(int) });
+            MethodInfo m2 = AccessTools.Method(t, "CutTrip", new[] { typeof(CargoAll), typeof(Spacecraft), typeof(int) });
+            if (m1 != null) moduleRoom = (Func<CargoAll, Spacecraft, int, double>)Delegate.CreateDelegate(typeof(Func<CargoAll, Spacecraft, int, double>), m1);
+            if (m2 != null) cutTrip = (Action<CargoAll, Spacecraft, int>)Delegate.CreateDelegate(typeof(Action<CargoAll, Spacecraft, int>), m2);
+            if (moduleRoom != null) Plugin.Log.LogInfo("Cyclical cargo: Realistic Holds found; modules go in the cargo hold.");
+        }
+
+        // Tonnes of modules the trip can take, or -1 without Realistic Holds (or for a ship with one general hold).
+        internal static double ModuleRoom(CargoAll trip, Spacecraft sc, int countSC)
+        {
+            Look();
+            try { return moduleRoom == null ? -1 : moduleRoom(trip, sc, countSC); }
+            catch (Exception e) { Plugin.Log.LogWarning("Cyclical cargo: Realistic Holds room not read: " + e.Message); return -1; }
+        }
+
+        internal static void CutTrip(CargoAll trip, Spacecraft sc, int countSC)
+        {
+            Look();
+            if (cutTrip == null) return;
+            try { cutTrip(trip, sc, countSC); }
+            catch (Exception e) { Plugin.Log.LogWarning("Cyclical cargo: Realistic Holds cut failed: " + e.Message); }
         }
     }
 }

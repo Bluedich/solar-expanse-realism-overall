@@ -32,11 +32,14 @@ def supply_stores(s): return 0.30 * s ** P if s else 0.0
 RATIO = dict(bulker=1.75, tanker=1.4, freighter=0.9, liner=0.65, structure=1.0)
 LINER_ROOM = 0.9         # the Liner's cargo hold: its habitat volume as boxed cargo (same as the Freighter's), so cargo
                          # can take the crew's place entirely; the crew quarters stay in its dry mass
+# The Liner's habitat is pressurised volume: its shell weighs as a pressurised bay of that cargo (0.68 x C^(2/3), the
+# Hestia cabin's rule, Cargo Dragon / Progress), on top of the crew outfitting (balance pass, 2026-12-16: without it the
+# Liner was barely heavier than the Freighter and beat it outright on small ships, e.g. Hermes 168 t vs 163 t).
 FREIGHTER_SEATS = 0.25   # a Freighter's seats, as a share of its Liner's (few facilities on board)
 MIXED_SEATS = 0.1        # Mixed: a tenth of the Liner's seats, 30 % of the payload in tanks, a cargo hold of 60 %
 MIXED_LIQUID, MIXED_ROOM = 0.3, 0.6
-PAYLOAD_PER_SEAT = 1.0   # t of the total payload a crew member takes in the planner (Realistic Holds [Crew]
-                         # PayloadPerSeat), whatever the crew's mass (0.1 t with Realistic Spacecraft)
+PAYLOAD_PER_SEAT = 1.0   # t of the total payload a crew member reserves in the planner, space cargo cannot use
+                         # (Realistic Holds [Crew] PayloadPerSeat); not mass: a person weighs 0.1 t with Realistic Spacecraft
 
 # Two scales. Vanilla: 1 t per person, 0.714 kg of supplies a day aboard. Realism (Realistic Spacecraft [Crew]):
 # 0.1 t per person, 16 kg a day.
@@ -155,7 +158,7 @@ def size_big(ship, scale):
     n, S = best
     R = int(round(LINER_ROOM * T))
     out['liner'] = V(seats=n, bulk=cap, cargo=R, tank=n * D * UNITS_PER_DAY,
-                     dry=base + crew_quarters(n, True) + supply_stores(S), cap=cap)
+                     dry=base + cargo_bay(R, pressurised=True) + crew_quarters(n, True) + supply_stores(S), cap=cap)
     C = int(round(RATIO['freighter'] * T))
     nf = int(n * FREIGHTER_SEATS); SF = nf * D * st
     out['freighter'] = V(seats=nf, bulk=cap, cargo=C, tank=nf * D * UNITS_PER_DAY,
@@ -217,7 +220,7 @@ def describe(role, name, trip, v, key=None):
     if v['cargo']: parts.append('%s t of cargo (goods and modules)' % fmt(v['cargo']))
     text = '%s: %s.' % (label, ', '.join(parts[:-1]) + (' and ' if len(parts) > 1 else '') + parts[-1])
     if v['payload'] < v['liquid'] + v['bulk'] + v['cargo'] + PAYLOAD_PER_SEAT * v['seats'] - 1e-6:
-        text += ' %s t of payload in all%s.' % (fmt(v['payload']), ', %s t per crew member' % fmt(PAYLOAD_PER_SEAT) if v['seats'] else '')
+        text += ' %s t of payload in all%s.' % (fmt(v['payload']), ', %s t of it reserved per crew member' % fmt(PAYLOAD_PER_SEAT) if v['seats'] else '')
     if not v['seats']: text += ' Uncrewed.'
     return text + ' Same engines and propellant tanks as the other %s variants.' % name
 

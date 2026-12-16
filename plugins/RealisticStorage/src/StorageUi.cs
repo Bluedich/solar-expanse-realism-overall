@@ -107,7 +107,7 @@ namespace RealisticStorage
         // Storage per class for q units of a building (the descriptor of what a kit installs).
         internal static double[] Of(FacilityBaseDescriptor fd, Game.Company c, long q)
         {
-            double[] cap = new double[Storage.NClass + 1];
+            double[] cap = new double[Storage.Len];
             if (fd != null && q > 0) Storage.AddBuilding(cap, fd, c, q);
             return cap;
         }
@@ -233,6 +233,7 @@ namespace RealisticStorage
                     cap = StorageUi.Of(__instance, c, n);
                     if (n > 1) suffix = " for " + n;
                     if (facility.BuildProgress < 1f) suffix += " once built";
+                    else if (!facility.ValidCanAddFacility) suffix += " where it can work (none here)";
                 }
                 else if (inst != null)
                 {

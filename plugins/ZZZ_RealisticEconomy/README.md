@@ -747,7 +747,7 @@ the other ships these are reference prices, which only Solex with Improved Stack
 
 **Ship variants** (Realistic Holds: the Liner, Tanker, Freighter and, for the big ships, Bulker of each ship, new IDs
 ending in `_liner`, `_tanker`, `_freighter`, `_bulker`) cost their base ship's value × their dry mass ÷ the base ship's
-(the user's suggested rule, 2026-12-13): a Stratos Liner (152 t dry against the Mixed Stratos' 134 t) is $191M, a
+(the user's suggested rule, 2026-12-13): a Stratos Liner (170 t dry against the Mixed Stratos' 134 t; its habitat shell since 2026-12-16) is $213M, a
 Stratos Tanker (122 t) $153M, a Stratos Bulker (121 t) $152M.
 The values come from `tools/ship_variants.py` and are listed in `tools\gen_recipes.py`; they were added to
 `src\VanillaValues.cs` by hand with the generator's output, as the generator needs a vanilla dump. Their materials

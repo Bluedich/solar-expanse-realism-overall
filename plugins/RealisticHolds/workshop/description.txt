@@ -10,7 +10,7 @@ A ship's payload is split into holds:
 [*][b]Bulk hold[/b]: metal, alloys, silicon, carbon, glass, polymers...
 [*][b]Cargo hold[/b]: electronics, supplies, consumer goods and every module
 [/list]
-Each hold is a ceiling for its class, and the ship's [b]Total payload[/b] caps everything aboard (a crew member takes 1 t of it). The mission planner refuses a flight that does not fit and says why. Ship tooltips list the seats and the three holds.
+Each hold is a ceiling for its class, and the ship's [b]Total payload[/b] caps everything aboard (each crew member reserves 1 t of it that cargo cannot use). The mission planner refuses a flight that does not fit and says why. Ship tooltips list the seats and the three holds.
 
 [h2]Ship variants[/h2]
 [list]

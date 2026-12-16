@@ -21,6 +21,51 @@ itself, the Workshop mods (Teddit, Planetary Resource Fix) and logs are not trac
 
 Each mod folder has its own README with the changes and the reasoning behind them. The realism mods' folders start with `ZZZ_` so that Teddit, which loads data folders alphabetically, applies them last. Realistic Storage has no prefix: it is a standalone mod that only creates new buildings, and it still loads before Realistic Techs, which replaces its storage research.
 
+## Setting up on a new PC
+
+1. **Game.** Install Solar Expanse with Steam and select the beta branch in CLAUDE.md's "Game version" table
+   (Properties → Betas: `open_beta`). Launch it once. The game installs subscribed Workshop mods into
+   `BepInEx\plugins\<item id>`, so the `BepInEx` folder (with `core\`) must exist; if it does not, install
+   BepInEx 5.4 (x64) into the game folder first.
+2. **Workshop mods.** Subscribe to Teddit (`3830119104`, required). The others installed on the main PC (optional):
+   Planetary Resource Fix (`3838423477`), NoQueuePopup (`3852164981`), PlannerAutoSelect (`3852165281`),
+   EnterConfirms (`3852165859`), OrbitCycler (`3852672422`), StopWithTheScrolling (`3855569435`). **Do not
+   subscribe to our own Workshop items** (Upkeep Tooltips `3856914934`, Realistic Holds, Realistic Storage): they
+   would load beside the dev copies in this repository.
+3. **Tools.** Git; Python 3 (`tools/*.py`); for the icon tools `pip install Pillow UnityPy`; the `gh` CLI if you
+   want it. The C# compiler comes with Windows (.NET Framework).
+4. **Repository.** `git clone` refuses a folder that is not empty, so turn the existing `BepInEx` folder into a
+   clone (game closed):
+
+   ```
+   cd "C:\Program Files (x86)\Steam\steamapps\common\Solar Expanse\BepInEx"
+   git init
+   git remote add origin https://github.com/Bluedich/solar-expanse-realism-overall.git
+   git fetch origin
+   git checkout -t origin/<branch>      # main, or the branch the work is on
+   git config user.name "<name>"
+   git config user.email "<email>"
+   ```
+
+   If git refuses with "dubious ownership", add the folder: `git config --global --add safe.directory "<path>"`.
+5. **Build every plugin** (the DLLs are not tracked):
+
+   ```
+   Get-ChildItem plugins\*\src\build.ps1 | ForEach-Object { powershell -ExecutionPolicy Bypass -File $_.FullName }
+   ```
+
+6. **Saves from the other PC** (`%USERPROFILE%\AppData\LocalLow\SpaceOps\Solar Expanse\Saves`, unless Steam Cloud
+   syncs them): before loading one, set `ScaleMoneyOfNextLoadedSave = false` in
+   `config\local.solarexpanse.realisticeconomy.cfg`. The tracked value is `true`, which multiplies the money of the
+   next loaded save by MoneyScale (meant for saves started without the mod); a save already played with the mod would
+   be scaled twice. New games are not affected.
+7. **Check.** `python tools\game_version.py` must match CLAUDE.md's table. Start the game and look in
+   `BepInEx\LogOutput.log` for each plugin's lines (what it applied, "Leave fix: N patched method(s)") and Teddit
+   loading the data folders. `tools/icons/vanilla/` is not tracked: rebuild it with `extract.py` when needed
+   (Tools, below).
+
+Working on two PCs: push before leaving one, pull before starting on the other. Only one PC at a time on a branch.
+
 ## Building
 
 The built DLLs are not tracked. To build a plugin, run its `src\build.ps1`:

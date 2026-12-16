@@ -29,7 +29,9 @@ patching all of them, so the plugin keeps the mechanism and gives each crewed sh
   no upkeep, no price and no build time, locked for everyone, with as many seats as the ship after the research
   bonus. Shown as "Seats: <ship>". Created before a save is read, because stock and cyclical routes store module IDs.
 - **The player's stock holds one cabin for each crewed ship at a location** (parked, with a planned flight,
-  launching or landing), kept in step every second and when the planner opens. In the planner, "Add crew module"
+  launching or landing), kept in step every second and when the planner opens, added one unit at a time (with a count
+  above 1 and no stack yet, the game builds one unit and queues the rest as construction, which needs Construction
+  Equipment there; fixed 2026-12-16). In the planner, "Add crew module"
   offers the planned ship's cabin; its slider is the seats. The cabin leaves with the ship, is unloaded with it at
   the destination and stays there with it. A ship that leaves without crew leaves its cabin behind; the next pass
   moves it. Units selected in an open planner are never removed.
@@ -55,10 +57,13 @@ patching all of them, so the plugin keeps the mechanism and gives each crewed sh
 - **Total payload** (the user's decision, 2026-12-14: seats, three holds and the total cap, nothing else; a shared hold
   with a room per seat and per tonne of bulk was tried the same day and dropped). Each hold is a ceiling for its class;
   the game's cargo capacity, shown as **Total payload**, caps everything aboard. A crew member weighs 0.1 t (Realistic
-  Spacecraft: launches, propellant) but **takes 1 t of the Total payload** (`[Crew] PayloadPerSeat`, the user's request
-  of 2026-12-14: seat, room and life support, vanilla's figure). The planner refuses a flight whose liquids + bulk +
-  cargo + 1 t per crew member exceed the Total payload × ships; the game's own check (real masses) still applies.
-  What it gives:
+  Spacecraft: launches, propellant, the game's own mass checks) and **reserves 1 t of the Total payload that cargo
+  cannot use** (`[Crew] PayloadPerSeat`: seat, room and life support; the user's request of 2026-12-14, clarified
+  2026-12-16: it is space, not mass). The planner refuses a flight whose liquids + bulk + cargo exceed what the crew
+  leave of the Total payload × ships (never below 0: a full cabin always flies, then with no room for cargo, so the
+  seats added by research are usable even where 1 t each would exceed the Total payload: Hestia, 6 seats, 4 t).
+  Until 2026-12-16 crew + cargo had to fit the Total payload, so a Hestia with both capsule researches could not fly
+  its 5th and 6th seats. What it gives:
   - **Cargo can fully replace crew:** a Liner's cargo hold is its habitat volume as cargo (0.9 × the base payload, the
     Freighter's), so an empty Liner carries as much cargo as a Freighter. Its crew quarters stay in its dry mass (the
     price of the seats).
@@ -66,14 +71,19 @@ patching all of them, so the plugin keeps the mechanism and gives each crewed sh
   - **Bulk replaces cargo or crew:** the bulk hold of a Liner, Freighter or Mixed goes up to the Total payload (1 × the
     base payload, the unreinforced structure).
   - Liquids keep their own tanks, which count towards the Total payload too.
-- **Cyclical trips** are cut to the holds, then to the Total payload with the crew's 1 t each (cargo first, then bulk,
-  then liquids), last row first, in whole tonnes; the crew keep their seats.
+- **Cyclical trips** are cut to the holds, then to what the crew's reserved space leaves of the Total payload (cargo
+  first, then bulk, then liquids), last row first, in whole tonnes; the crew keep their seats.
+- **Cyclical Module Delivery** (`plugins\CyclicalModuleDelivery`), when installed, loads a trip's modules only into the
+  cargo hold × the ships and within what the crew leave of the Total payload, then has this plugin cut the trip's
+  resources to the holds (`HoldsApi.ModuleRoom`, `HoldsApi.CutTrip`). Before 2026-12-16 it filled modules up to the
+  whole Total payload (a Mixed Stratos took 150 t of modules in its 90 t cargo hold).
 - **Ship tooltips** list the seats (after the bonus) and the holds, formatted like the game's own rows ("Crew seats:",
   "Payload per crew member:", "Liquid hold:", "Bulk hold:", "Cargo hold:", with the mass in its short format, "20KT"). The game's "Cargo Capacity"
   row is relabelled **Total payload** (the user's request).
-- **Realistic Storage** reads the table (`RealisticHolds.HoldsApi.HoldsOf`): a parked ship's liquid, bulk and cargo
-  holds store fluids, bulk and goods only, each tonne of the Total payload counted once: the liquid hold, then the cargo
-  hold, then the bulk hold, up to the Total payload.
+- **Realistic Storage** reads the table (`RealisticHolds.HoldsApi.Ceilings`: the holds and the Total payload): a parked
+  ship's liquid, bulk and cargo holds store fluids, bulk and goods only, each hold a ceiling and the Total payload the cap
+  on all of them, as in flight (a parked Freighter holds 150 t of bulk or 135 t of goods). `HoldsOf`, a fixed split
+  (liquid, then cargo, then bulk), stays for Realistic Storage 1.0.0; it gave a Freighter only 15 t of bulk.
 - **AI companies** keep compartments and one general hold. A ship with seats adds `[AI] CompartmentRoomPerSeat`
   (1.1 t) per seat to its cargo capacity for them, so a Hestia (0.4 t) still takes a Type-S compartment with its crew
   (5.5 t). The user accepted the AI's advantages (crew to orbit on a bare rocket, crew size set by the compartment,
@@ -136,7 +146,7 @@ the numbers.
   | Liquid | 0.30 × L^(2/3) | Centaur stage 2.3 t for 20.8 t; Shuttle external tank 26 t for 730 t |
   | Bulk | 0.24 × B^(2/3) | a shipping container 2.2 t for 28 t |
   | Cargo, open bay or adapter | 0.30 × C^(2/3) | |
-  | Cargo, pressurised (the Hestia Liner's cabin) | 0.68 × C^(2/3) | 2 t for 5 t (Cargo Dragon, Progress) |
+  | Cargo, pressurised (the Hestia Liner's cabin, every big Liner's habitat) | 0.68 × C^(2/3) | 2 t for 5 t (Cargo Dragon, Progress) |
   | Supply stores (the tank) | 0.30 × S^(2/3), S in tonnes | racks, pantry, freezers |
 
   Surfaces grow as capacity^(2/3); crew quarters have a shared core plus a fixed mass per seat, so the economies level
@@ -171,8 +181,14 @@ the numbers.
 - **Cargo capacity** (the game's single payload figure, shown as Total payload; the AI and the planner's total check
   use it, the rocket checks weigh what is loaded) = the structure's limit where the holds overlap, else seats × 1 t +
   the holds.
-- **Dry mass where the holds overlap:** a Liner's cargo hold is its habitat (crew quarters only, no bay); a Freighter's
-  is a cargo bay with its few crew quarters; bulk rides in the same bay, with no equipment of its own. The Bulker has a bulk bay, sized for 1.75 ×.
+- **Dry mass where the holds overlap:** a Liner's cargo hold is its habitat: a pressurised shell sized for that cargo
+  (0.68 × C^(2/3)) with the crew quarters in it; a Freighter's is an open cargo bay (0.30 × C^(2/3)) with its few crew
+  quarters; bulk rides in the same bay, with no equipment of its own. The Bulker has a bulk bay, sized for 1.75 ×.
+  The Liner's shell was added in a balance pass (2026-12-16, the user's request): without it the habitat had no
+  structure, and a Liner weighed barely more than its Freighter while carrying the same holds and four times the
+  seats (Hermes 168 t against 163 t, Stratos 152 t against 136 t), so it beat the Freighter outright on the smaller
+  ships. Now Stratos 170 t against 136 t (+25 %), Hermes 181 t against 163 t (+11 %), Hecate 251 t against 177 t
+  (+42 %); price and materials follow the dry mass. Seats and holds are unchanged.
 
 ### Realism pack values
 
@@ -188,52 +204,52 @@ the numbers.
 | Selene | Tanker | 0 / 5 / 0 / 0 | 0 | 6.9 | 5 |
 | Selene | Freighter (existing ID) | 0 / 0 / 5 / 5 | 0 | 6.9 | 5 |
 | Stratos | Mixed (existing ID) | 2 / 45 / 105 / 90 | 72 | 134 | 150 |
-| Stratos | Liner | 18 / 0 / 150 / 135 | 648 | 152 | 150 |
+| Stratos | Liner | 18 / 0 / 150 / 135 | 648 | 170 | 150 |
 | Stratos | Tanker | 0 / 210 / 0 / 0 | 0 | 122 | 210 |
 | Stratos | Freighter | 4 / 0 / 150 / 135 | 144 | 136 | 150 |
 | Stratos | Bulker | 0 / 0 / 262 / 0 | 0 | 121 | 262 |
 | Hermes | Mixed (existing ID) | 1 / 30 / 70 / 60 | 54 | 162 | 100 |
-| Hermes | Liner | 8 / 0 / 100 / 90 | 432 | 168 | 100 |
+| Hermes | Liner | 8 / 0 / 100 / 90 | 432 | 181 | 100 |
 | Hermes | Tanker | 0 / 140 / 0 / 0 | 0 | 152 | 140 |
 | Hermes | Freighter | 2 / 0 / 100 / 90 | 108 | 163 | 100 |
 | Hermes | Bulker | 0 / 0 / 175 / 0 | 0 | 151 | 175 |
 | Hecate | Mixed (existing ID) | 4 / 150 / 350 / 300 | 292 | 170 | 500 |
-| Hecate | Liner | 40 / 0 / 500 / 450 | 2,920 | 211 | 500 |
+| Hecate | Liner | 40 / 0 / 500 / 450 | 2,920 | 251 | 500 |
 | Hecate | Tanker | 0 / 700 / 0 / 0 | 0 | 155 | 700 |
 | Hecate | Freighter | 10 / 0 / 500 / 450 | 730 | 177 | 500 |
 | Hecate | Bulker | 0 / 0 / 875 / 0 | 0 | 153 | 875 |
 | Prometheus | Mixed (existing ID) | 8 / 240 / 560 / 480 | 432 | 248 | 800 |
-| Prometheus | Liner | 83 / 0 / 800 / 720 | 4,482 | 343 | 800 |
+| Prometheus | Liner | 83 / 0 / 800 / 720 | 4,482 | 397 | 800 |
 | Prometheus | Tanker | 0 / 1120 / 0 / 0 | 0 | 227 | 1120 |
 | Prometheus | Freighter | 20 / 0 / 800 / 720 | 1,080 | 263 | 800 |
 | Prometheus | Bulker | 0 / 0 / 1400 / 0 | 0 | 224 | 1400 |
 | Hephaistos | Mixed (existing ID) | 27 / 450 / 1050 / 900 | 648 | 360 | 1500 |
-| Hephaistos | Liner | 268 / 0 / 1500 / 1350 | 6,432 | 691 | 1500 |
+| Hephaistos | Liner | 268 / 0 / 1500 / 1350 | 6,432 | 774 | 1500 |
 | Hephaistos | Tanker | 0 / 2100 / 0 / 0 | 0 | 310 | 2100 |
 | Hephaistos | Freighter | 67 / 0 / 1500 / 1350 | 1,608 | 414 | 1500 |
 | Hephaistos | Bulker | 0 / 0 / 2625 / 0 | 0 | 306 | 2625 |
 | Ariane | Mixed (existing ID) | 52 / 750 / 1750 / 1500 | 936 | 601 | 2500 |
-| Ariane | Liner | 523 / 0 / 2500 / 2250 | 9,414 | 1263 | 2500 |
+| Ariane | Liner | 523 / 0 / 2500 / 2250 | 9,414 | 1380 | 2500 |
 | Ariane | Tanker | 0 / 3500 / 0 / 0 | 0 | 514 | 3500 |
 | Ariane | Freighter | 130 / 0 / 2500 / 2250 | 2,340 | 710 | 2500 |
 | Ariane | Bulker | 0 / 0 / 4375 / 0 | 0 | 509 | 4375 |
 | Cronos | Mixed (existing ID) | 18 / 300 / 700 / 600 | 432 | 1544 | 1000 |
-| Cronos | Liner | 177 / 0 / 1000 / 900 | 4,248 | 1759 | 1000 |
+| Cronos | Liner | 177 / 0 / 1000 / 900 | 4,248 | 1822 | 1000 |
 | Cronos | Tanker | 0 / 1400 / 0 / 0 | 0 | 1508 | 1400 |
 | Cronos | Freighter | 44 / 0 / 1000 / 900 | 1,056 | 1579 | 1000 |
 | Cronos | Bulker | 0 / 0 / 1750 / 0 | 0 | 1505 | 1750 |
 | Nike | Mixed (existing ID) | 105 / 1500 / 3500 / 3000 | 1,890 | 789 | 5000 |
-| Nike | Liner | 1053 / 0 / 5000 / 4500 | 18,954 | 2140 | 5000 |
+| Nike | Liner | 1053 / 0 / 5000 / 4500 | 18,954 | 2326 | 5000 |
 | Nike | Tanker | 0 / 7000 / 0 / 0 | 0 | 622 | 7000 |
 | Nike | Freighter | 263 / 0 / 5000 / 4500 | 4,734 | 1013 | 5000 |
 | Nike | Bulker | 0 / 0 / 8750 / 0 | 0 | 614 | 8750 |
 | Sirius | Mixed (existing ID) | 251 / 3000 / 7000 / 6000 | 3,012 | 1219 | 10000 |
-| Sirius | Liner | 2514 / 0 / 10000 / 9000 | 30,168 | 4495 | 10000 |
+| Sirius | Liner | 2514 / 0 / 10000 / 9000 | 30,168 | 4789 | 10000 |
 | Sirius | Tanker | 0 / 14000 / 0 / 0 | 0 | 835 | 14000 |
 | Sirius | Freighter | 628 / 0 / 10000 / 9000 | 7,536 | 1763 | 10000 |
 | Sirius | Bulker | 0 / 0 / 17500 / 0 | 0 | 823 | 17500 |
 | Zeus | Mixed (existing ID) | 622 / 6000 / 14000 / 12000 | 3,732 | 2491 | 20000 |
-| Zeus | Liner | 6215 / 0 / 20000 / 18000 | 37,290 | 10673 | 20000 |
+| Zeus | Liner | 6215 / 0 / 20000 / 18000 | 37,290 | 11140 | 20000 |
 | Zeus | Tanker | 0 / 28000 / 0 / 0 | 0 | 1556 | 28000 |
 | Zeus | Freighter | 1553 / 0 / 20000 / 18000 | 9,318 | 3848 | 20000 |
 | Zeus | Bulker | 0 / 0 / 35000 / 0 | 0 | 1536 | 35000 |
@@ -247,52 +263,52 @@ Crew 1 t a person, supplies 0.7 kg a day (vanilla). Vanilla build values, engine
 | Selene | Tanker | 0 / 5 / 0 / 0 | 0 | 2.9 | 5 |
 | Selene | Freighter (existing ID) | 0 / 0 / 5 / 5 | 0 | 2.9 | 5 |
 | Stratos | Mixed (existing ID) | 2 / 30 / 70 / 60 | 72 | 53.2 | 100 |
-| Stratos | Liner | 21 / 0 / 100 / 90 | 756 | 74.6 | 100 |
+| Stratos | Liner | 21 / 0 / 100 / 90 | 756 | 88.3 | 100 |
 | Stratos | Tanker | 0 / 140 / 0 / 0 | 0 | 41.6 | 140 |
 | Stratos | Freighter | 5 / 0 / 100 / 90 | 180 | 56.3 | 100 |
 | Stratos | Bulker | 0 / 0 / 175 / 0 | 0 | 41 | 175 |
 | Hermes | Mixed (existing ID) | 7 / 90 / 210 / 180 | 378 | 77 | 300 |
-| Hermes | Liner | 68 / 0 / 300 / 270 | 3,672 | 154 | 300 |
+| Hermes | Liner | 68 / 0 / 300 / 270 | 3,672 | 183 | 300 |
 | Hermes | Tanker | 0 / 420 / 0 / 0 | 0 | 58.4 | 420 |
 | Hermes | Freighter | 17 / 0 / 300 / 270 | 918 | 89.2 | 300 |
 | Hermes | Bulker | 0 / 0 / 525 / 0 | 0 | 57.2 | 525 |
 | Hecate | Mixed (existing ID) | 11 / 150 / 350 / 300 | 803 | 59.1 | 500 |
-| Hecate | Liner | 113 / 0 / 500 / 450 | 8,249 | 192 | 500 |
+| Hecate | Liner | 113 / 0 / 500 / 450 | 8,249 | 232 | 500 |
 | Hecate | Tanker | 0 / 700 / 0 / 0 | 0 | 34.8 | 700 |
 | Hecate | Freighter | 28 / 0 / 500 / 450 | 2,044 | 80.8 | 500 |
 | Hecate | Bulker | 0 / 0 / 875 / 0 | 0 | 33.1 | 875 |
 | Prometheus | Mixed (existing ID) | 19 / 240 / 560 / 480 | 1,026 | 92.3 | 800 |
-| Prometheus | Liner | 188 / 0 / 800 / 720 | 10,152 | 318 | 800 |
+| Prometheus | Liner | 188 / 0 / 800 / 720 | 10,152 | 373 | 800 |
 | Prometheus | Tanker | 0 / 1120 / 0 / 0 | 0 | 56.5 | 1120 |
 | Prometheus | Freighter | 47 / 0 / 800 / 720 | 2,538 | 129 | 800 |
 | Prometheus | Bulker | 0 / 0 / 1400 / 0 | 0 | 54.2 | 1400 |
 | Hephaistos | Mixed (existing ID) | 37 / 450 / 1050 / 900 | 888 | 171 | 1500 |
-| Hephaistos | Liner | 372 / 0 / 1500 / 1350 | 8,928 | 631 | 1500 |
+| Hephaistos | Liner | 372 / 0 / 1500 / 1350 | 8,928 | 714 | 1500 |
 | Hephaistos | Tanker | 0 / 2100 / 0 / 0 | 0 | 110 | 2100 |
 | Hephaistos | Freighter | 93 / 0 / 1500 / 1350 | 2,232 | 247 | 1500 |
 | Hephaistos | Bulker | 0 / 0 / 2625 / 0 | 0 | 106 | 2625 |
 | Ariane | Mixed (existing ID) | 63 / 750 / 1750 / 1500 | 1,134 | 313 | 2500 |
-| Ariane | Liner | 628 / 0 / 2500 / 2250 | 11,304 | 1099 | 2500 |
+| Ariane | Liner | 628 / 0 / 2500 / 2250 | 11,304 | 1216 | 2500 |
 | Ariane | Tanker | 0 / 3500 / 0 / 0 | 0 | 214 | 3500 |
 | Ariane | Freighter | 157 / 0 / 2500 / 2250 | 2,826 | 442 | 2500 |
 | Ariane | Bulker | 0 / 0 / 4375 / 0 | 0 | 209 | 4375 |
 | Cronos | Mixed (existing ID) | 25 / 300 / 700 / 600 | 600 | 752 | 1000 |
-| Cronos | Liner | 247 / 0 / 1000 / 900 | 5,928 | 1052 | 1000 |
+| Cronos | Liner | 247 / 0 / 1000 / 900 | 5,928 | 1115 | 1000 |
 | Cronos | Tanker | 0 / 1400 / 0 / 0 | 0 | 708 | 1400 |
 | Cronos | Freighter | 61 / 0 / 1000 / 900 | 1,464 | 799 | 1000 |
 | Cronos | Bulker | 0 / 0 / 1750 / 0 | 0 | 705 | 1750 |
 | Nike | Mixed (existing ID) | 126 / 1500 / 3500 / 3000 | 2,268 | 613 | 5000 |
-| Nike | Liner | 1261 / 0 / 5000 / 4500 | 22,698 | 2218 | 5000 |
+| Nike | Liner | 1261 / 0 / 5000 / 4500 | 22,698 | 2404 | 5000 |
 | Nike | Tanker | 0 / 7000 / 0 / 0 | 0 | 422 | 7000 |
 | Nike | Freighter | 315 / 0 / 5000 / 4500 | 5,670 | 878 | 5000 |
 | Nike | Bulker | 0 / 0 / 8750 / 0 | 0 | 414 | 8750 |
 | Sirius | Mixed (existing ID) | 255 / 3000 / 7000 / 6000 | 3,060 | 915 | 10000 |
-| Sirius | Liner | 2549 / 0 / 10000 / 9000 | 30,588 | 4200 | 10000 |
+| Sirius | Liner | 2549 / 0 / 10000 / 9000 | 30,588 | 4494 | 10000 |
 | Sirius | Tanker | 0 / 14000 / 0 / 0 | 0 | 535 | 14000 |
 | Sirius | Freighter | 637 / 0 / 10000 / 9000 | 7,644 | 1458 | 10000 |
 | Sirius | Bulker | 0 / 0 / 17500 / 0 | 0 | 523 | 17500 |
 | Zeus | Mixed (existing ID) | 515 / 6000 / 14000 / 12000 | 3,090 | 1818 | 20000 |
-| Zeus | Liner | 5149 / 0 / 20000 / 18000 | 30,894 | 8518 | 20000 |
+| Zeus | Liner | 5149 / 0 / 20000 / 18000 | 30,894 | 8985 | 20000 |
 | Zeus | Tanker | 0 / 28000 / 0 / 0 | 0 | 1056 | 28000 |
 | Zeus | Freighter | 1287 / 0 / 20000 / 18000 | 7,722 | 2927 | 20000 |
 | Zeus | Bulker | 0 / 0 / 35000 / 0 | 0 | 1036 | 35000 |
@@ -302,7 +318,10 @@ Crew 1 t a person, supplies 0.7 kg a day (vanilla). Vanilla build values, engine
 `[Crew] SeatBonusResearch`: Improved Capsule Construction (`research_lifesup_2`) and STO Transports
 (`research_lifesup_4`) each add 25 % seats to every crewed ship (rounded down: Hestia 4 → 5 → 6, Stratos Liner 18 →
 22 → 27) for the company that completed them, and grow the life-support tank by the same factor (the user's
-decision), so the reference trip stays covered. The research panel's Rewards list shows the bonus ("Crew seats on every crewed ship +25 %"), and for the player it
+decision), so the reference trip stays covered. The research's description and the research panel's Rewards list show
+the bonus ("Crew seats on every crewed ship +25 % (rounded down), and their life-support tanks by as much"; the
+description no longer adds "Crew Compartments are for AI companies only.", which was wrong with `HideCompartments`
+off; removed 2026-12-16), and for the player the Rewards list
 leaves out the Crew Compartment unlocks and the compartment discount of Crewed Flight, Improved Capsule Construction
 and STO Transports (`ResearchRewardsPatch`; the user's request of 2026-12-15). The compartment unlocks and the
 −20 % compartment price still apply, for the AI. Crewed Flight unlocks Hestia. ESA starts without
@@ -324,7 +343,7 @@ resources), `RealisticHolds`, `RealisticStorage` (standalone, no prefix), `ZZZ_R
 
 ## Log lines (`BepInEx\LogOutput.log`)
 
-- `Holds: N ship types with seats and holds per class (M crewed); seat bonus ...; a crew member takes 1 t of the total payload.`
+- `Holds: N ship types with seats and holds per class (M crewed); seat bonus ...; a crew member reserves 1 t of the total payload that cargo cannot use.`
 - `Variants created before the save is read: N (...)` and `Cabins created for N crewed ship types: ...`
 - `Cabins: player's seat factor x1.25.` when the bonus changes.
 - `Cabins: cyclical route of a <ship>: N crew module(s) now the ship's seats (cabin_...).`
@@ -339,7 +358,7 @@ resources), `RealisticHolds`, `RealisticStorage` (standalone, no prefix), `ZZZ_R
 | `[Ships] Holds` | the vanilla table (+ Realistic Spacecraft's ships) | `id: seats/liquid/bulk/cargo; ...` (tonnes; each hold a ceiling, the ship's cargo capacity caps the total). The tracked cfg holds the realism table. |
 | `[Ships] Names` | `spacecraft_chem_mid: CENTAUR CARGO` | Display names of existing ship types (`id: NAME; ...`). |
 | `[Ships] TedditModFolder` | empty | This mod's Teddit folder (early creation of its variants). Empty = the folder the DLL is in, so a Workshop install (`plugins\<item id>`) finds its `spacecraft.yaml`; `-` = off. |
-| `[Crew] PayloadPerSeat` | 1 | Tonnes of the Total payload a crew member takes in the player's planner (crew mass aside). 0 = only the crew's mass. |
+| `[Crew] PayloadPerSeat` | 1 | Tonnes of the Total payload each crew member reserves in the player's planner, space cargo cannot use (not mass). 0 = none. |
 | `[Crew] HideCompartments` | true | No compartments for the player (build menu; planner of ships with seats). |
 | `[Crew] CabinDonor` | `module_crew_compartment` | Module the cabins are copied from. |
 | `[Crew] SeatBonusResearch` | `research_lifesup_2: 25; research_lifesup_4: 25` | Percent seats per research. |
@@ -367,6 +386,8 @@ overrides it: its `ZZZ_` folders load after any numeric folder.
 
 ## Known limits and open questions
 
+"AI blocklist off", "Cabins are visible" and "Return legs" are Claude's choices, awaiting the user's view.
+
 - **Hestia has no cargo bay** (the user's decision, 2026-12-13): 4 seats and 30 days of supply stores, 8.5 t dry; up
   to 1 t of cargo can take the crew's place in the cabin (Total payload 1 t). With crew and propellant it is 10.3 t,
   still 0.3 t over a Sparrow: it flies on a Hawk or a Falcon (Crew Dragon class).
@@ -381,7 +402,29 @@ overrides it: its `ZZZ_` folders load after any numeric folder.
   Starting compartments (Realistic Economy `facility_placements.yaml`) are still placed for everyone.
 - **Athena** (`spacecraft_chem_extralarge`) has no variants and keeps compartments.
 - **Far-future reference trips** (Hecate, Hephaistos, Ariane, Cronos, Nike, Sirius, Zeus) are assumptions.
-- **Seats are a count, not a volume:** a cabin always offers all the ship's seats, and each crew member takes 1 t of
+- **Seats are a count, not a volume:** a cabin always offers all the ship's seats, and each crew member reserves 1 t of
   the Total payload, so a full Stratos Liner (18 seats) has 132 t left for cargo.
 - **Planner display:** limits per class show only as the greyed-out Schedule button with its tooltip, no
   "used / capacity" row per class.
+
+## Current issues
+
+Open points from the review of 2026-12-16, not decided yet:
+
+- **AI and the role variants:** AI companies see one general hold, the Total payload, so an AI Stratos Bulker carries
+  262 t of anything (1.75 × the Mixed), crew compartments included, and a Tanker 1.4 ×. AI money is infinite, so the
+  variant's price does not hold it back. A possible fix: for the AI, cap a role variant's capacity at its base ship's
+  (`AiCargoPatch`).
+- **Hermes Liner against Freighter:** after the habitat shell the Liner is 11 % heavier (181 t against 163 t) for 8
+  seats against 2 and the same holds: about 6 % less delta-v and 11 % dearer. Still the closest pair; heavier
+  outfitting per seat would widen it.
+- **Two names per role:** the in-game names say LINER and FREIGHTER, except Stratos and Centaur (CREW, CARGO), and the
+  descriptions and the Workshop text mix both (`tools/ship_variants.py`, `role_name`, `describe`).
+- **Vanilla scale (without the realism pack):**
+  - crew capacity drops sharply: in vanilla a Stratos carried about 50 people in 5-seat compartments (5 t each plus
+    1 t a person); now the Mixed Stratos has 2 seats and the Liner 21 (31 with both researches); Hermes about 150 →
+    68. Staffing a colony takes 2-3 times more flights.
+  - the existing ships are heavier with their hold equipment (Stratos 40 → 53 t, Hecate 30 → 59 t, Prometheus 50 →
+    92 t, Zeus 1,000 → 1,818 t): about 3-5 % less delta-v loaded.
+- **Not tested in game yet:** the reserved-space rule with research seats, the Cyclical Module Delivery limit, the
+  heavier Liners, the cabins added one at a time.

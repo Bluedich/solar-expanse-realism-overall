@@ -81,9 +81,10 @@ namespace RealisticHolds
                 "completed it. The ship's life-support tank grows by the same factor. Default: Improved Capsule Construction " +
                 "+25 %, STO Transports +25 %.");
             payloadPerSeat = cfg.Bind("Crew", "PayloadPerSeat", 1f,
-                "Tonnes of a ship's total payload (its cargo capacity) each crew member takes in the player's planner, whatever " +
-                "the crew's mass (0.1 t a person with Realistic Spacecraft): seat, room and life support. With the holds and the " +
-                "crew, the payload must fit the total payload. 0 = only the crew's mass counts. Default: 1 (vanilla's crew mass).");
+                "Tonnes of a ship's total payload (its cargo capacity) each crew member reserves in the player's planner, space " +
+                "that cargo cannot use (seat, room, life support). It is not mass: the crew weigh only themselves (0.1 t a person " +
+                "with Realistic Spacecraft). Liquids, bulk and cargo must fit what the crew leave of the total payload; a full " +
+                "cabin always flies. 0 = no reserved space. Default: 1.");
             string[] defaults = {
                 "id_resource_fuel, id_resource_hydrogen, id_resource_oxygen, id_resource_water, id_resource_nitrogen, id_resource_noblegas, id_resource_co2, id_resource_hel3",
                 "id_resource_metal, id_resource_steel, id_resource_alloy, id_resource_silicon, id_resource_volatile, id_resource_raremetal, id_resource_glass, id_resource_plastic",
@@ -135,8 +136,8 @@ namespace RealisticHolds
             int crewed = 0;
             foreach (Hold h in byId.Values) if (h.Seats > 0) crewed++;
             Plugin.Log.LogInfo("Holds: " + byId.Count + " ship types with seats and holds per class (" + crewed + " crewed); seat bonus " +
-                seatBonus.Value + "; a crew member takes " + PayloadPerSeat.ToString("0.###", CultureInfo.InvariantCulture) +
-                " t of the total payload.");
+                seatBonus.Value + "; a crew member reserves " + PayloadPerSeat.ToString("0.###", CultureInfo.InvariantCulture) +
+                " t of the total payload that cargo cannot use.");
         }
 
         internal static Hold Of(string typeId)
@@ -251,8 +252,53 @@ namespace RealisticHolds
     // Read by Realistic Storage (reflection): seats and holds of a ship type, or null when it has one general hold.
     public static class HoldsApi
     {
-        // { liquid, bulk, cargo } in tonnes, or null. The holds together can exceed the ship's total payload, so storage gets
-        // a split that counts each tonne once: liquid, then cargo, then bulk, up to the total payload.
+        // { liquid, bulk, cargo, total payload } in tonnes for the company (null = the type's own figure), or null for a ship
+        // type with one general hold. Each hold is a ceiling for its class; the total payload caps them together, so a parked
+        // Freighter (bulk 150, cargo 135, total 150) holds 150 t of bulk, or 135 t of goods, or any mix up to 150 t.
+        public static double[] Ceilings(string spacecraftTypeId, Game.Company company)
+        {
+            Hold h = Holds.Of(spacecraftTypeId);
+            if (h == null) return null;
+            double total = h.Liquid + h.Bulk + h.Cargo;
+            try
+            {
+                SpacecraftType t = Holds.FindType(spacecraftTypeId);
+                double cap = t == null ? 0 : company != null ? t.GetCargoCapacity(company) : t.CargoCapacity;
+                if (cap > 0 && !double.IsInfinity(cap)) total = cap;
+            }
+            catch { }
+            return new[] { h.Liquid, h.Bulk, h.Cargo, total };
+        }
+
+        // Read by Cyclical Module Delivery (reflection), for the player's cyclical trips. The tonnes of modules a trip can
+        // take: the cargo hold x the ships, and no more than the crew aboard leave of the total payload (modules come before
+        // resources). -1 when the ship type has one general hold or the ship is not the player's.
+        public static double ModuleRoom(Game.ObjectInfoDataScripts.CargoAll trip, CustomUpdate.Spacecraft sc, int countSC)
+        {
+            if (trip == null || sc == null) return -1;
+            Game.Company c = sc.GetCompany();
+            Hold h = Holds.Of(sc.spacecraftType);
+            if (c == null || !c.IsPlayer || h == null) return -1;
+            int n = Math.Max(1, countSC), cabins, crew;
+            List<string> wrong;
+            Planner.ByClass(trip, out cabins, out wrong, null, out crew);
+            return Math.Min(h.Cargo * n, Planner.CargoRoom(Planner.Total(sc.spacecraftType, c) * n, crew));
+        }
+
+        // Cuts a trip's resources to the holds and to what the crew leave of the total payload (modules stay), after Cyclical
+        // Module Delivery has loaded its modules.
+        public static void CutTrip(Game.ObjectInfoDataScripts.CargoAll trip, CustomUpdate.Spacecraft sc, int countSC)
+        {
+            if (trip == null || sc == null) return;
+            Game.Company c = sc.GetCompany();
+            Hold h = Holds.Of(sc.spacecraftType);
+            if (c == null || !c.IsPlayer || h == null) return;
+            int n = Math.Max(1, countSC);
+            Planner.Cut(trip, h, n, Planner.Total(sc.spacecraftType, c) * n);
+        }
+
+        // Older API (Realistic Storage 1.0.0): { liquid, bulk, cargo }, a fixed split that counts each tonne once (liquid,
+        // then cargo, then bulk, up to the total payload). Kept for that version; it under-counts the bulk a ship can hold.
         public static double[] HoldsOf(string spacecraftTypeId)
         {
             Hold h = Holds.Of(spacecraftTypeId);

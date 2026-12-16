@@ -29,7 +29,7 @@ namespace RealisticStorage
             if (o == null || o.BuySell || c == null || !c.IsPlayer) return null;   // BuySell: the offer buys (a sale)
             ObjectInfo where = o.WhereOffer;
             ObjectInfoData d = where == null ? null : where.GetObjectInfoData(c);
-            if (!Storage.Applies(d)) return null;
+            if (!Storage.LimitsPurchases(d)) return null;   // also during a new game's grace period
             k = Storage.ClassOf(o.Rd);
             return k < 0 ? null : d;
         }
@@ -172,7 +172,7 @@ namespace RealisticStorage
                     Manager.GameManager gm = MonoBehaviourSingleton<Manager.GameManager>.Instance;
                     Game.Company c = gm == null ? null : gm.Player;
                     ObjectInfoData d = c == null ? null : __1.GetObjectInfoData(c);
-                    if (!Storage.Applies(d) || __0.ListResources == null) return;
+                    if (!Storage.LimitsPurchases(d) || __0.ListResources == null) return;
                     double[] add = new double[Storage.NClass];
                     foreach (ResourcePriceOne r in __0.ListResources)
                     {

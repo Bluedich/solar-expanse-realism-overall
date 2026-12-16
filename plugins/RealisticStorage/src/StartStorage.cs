@@ -1,7 +1,8 @@
-// Starting storage: a few seconds after a load (and topped up until the limit starts), any stock of the player's company that its buildings and
-// ships cannot hold gets storage buildings, built at once and free, so nothing is ever over capacity. Measured, not
-// configured: it follows the start saves, Teddit's starting_resources.yaml and the Earth start supplies as they are.
-// An old save is converted the same way. In play, overflow never lasts (HardCap deletes it), so later loads add nothing.
+// Starting storage: a few seconds after a new game starts (and topped up until the limit starts), any stock of the player's
+// company that its buildings and ships cannot hold gets storage buildings, built at once and free, so nothing is ever over
+// capacity. Measured, not configured: it follows the start saves, Teddit's starting_resources.yaml and the Earth start
+// supplies as they are. A save from before this mod (no storage building anywhere) is converted the same way, once, when the
+// limit starts. Any other loaded save gets nothing: what overflows there is deleted (or kept, with DeleteOverflow off).
 //
 // Per class, few large buildings: as many full largest ones as fit, then the smallest one that holds the rest ([StartStorage] Families, the first family the location allows: surface
 // buildings on a body, orbital ones in an orbit, station modules on a station), and Margin on top.
@@ -29,7 +30,8 @@ namespace RealisticStorage
         internal static void Bind(ConfigFile cfg)
         {
             enabled = cfg.Bind("StartStorage", "Enabled", true,
-                "When the limit starts after a load, stock the company's buildings and ships cannot hold gets free storage buildings.");
+                "New games, and saves from before this mod (no storage building anywhere): stock the company's buildings and ships " +
+                "cannot hold gets free storage buildings. Other saves get none.");
             margin = cfg.Bind("StartStorage", "Margin", 0.1f, "Extra capacity on top of the stock, as a share (0.1 = 10 %).");
             delay = cfg.Bind("StartStorage", "DelaySeconds", 5f,
                 "Seconds (real time) after a save has loaded before starting storage is placed. It is topped up every 5 s after that " +
@@ -82,24 +84,73 @@ namespace RealisticStorage
         // Capacity one unit adds for class k (its own class, or any class).
         private static double UnitCap(FacilityBaseDescriptor fd, Game.Company c, int k)
         {
-            double[] one = new double[Storage.NClass + 1];
+            double[] one = new double[Storage.Len];
             Storage.AddBuilding(one, fd, c, 1);
             return one[k] + one[Storage.Any];
         }
+
+        // ---------------------------------------------------------------- when
+
+        internal enum CoverState { No, Yes, Wait }
+        private static int conversion = -1;   // this load: -1 not known yet, 0 the player already has storage buildings, 1 none
+
+        internal static void Reset() { conversion = -1; }
+
+        // Teddit has created the storage buildings (on the first load of a session it does so a little after loading).
+        private static bool Ready() { return Find("build_storage_tank_m") != null || Find("build_storage_otank_s") != null; }
+
+        // Whether the first check after this load places starting storage: a new game, or a save from before this mod (the
+        // player has no storage building anywhere). A save played with it never gets free storage again, whatever overflows
+        // (with DeleteOverflow off, overflow can last). Wait: not decided until Teddit has created the buildings.
+        internal static CoverState Covers(float sinceLoad)
+        {
+            if (!enabled.Value) return CoverState.No;
+            if (!Ready()) return sinceLoad < Storage.GraceSeconds + 60f ? CoverState.Wait : CoverState.No;
+            if (Storage.IsNewGame) return CoverState.Yes;
+            if (conversion < 0)
+            {
+                conversion = 1;
+                List<ObjectInfoData> datas = HardCap.PlayerDatas();
+                if (datas != null)
+                    foreach (ObjectInfoData d in datas)
+                    {
+                        if (d == null || d.ListFacility == null) continue;
+                        foreach (Facility f in d.ListFacility)
+                            if (f != null && f.facilityDescriptor != null && IsStorageBuilding(f.facilityDescriptor.ID)) { conversion = 0; break; }
+                        if (conversion == 0) break;
+                    }
+                if (conversion == 1) Plugin.Log.LogInfo("Starting storage: no storage building in this save, converting it (overflow gets storage once).");
+            }
+            return conversion == 1 ? CoverState.Yes : CoverState.No;
+        }
+
+        private static readonly string[] OurPrefixes = { "build_storage_", "module_storage_", "module_station_storage_" };
+
+        private static bool IsStorageBuilding(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return false;
+            foreach (string p in OurPrefixes) if (id.StartsWith(p, StringComparison.Ordinal)) return true;
+            foreach (List<string[]> l in byClass) foreach (string[] fam in l) if (Array.IndexOf(fam, id) >= 0) return true;
+            return false;
+        }
+
+        // ---------------------------------------------------------------- what
 
         // Adds storage at d for whatever overflows. True if anything was added.
         internal static bool Cover(ObjectInfoData d)
         {
             if (!enabled.Value || d == null || Storage.SinceLoad() < 0 || !Storage.ForCompany(d)) return false;
             double[] cap = Storage.Capacity(d), s = Storage.Stock(d);
-            if (Storage.Excess(cap, s) <= 0.5) return false;
-            if (Find("build_storage_tank_m") == null && Find("build_storage_otank_s") == null) return false;   // Teddit has not created them yet
+            double excess = Storage.Excess(cap, s);
+            if (excess <= 0.5) return false;
+            if (!Ready()) return false;   // Teddit has not created them yet
+            double[] unfit = Storage.Unfit(cap, s, excess);   // per class, what nothing there holds (ship holds and any-class storage counted)
             Game.Company c = d.company;
             StringBuilder log = new StringBuilder();
             bool added = false;
             for (int k = 0; k < Storage.NClass; k++)
             {
-                double need = (s[k] - cap[k]) * (1 + Math.Max(0, margin.Value));
+                double need = unfit[k] * (1 + Math.Max(0, margin.Value));
                 if (need <= 0.5) continue;
                 bool placed = false;
                 foreach (string[] fam in byClass[k])

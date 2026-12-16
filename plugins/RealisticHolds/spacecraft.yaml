@@ -48,7 +48,7 @@ spacecraft_chem_large:   # STRATOS (mixed)
 spacecraft_chem_large_liner:   # STRATOS CREW (liner)
   cloneFrom: spacecraft_chem_large
   name: STRATOS CREW
-  description: "Crew variant of Stratos: 21 seats with supplies for 180 days, 100 t of bulk and 90 t of cargo (goods and modules). 100 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Stratos variants."
+  description: "Crew variant of Stratos: 21 seats with supplies for 180 days, 100 t of bulk and 90 t of cargo (goods and modules). 100 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Stratos variants."
   icon: icons/variant_stratos_liner.png
   engineType: chemical
   fuelType: id_resource_fuel
@@ -65,11 +65,11 @@ spacecraft_chem_large_liner:   # STRATOS CREW (liner)
   thrust: 4800000
   timeToBuildInDays: 180
   maintenanceCostPerDay: 10
-  mass: 74.6
+  mass: 88.3
   fuelCapacity: 1000
   cargoCapacity: 100      # total payload; 21 seats, holds 0 t liquid, 100 t bulk, 90 t cargo
   maxLifeSupport: 756
-  buildCost: 117789       # Stratos vanilla value x 1.40 (dry mass)
+  buildCost: 139421       # Stratos vanilla value x 1.66 (dry mass)
 
 spacecraft_chem_large_tanker:   # STRATOS TANKER (tanker)
   cloneFrom: spacecraft_chem_large
@@ -100,7 +100,7 @@ spacecraft_chem_large_tanker:   # STRATOS TANKER (tanker)
 spacecraft_chem_large_freighter:   # STRATOS CARGO (freighter)
   cloneFrom: spacecraft_chem_large
   name: STRATOS CARGO
-  description: "Cargo variant of Stratos: 5 seats with supplies for 180 days, 100 t of bulk and 90 t of cargo (goods and modules). 100 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Stratos variants."
+  description: "Cargo variant of Stratos: 5 seats with supplies for 180 days, 100 t of bulk and 90 t of cargo (goods and modules). 100 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Stratos variants."
   icon: icons/variant_stratos_freighter.png
   engineType: chemical
   fuelType: id_resource_fuel
@@ -158,7 +158,7 @@ spacecraft_electric_small:   # HERMES (mixed)
 spacecraft_electric_small_liner:   # HERMES LINER (liner)
   cloneFrom: spacecraft_electric_small
   name: HERMES LINER
-  description: "Crew variant of Hermes: 68 seats with supplies for 270 days, 300 t of bulk and 270 t of cargo (goods and modules). 300 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hermes variants."
+  description: "Crew variant of Hermes: 68 seats with supplies for 270 days, 300 t of bulk and 270 t of cargo (goods and modules). 300 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Hermes variants."
   icon: icons/variant_hermes_liner.png
   engineType: electric
   fuelType: id_resource_noblegas
@@ -174,11 +174,11 @@ spacecraft_electric_small_liner:   # HERMES LINER (liner)
   thrust: 160
   timeToBuildInDays: 450
   maintenanceCostPerDay: 10
-  mass: 154
+  mass: 183
   fuelCapacity: 300
   cargoCapacity: 300      # total payload; 68 seats, holds 0 t liquid, 300 t bulk, 270 t cargo
   maxLifeSupport: 3672
-  buildCost: 306500       # Hermes vanilla value x 2.00 (dry mass)
+  buildCost: 364218       # Hermes vanilla value x 2.38 (dry mass)
 
 spacecraft_electric_small_tanker:   # HERMES TANKER (tanker)
   cloneFrom: spacecraft_electric_small
@@ -208,7 +208,7 @@ spacecraft_electric_small_tanker:   # HERMES TANKER (tanker)
 spacecraft_electric_small_freighter:   # HERMES FREIGHTER (freighter)
   cloneFrom: spacecraft_electric_small
   name: HERMES FREIGHTER
-  description: "Freighter variant of Hermes: 17 seats with supplies for 270 days, 300 t of bulk and 270 t of cargo (goods and modules). 300 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hermes variants."
+  description: "Freighter variant of Hermes: 17 seats with supplies for 270 days, 300 t of bulk and 270 t of cargo (goods and modules). 300 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Hermes variants."
   icon: icons/variant_hermes_freighter.png
   engineType: electric
   fuelType: id_resource_noblegas
@@ -264,7 +264,7 @@ spacecraft_electric_mid:   # HECATE (mixed)
 spacecraft_electric_mid_liner:   # HECATE LINER (liner)
   cloneFrom: spacecraft_electric_mid
   name: HECATE LINER
-  description: "Crew variant of Hecate: 113 seats with supplies for 365 days, 500 t of bulk and 450 t of cargo (goods and modules). 500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hecate variants."
+  description: "Crew variant of Hecate: 113 seats with supplies for 365 days, 500 t of bulk and 450 t of cargo (goods and modules). 500 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Hecate variants."
   icon: icons/variant_hecate_liner.png
   engineType: electric
   fuelType: id_resource_noblegas
@@ -280,11 +280,11 @@ spacecraft_electric_mid_liner:   # HECATE LINER (liner)
   thrust: 240
   timeToBuildInDays: 365
   maintenanceCostPerDay: 10
-  mass: 192
+  mass: 232
   fuelCapacity: 180
   cargoCapacity: 500      # total payload; 113 seats, holds 0 t liquid, 500 t bulk, 450 t cargo
   maxLifeSupport: 8249
-  buildCost: 552284       # Hecate vanilla value x 3.25 (dry mass)
+  buildCost: 667343       # Hecate vanilla value x 3.93 (dry mass)
 
 spacecraft_electric_mid_tanker:   # HECATE TANKER (tanker)
   cloneFrom: spacecraft_electric_mid
@@ -314,7 +314,7 @@ spacecraft_electric_mid_tanker:   # HECATE TANKER (tanker)
 spacecraft_electric_mid_freighter:   # HECATE FREIGHTER (freighter)
   cloneFrom: spacecraft_electric_mid
   name: HECATE FREIGHTER
-  description: "Freighter variant of Hecate: 28 seats with supplies for 365 days, 500 t of bulk and 450 t of cargo (goods and modules). 500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hecate variants."
+  description: "Freighter variant of Hecate: 28 seats with supplies for 365 days, 500 t of bulk and 450 t of cargo (goods and modules). 500 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Hecate variants."
   icon: icons/variant_hecate_freighter.png
   engineType: electric
   fuelType: id_resource_noblegas
@@ -370,7 +370,7 @@ spacecraft_nuke_small:   # PROMETHEUS (mixed)
 spacecraft_nuke_small_liner:   # PROMETHEUS LINER (liner)
   cloneFrom: spacecraft_nuke_small
   name: PROMETHEUS LINER
-  description: "Crew variant of Prometheus: 188 seats with supplies for 270 days, 800 t of bulk and 720 t of cargo (goods and modules). 800 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Prometheus variants."
+  description: "Crew variant of Prometheus: 188 seats with supplies for 270 days, 800 t of bulk and 720 t of cargo (goods and modules). 800 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Prometheus variants."
   icon: icons/variant_prometheus_liner.png
   engineType: nuclear
   fuelType: id_resource_hydrogen
@@ -386,11 +386,11 @@ spacecraft_nuke_small_liner:   # PROMETHEUS LINER (liner)
   thrust: 1000000
   timeToBuildInDays: 365
   maintenanceCostPerDay: 10
-  mass: 318
+  mass: 373
   fuelCapacity: 1000
   cargoCapacity: 800      # total payload; 188 seats, holds 0 t liquid, 800 t bulk, 720 t cargo
   maxLifeSupport: 10152
-  buildCost: 358310       # Prometheus vanilla value x 3.45 (dry mass)
+  buildCost: 420282       # Prometheus vanilla value x 4.04 (dry mass)
 
 spacecraft_nuke_small_tanker:   # PROMETHEUS TANKER (tanker)
   cloneFrom: spacecraft_nuke_small
@@ -420,7 +420,7 @@ spacecraft_nuke_small_tanker:   # PROMETHEUS TANKER (tanker)
 spacecraft_nuke_small_freighter:   # PROMETHEUS FREIGHTER (freighter)
   cloneFrom: spacecraft_nuke_small
   name: PROMETHEUS FREIGHTER
-  description: "Freighter variant of Prometheus: 47 seats with supplies for 270 days, 800 t of bulk and 720 t of cargo (goods and modules). 800 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Prometheus variants."
+  description: "Freighter variant of Prometheus: 47 seats with supplies for 270 days, 800 t of bulk and 720 t of cargo (goods and modules). 800 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Prometheus variants."
   icon: icons/variant_prometheus_freighter.png
   engineType: nuclear
   fuelType: id_resource_hydrogen
@@ -476,7 +476,7 @@ spacecraft_nuke_mid:   # HEPHAISTOS (mixed)
 spacecraft_nuke_mid_liner:   # HEPHAISTOS LINER (liner)
   cloneFrom: spacecraft_nuke_mid
   name: HEPHAISTOS LINER
-  description: "Crew variant of Hephaistos: 372 seats with supplies for 120 days, 1500 t of bulk and 1350 t of cargo (goods and modules). 1500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hephaistos variants."
+  description: "Crew variant of Hephaistos: 372 seats with supplies for 120 days, 1500 t of bulk and 1350 t of cargo (goods and modules). 1500 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Hephaistos variants."
   icon: icons/variant_hephaistos_liner.png
   engineType: nuclear
   fuelType: id_resource_hydrogen
@@ -492,11 +492,11 @@ spacecraft_nuke_mid_liner:   # HEPHAISTOS LINER (liner)
   thrust: 850000
   timeToBuildInDays: 450
   maintenanceCostPerDay: 10
-  mass: 631
+  mass: 714
   fuelCapacity: 1000
   cargoCapacity: 1500      # total payload; 372 seats, holds 0 t liquid, 1500 t bulk, 1350 t cargo
   maxLifeSupport: 8928
-  buildCost: 595022       # Hephaistos vanilla value x 3.69 (dry mass)
+  buildCost: 673289       # Hephaistos vanilla value x 4.18 (dry mass)
 
 spacecraft_nuke_mid_tanker:   # HEPHAISTOS TANKER (tanker)
   cloneFrom: spacecraft_nuke_mid
@@ -526,7 +526,7 @@ spacecraft_nuke_mid_tanker:   # HEPHAISTOS TANKER (tanker)
 spacecraft_nuke_mid_freighter:   # HEPHAISTOS FREIGHTER (freighter)
   cloneFrom: spacecraft_nuke_mid
   name: HEPHAISTOS FREIGHTER
-  description: "Freighter variant of Hephaistos: 93 seats with supplies for 120 days, 1500 t of bulk and 1350 t of cargo (goods and modules). 1500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Hephaistos variants."
+  description: "Freighter variant of Hephaistos: 93 seats with supplies for 120 days, 1500 t of bulk and 1350 t of cargo (goods and modules). 1500 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Hephaistos variants."
   icon: icons/variant_hephaistos_freighter.png
   engineType: nuclear
   fuelType: id_resource_hydrogen
@@ -582,7 +582,7 @@ spacecraft_nuke_large:   # ARIANE (mixed)
 spacecraft_nuke_large_liner:   # ARIANE LINER (liner)
   cloneFrom: spacecraft_nuke_large
   name: ARIANE LINER
-  description: "Crew variant of Ariane: 628 seats with supplies for 90 days, 2500 t of bulk and 2250 t of cargo (goods and modules). 2500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Ariane variants."
+  description: "Crew variant of Ariane: 628 seats with supplies for 90 days, 2500 t of bulk and 2250 t of cargo (goods and modules). 2500 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Ariane variants."
   icon: icons/variant_ariane_liner.png
   engineType: nuclear
   fuelType: id_resource_hydrogen
@@ -598,11 +598,11 @@ spacecraft_nuke_large_liner:   # ARIANE LINER (liner)
   thrust: 1000000
   timeToBuildInDays: 540
   maintenanceCostPerDay: 10
-  mass: 1099
+  mass: 1216
   fuelCapacity: 1500
   cargoCapacity: 2500      # total payload; 628 seats, holds 0 t liquid, 2500 t bulk, 2250 t cargo
   maxLifeSupport: 11304
-  buildCost: 1667812       # Ariane vanilla value x 3.51 (dry mass)
+  buildCost: 1845367       # Ariane vanilla value x 3.88 (dry mass)
 
 spacecraft_nuke_large_tanker:   # ARIANE TANKER (tanker)
   cloneFrom: spacecraft_nuke_large
@@ -632,7 +632,7 @@ spacecraft_nuke_large_tanker:   # ARIANE TANKER (tanker)
 spacecraft_nuke_large_freighter:   # ARIANE FREIGHTER (freighter)
   cloneFrom: spacecraft_nuke_large
   name: ARIANE FREIGHTER
-  description: "Freighter variant of Ariane: 157 seats with supplies for 90 days, 2500 t of bulk and 2250 t of cargo (goods and modules). 2500 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Ariane variants."
+  description: "Freighter variant of Ariane: 157 seats with supplies for 90 days, 2500 t of bulk and 2250 t of cargo (goods and modules). 2500 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Ariane variants."
   icon: icons/variant_ariane_freighter.png
   engineType: nuclear
   fuelType: id_resource_hydrogen
@@ -688,7 +688,7 @@ spacecraft_nuke_nolv:   # CRONOS (mixed)
 spacecraft_nuke_nolv_liner:   # CRONOS LINER (liner)
   cloneFrom: spacecraft_nuke_nolv
   name: CRONOS LINER
-  description: "Crew variant of Cronos: 247 seats with supplies for 120 days, 1000 t of bulk and 900 t of cargo (goods and modules). 1000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Cronos variants."
+  description: "Crew variant of Cronos: 247 seats with supplies for 120 days, 1000 t of bulk and 900 t of cargo (goods and modules). 1000 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Cronos variants."
   icon: icons/variant_cronos_liner.png
   engineType: nuclear
   fuelType: id_resource_hydrogen
@@ -704,11 +704,11 @@ spacecraft_nuke_nolv_liner:   # CRONOS LINER (liner)
   thrust: 42000000
   timeToBuildInDays: 720
   maintenanceCostPerDay: 10
-  mass: 1052
+  mass: 1115
   fuelCapacity: 1400
   cargoCapacity: 1000      # total payload; 247 seats, holds 0 t liquid, 1000 t bulk, 900 t cargo
   maxLifeSupport: 5928
-  buildCost: 1342979       # Cronos vanilla value x 1.40 (dry mass)
+  buildCost: 1423404       # Cronos vanilla value x 1.48 (dry mass)
 
 spacecraft_nuke_nolv_tanker:   # CRONOS TANKER (tanker)
   cloneFrom: spacecraft_nuke_nolv
@@ -738,7 +738,7 @@ spacecraft_nuke_nolv_tanker:   # CRONOS TANKER (tanker)
 spacecraft_nuke_nolv_freighter:   # CRONOS FREIGHTER (freighter)
   cloneFrom: spacecraft_nuke_nolv
   name: CRONOS FREIGHTER
-  description: "Freighter variant of Cronos: 61 seats with supplies for 120 days, 1000 t of bulk and 900 t of cargo (goods and modules). 1000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Cronos variants."
+  description: "Freighter variant of Cronos: 61 seats with supplies for 120 days, 1000 t of bulk and 900 t of cargo (goods and modules). 1000 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Cronos variants."
   icon: icons/variant_cronos_freighter.png
   engineType: nuclear
   fuelType: id_resource_hydrogen
@@ -794,7 +794,7 @@ spacecraft_fusion_small:   # NIKE (mixed)
 spacecraft_fusion_small_liner:   # NIKE LINER (liner)
   cloneFrom: spacecraft_fusion_small
   name: NIKE LINER
-  description: "Crew variant of Nike: 1261 seats with supplies for 90 days, 5000 t of bulk and 4500 t of cargo (goods and modules). 5000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Nike variants."
+  description: "Crew variant of Nike: 1261 seats with supplies for 90 days, 5000 t of bulk and 4500 t of cargo (goods and modules). 5000 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Nike variants."
   icon: icons/variant_nike_liner.png
   engineType: fusion
   fuelType: id_resource_hydrogen
@@ -810,11 +810,11 @@ spacecraft_fusion_small_liner:   # NIKE LINER (liner)
   thrust: 6000000
   timeToBuildInDays: 540
   maintenanceCostPerDay: 10
-  mass: 2218
+  mass: 2404
   fuelCapacity: 5000
   cargoCapacity: 5000      # total payload; 1261 seats, holds 0 t liquid, 5000 t bulk, 4500 t cargo
   maxLifeSupport: 22698
-  buildCost: 4170057       # Nike vanilla value x 3.62 (dry mass)
+  buildCost: 4519755       # Nike vanilla value x 3.92 (dry mass)
 
 spacecraft_fusion_small_tanker:   # NIKE TANKER (tanker)
   cloneFrom: spacecraft_fusion_small
@@ -844,7 +844,7 @@ spacecraft_fusion_small_tanker:   # NIKE TANKER (tanker)
 spacecraft_fusion_small_freighter:   # NIKE FREIGHTER (freighter)
   cloneFrom: spacecraft_fusion_small
   name: NIKE FREIGHTER
-  description: "Freighter variant of Nike: 315 seats with supplies for 90 days, 5000 t of bulk and 4500 t of cargo (goods and modules). 5000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Nike variants."
+  description: "Freighter variant of Nike: 315 seats with supplies for 90 days, 5000 t of bulk and 4500 t of cargo (goods and modules). 5000 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Nike variants."
   icon: icons/variant_nike_freighter.png
   engineType: fusion
   fuelType: id_resource_hydrogen
@@ -900,7 +900,7 @@ spacecraft_fusion_mid:   # SIRIUS (mixed)
 spacecraft_fusion_mid_liner:   # SIRIUS LINER (liner)
   cloneFrom: spacecraft_fusion_mid
   name: SIRIUS LINER
-  description: "Crew variant of Sirius: 2549 seats with supplies for 60 days, 10000 t of bulk and 9000 t of cargo (goods and modules). 10000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Sirius variants."
+  description: "Crew variant of Sirius: 2549 seats with supplies for 60 days, 10000 t of bulk and 9000 t of cargo (goods and modules). 10000 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Sirius variants."
   icon: icons/variant_sirius_liner.png
   engineType: fusion
   fuelType: id_resource_hydrogen
@@ -916,11 +916,11 @@ spacecraft_fusion_mid_liner:   # SIRIUS LINER (liner)
   thrust: 9800000
   timeToBuildInDays: 630
   maintenanceCostPerDay: 10
-  mass: 4200
+  mass: 4494
   fuelCapacity: 3000
   cargoCapacity: 10000      # total payload; 2549 seats, holds 0 t liquid, 10000 t bulk, 9000 t cargo
   maxLifeSupport: 30588
-  buildCost: 14240984       # Sirius vanilla value x 4.59 (dry mass)
+  buildCost: 15237852       # Sirius vanilla value x 4.91 (dry mass)
 
 spacecraft_fusion_mid_tanker:   # SIRIUS TANKER (tanker)
   cloneFrom: spacecraft_fusion_mid
@@ -950,7 +950,7 @@ spacecraft_fusion_mid_tanker:   # SIRIUS TANKER (tanker)
 spacecraft_fusion_mid_freighter:   # SIRIUS FREIGHTER (freighter)
   cloneFrom: spacecraft_fusion_mid
   name: SIRIUS FREIGHTER
-  description: "Freighter variant of Sirius: 637 seats with supplies for 60 days, 10000 t of bulk and 9000 t of cargo (goods and modules). 10000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Sirius variants."
+  description: "Freighter variant of Sirius: 637 seats with supplies for 60 days, 10000 t of bulk and 9000 t of cargo (goods and modules). 10000 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Sirius variants."
   icon: icons/variant_sirius_freighter.png
   engineType: fusion
   fuelType: id_resource_hydrogen
@@ -1006,7 +1006,7 @@ spacecraft_fusion_large:   # ZEUS (mixed)
 spacecraft_fusion_large_liner:   # ZEUS LINER (liner)
   cloneFrom: spacecraft_fusion_large
   name: ZEUS LINER
-  description: "Crew variant of Zeus: 5149 seats with supplies for 30 days, 20000 t of bulk and 18000 t of cargo (goods and modules). 20000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Zeus variants."
+  description: "Crew variant of Zeus: 5149 seats with supplies for 30 days, 20000 t of bulk and 18000 t of cargo (goods and modules). 20000 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Zeus variants."
   icon: icons/variant_zeus_liner.png
   engineType: fusion
   fuelType: id_resource_hydrogen
@@ -1022,11 +1022,11 @@ spacecraft_fusion_large_liner:   # ZEUS LINER (liner)
   thrust: 40000000
   timeToBuildInDays: 720
   maintenanceCostPerDay: 10
-  mass: 8518
+  mass: 8985
   fuelCapacity: 5000
   cargoCapacity: 20000      # total payload; 5149 seats, holds 0 t liquid, 20000 t bulk, 18000 t cargo
   maxLifeSupport: 30894
-  buildCost: 33383251       # Zeus vanilla value x 4.69 (dry mass)
+  buildCost: 35213490       # Zeus vanilla value x 4.94 (dry mass)
 
 spacecraft_fusion_large_tanker:   # ZEUS TANKER (tanker)
   cloneFrom: spacecraft_fusion_large
@@ -1056,7 +1056,7 @@ spacecraft_fusion_large_tanker:   # ZEUS TANKER (tanker)
 spacecraft_fusion_large_freighter:   # ZEUS FREIGHTER (freighter)
   cloneFrom: spacecraft_fusion_large
   name: ZEUS FREIGHTER
-  description: "Freighter variant of Zeus: 1287 seats with supplies for 30 days, 20000 t of bulk and 18000 t of cargo (goods and modules). 20000 t of payload in all, 1 t per crew member. Same engines and propellant tanks as the other Zeus variants."
+  description: "Freighter variant of Zeus: 1287 seats with supplies for 30 days, 20000 t of bulk and 18000 t of cargo (goods and modules). 20000 t of payload in all, 1 t of it reserved per crew member. Same engines and propellant tanks as the other Zeus variants."
   icon: icons/variant_zeus_freighter.png
   engineType: fusion
   fuelType: id_resource_hydrogen

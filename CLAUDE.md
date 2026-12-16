@@ -272,25 +272,41 @@ look for in the logs:
   cheaper per tonne. Ground storage needs no research. Orbital and station storage: small with Modular
   Microgravity Infrastructure, medium with Orbital Construction (new; also orbital construction, fuel production
   and the station construction module; takes Spin-Grav Habitation's place under the station tech), large with
-  Expanded Orbital Storage (new, after Orbital Construction).
+  Expanded Orbital Storage (new, after Orbital Construction). A parked ship's class holds store their own class up to
+  its Total payload; rockets standing at a site hold their own propellant load. A cyclical route whose ship would
+  leave stock without storage is paused before it leaves, with a notification; resuming it flies anyway and deletes
+  the stock (2026-12-16). Free starting storage only on new games (and once for a save from before the mod).
 - **Contracts ask for the end result, not the way:** objectives that prescribe research, a vehicle to build or
   equipment to deliver first are removed (Lunar Landing keeps "crew to Luna" and "crew back to Earth"). Table
   and exceptions in the ResultOnlyContracts README; its own plugin (the user's decision), `src/ContractObjectives.cs`.
 - **Crew seats and holds (Realistic Holds, 2026-12-13):** no Crew Compartments for the player; every crewed ship has
   seats (real-world crew capacities) and its payload is split into liquid, bulk and cargo holds matching Realistic
-  Storage's classes (cargo = goods and every module), in whole tonnes. Ships come in variants: Liner, Tanker,
+  Storage's classes (cargo = goods and every module), in whole tonnes (the mission planner loads only whole tonnes,
+  so a fractional hold is unusable; the user rejected Hestia's 0.5 t cargo). Ships come in variants: Liner, Tanker,
   Freighter, Bulker, Mixed (Hestia Liner only; Artemis + Tanker; Centaur Cargo + Tanker + Crew; Selene
   Freighter + Tanker; Stratos (Crew, Cargo), Hermes, Hecate and every far-future ship all five; the existing IDs keep one role).
   Payloads follow the user's study (2026-12-14; structure-limited, delta-v disregarded): Bulker 1.75 ×, Tanker 1.4 ×,
   Freighter 0.9 × the base payload, a Liner's crew + quarters + supplies 0.65 ×. Seats, three holds and the
   game's cargo capacity shown as "Total payload" (the unreinforced structure's limit, 1 ×) and nothing else: each hold
-  is a ceiling for its class, the Total payload caps everything aboard, a crew member taking 1 t of it while weighing 0.1 t (a shared hold with a room per seat was tried
+  is a ceiling for its class, the Total payload caps everything aboard, a crew member reserving 1 t of it that cargo cannot use while weighing 0.1 t (space, not mass; a full cabin always flies, 2026-12-16) (a shared hold with a room per seat was tried
   and dropped, 2026-12-14). So cargo fully replaces crew (a Liner's cargo hold = the Freighter's), crew replace cargo to
   a lesser extent (a Freighter has a quarter of its Liner's seats), bulk replaces cargo or crew (bulk hold up to 1 ×). Dry mass =
   base structure + the holds' equipment with square-cube scale economies. Improved Capsule Construction and STO
   Transports add 25 % seats each, and the life-support tank grows with them. Supplies keep the ship's tank and the
   vanilla leniency. The AI keeps compartments and one general hold (least coupling with AI code; its advantages are
   accepted). The base functionality is a standalone mod (plugin + its own Teddit data); the realism pack overrides it.
+  Values come from `tools/ship_variants.py`: never edit the generated YAML by hand, and apply by hand what it only
+  prints (the existing ship IDs in Realistic Spacecraft's `spacecraft.yaml`, the economy lines). Read the Realistic
+  Holds README's "Known limits and open questions" before changing it.
+- **When a feature gets its own plugin:** only for a strong modularisation reason or if it is installable alone
+  (works with only the game, BepInEx and at most Teddit, and does not fit the host plugin's theme); otherwise fold it
+  into an existing plugin. Examples: result-only contracts were folded into the starting-tech plugin, and the user
+  made them their own mod (2026-12-10); upkeep tooltips likewise (UI only, reads the game's own values; 2026-12-13).
+  Counter-example: the satellite economy was split into a "Satellites Expanded" plugin and reverted (2026-12-12): it
+  is woven into Realistic Economy's money model (PPP factor read by reflection, two plugins editing the same balance
+  tooltip and depending on patch order, duplicated helpers, a standalone balance nobody validated). A feature tied
+  to another plugin's money model is not "installable alone" just because it could be made to run alone. A new
+  plugin needs a folder, `.gitignore` `!` rules for the folder and its cfg, and rows in README.md and CLAUDE.md.
 
 ## Git
 
@@ -298,4 +314,10 @@ look for in the logs:
   (exception: a Workshop release is committed, tagged and pushed without asking; "Workshop releases").
 - Several Claude sessions may work in this tree at once. Check `git status` and `git log` before committing,
   and stage only your own files.
+- **Never `git checkout -- <file>` or `git restore` a whole file** to undo your own changes, and never overwrite a
+  whole file you share: other sessions edit the same uncommitted files (often through scripts, so nothing backs their
+  edits up). Run `git diff <file>`, check every hunk is yours, and reverse only your hunks with targeted edits.
+- The user works on two PCs (setup steps: README.md, "Setting up on a new PC"). Project knowledge and the user's
+  decisions go into these docs (CLAUDE.md, the READMEs), not into Claude's memory, which stays on one machine.
+  Pull before starting; the work is not on the other PC until it is pushed.
 - A new top-level file or a new mod folder needs a `!` rule in `.gitignore`.

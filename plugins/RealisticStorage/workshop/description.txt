@@ -13,6 +13,7 @@ Energy and people are not limited.
 [*][b]Storage buildings[/b] in three sizes: Propellant Tank, Tank Farm and Propellant Terminal; Materials Bin, Materials Yard and Bulk Terminal; Storage Shelter, Warehouse and Logistics Centre; in orbit, Orbital Tank, Propellant Depot and Depot Complex, Cargo Rack, Cargo Hub and Freight Terminal; on stations, Stowage, Logistics and Logistics Hub Modules. The small ones are kits: build them at home, deliver them, and they set up where they land. Bigger is much cheaper per tonne.
 [*][b]Production buildings[/b] keep a buffer: a mine 100 days of its output, a factory 100 days of its products, a habitat a year of supplies for its people; launch pads, assemblies and station cores have their own stores.
 [*][b]Parked ships[/b]: their holds and propellant tanks count while they stay.
+[*][b]Rockets[/b] standing at a launch site hold their own propellant load until they fly.
 [/list]
 Ground storage needs no research. Orbital and station storage comes with Modular Microgravity Infrastructure.
 
@@ -22,7 +23,9 @@ Ground storage needs no research. Orbital and station storage comes with Modular
 [*]Market purchases are capped at the room: you never pay for what cannot be stored.
 [*]A payload-container flight to a place without room is refused, with the reason in the button's tooltip.
 [*]A departing ship or a scrapped building whose storage is still needed asks first and lists what will be lost.
-[*]Your starting stock gets free storage buildings when the game loads, so nothing starts over capacity. Old saves are converted the same way.
+[*]A cyclical route whose ship would leave stock without storage is paused before it leaves, with a notification saying where and what. Build storage there and resume it.
+[*]Anything deleted without such a warning is listed in a pop-up.
+[*]Your starting stock gets free storage buildings when a new game starts, so nothing starts over capacity. A save from before this mod is converted the same way, once.
 [/list]
 
 [h2]See it in the game[/h2]
@@ -34,7 +37,7 @@ Ground storage needs no research. Orbital and station storage comes with Modular
 [h2]Good to know[/h2]
 [list]
 [*]Only the player is limited; AI companies are not touched.
-[*]Works with [b]Realistic Holds[/b]: a ship's liquid, bulk and cargo holds store only their own class.
+[*]Works with [b]Realistic Holds[/b]: a ship's liquid, bulk and cargo holds store only their own class, up to the ship's total payload.
 [*]Settings: BepInEx\config\hugos.solarexpanse.realisticstorage.cfg (classes, buffers, building capacities, the hard cap).
 [*]Removing it from a save that has storage buildings is not supported.
 [/list]

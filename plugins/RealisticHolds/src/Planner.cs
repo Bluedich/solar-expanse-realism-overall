@@ -7,8 +7,10 @@
 //   - a class holds more than its hold x the number of ships: liquids, bulk, cargo (goods, supplies loaded as cargo,
 //     and every module but the cabins);
 //   - there are more cabins than ships, or a cabin of another ship type;
-//   - liquids + bulk + cargo + [Crew] PayloadPerSeat (1 t) per crew member exceed the total payload x ships: a person
-//     weighs 0.1 t (Realistic Spacecraft) but takes a tonne of payload (seat, room, life support), as in vanilla.
+//   - liquids + bulk + cargo exceed what the crew leave of the total payload x ships: each crew member reserves
+//     [Crew] PayloadPerSeat (1 t) of it that cargo cannot use (seat, room, life support). The crew's mass is only their
+//     own (0.1 t a person with Realistic Spacecraft), in the game's mass checks; a full cabin always flies, even when its
+//     reserved space is more than the total payload (it then leaves no room for cargo).
 // Crew are limited by each cabin's slider (its seats). A cyclical trip is cut to the holds and then to the total
 // payload, last row first; the crew keep their seats.
 // Ship tooltips list the seats and the holds, and call the cargo capacity "Total payload". C# 5 (see build.ps1).
@@ -98,22 +100,24 @@ namespace RealisticHolds
                     b.Append((b.Length == 0 ? "" : "; ") + Holds.ClassNames[k] + " " + T(used[k]) + " t, hold " + T(cap) + " t");
             }
             double total = Total(type, p.FlyCompany) * n;
-            if (crew > 0 && Payload(used, crew) > total + Tol)
-                b.Append((b.Length == 0 ? "" : "; ") + "payload " + T(used[0] + used[1] + used[2]) + " t + " + crew + " crew x " +
-                    T(Holds.PayloadPerSeat) + " t = " + T(Payload(used, crew)) + " t, total payload " + T(total) + " t");
+            double load = used[0] + used[1] + used[2], room = CargoRoom(total, crew);
+            if (crew > 0 && load > room + Tol)
+                b.Append((b.Length == 0 ? "" : "; ") + "cargo " + T(load) + " t, room beside " + crew + " crew " + T(room) + " t (total payload " +
+                    T(total) + " t, " + T(Holds.PayloadPerSeat) + " t reserved per crew member)");
             if (cabins > n) b.Append((b.Length == 0 ? "" : "; ") + cabins + " sets of seats for " + n + " ship" + (n > 1 ? "s" : ""));
             if (wrong.Count > 0) b.Append((b.Length == 0 ? "" : "; ") + "seats of another ship type");
             if (b.Length == 0) return null;
             string name = type.ID;
             try { string nm = type.Name; if (!string.IsNullOrEmpty(nm)) name = nm; } catch { }
-            return "Holds of the " + name + ": " + b + ". Liquids, bulk and cargo (goods and modules) each go in their own hold; each crew member takes " +
-                T(Holds.PayloadPerSeat) + " t of the total payload.";
+            return "Holds of the " + name + ": " + b + ". Liquids, bulk and cargo (goods and modules) each go in their own hold; each crew member reserves " +
+                T(Holds.PayloadPerSeat) + " t of the total payload that cargo cannot use.";
         }
 
-        // Payload taken: the holds' contents and PayloadPerSeat per crew member.
-        internal static double Payload(double[] used, int crew)
+        // What the crew leave of the total payload for liquids, bulk and cargo: each reserves PayloadPerSeat that cargo cannot
+        // use. Never below 0: a full cabin flies, with no room for cargo.
+        internal static double CargoRoom(double total, int crew)
         {
-            return used[Holds.Liquid] + used[Holds.Bulk] + used[Holds.Cargo] + crew * Holds.PayloadPerSeat;
+            return Math.Max(0, total - crew * Holds.PayloadPerSeat);
         }
 
         // The ship type's total payload (cargo capacity) for the company.
@@ -136,7 +140,7 @@ namespace RealisticHolds
             if (any) CutClasses(ca, over);
             if (crew <= 0) return;
             used = ByClass(ca, out cabins, out wrong, null, out crew);
-            double excess = Payload(used, crew) - total;
+            double excess = used[0] + used[1] + used[2] - CargoRoom(total, crew);
             if (excess <= Tol) return;
             double[] cut = new double[Holds.NClass];
             foreach (int k in new[] { Holds.Cargo, Holds.Bulk, Holds.Liquid })
@@ -246,7 +250,7 @@ namespace RealisticHolds
                 rows.Add(new ValueTuple<string, string>("Crew seats:", "<color=white>" + Holds.Seats(h, c) + "</color>"));
                 string massFormat = Language.LEManager.Get("UI.MassFormat", null);
                 if (h.Seats > 0 && Holds.PayloadPerSeat > 0)
-                    rows.Add(new ValueTuple<string, string>("Payload per crew member:", Mass(Holds.PayloadPerSeat, massFormat)));
+                    rows.Add(new ValueTuple<string, string>("Space reserved per crew member:", Mass(Holds.PayloadPerSeat, massFormat)));
                 for (int k = 0; k < Holds.NClass; k++)
                     if (h.Of(k) > 0) rows.Add(new ValueTuple<string, string>(Holds.ClassNames[k] + " hold:", Mass(h.Of(k), massFormat)));
                 __result.InsertRange(at, rows);

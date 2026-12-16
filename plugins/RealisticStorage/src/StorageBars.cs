@@ -128,13 +128,14 @@ namespace RealisticStorage
             info.Room = Storage.Room(cap, stock, kind);
             info.Total = info.Used + info.Room;
             info.Excess = Storage.Excess(cap, stock);
-            info.Own = cap[kind];
+            // own: the class's buildings, ship tanks and rocket tanks, and the class holds of ships (each up to its total payload)
+            info.Own = cap[kind] + cap[Storage.ShipSlot(kind)];
             info.Shared = cap[Storage.Any];
             Dictionary<string, Source> own = new Dictionary<string, Source>(), shared = new Dictionary<string, Source>();
             if (d.ListFacility != null)
                 foreach (Facility f in d.ListFacility)
                 {
-                    if (f == null || f.facilityDescriptor == null || f.Quantity <= 0) continue;
+                    if (f == null || f.facilityDescriptor == null || f.Quantity <= 0 || !f.ValidCanAddFacility) continue;
                     double[] a = StorageUi.Of(f.facilityDescriptor, c, f.Quantity);
                     string name = Display(f.facilityDescriptor.Name, f.facilityDescriptor.ID);
                     Add(own, name, a[kind], f.Quantity);
@@ -144,11 +145,20 @@ namespace RealisticStorage
                 foreach (CustomUpdate.Spacecraft s in d.ListSpaceCrafts)
                 {
                     if (!Storage.Parked(s)) continue;
-                    double[] a = new double[Storage.NClass + 1];
+                    double[] a = new double[Storage.Len];
                     Storage.AddShip(a, s, c);
                     string name = Display(s.spacecraftType == null ? null : s.spacecraftType.Name, "ship");
                     Add(own, name + (kind == Storage.Fluids ? " (tanks)" : ""), a[kind], 1);
+                    Add(own, name + " (hold)", a[Storage.ShipSlot(kind)], 1);
                     Add(shared, name + " (hold)", a[Storage.Any], 1);
+                }
+            List<CustomUpdate.LaunchVehicle> rockets = Storage.Rockets(d);
+            if (rockets != null)
+                foreach (CustomUpdate.LaunchVehicle lv in rockets)
+                {
+                    double[] a = new double[Storage.Len];
+                    Storage.AddRocket(a, lv, c);
+                    Add(own, Display(lv.launchVehicleType == null ? null : lv.launchVehicleType.Name, "rocket") + " (tanks)", a[kind], 1);
                 }
             info.Sources = Sorted(own);
             info.SharedSources = Sorted(shared);
