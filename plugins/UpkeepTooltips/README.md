@@ -37,6 +37,18 @@ mission planner's rocket choice and the links in research text.
 - Each patch switches itself off after its first error and logs it.
 - `GetFacilityStats` has try/finally blocks, so `shared/LeaveFix.cs` is compiled in and applied (CLAUDE.md, "Gotchas").
 
+## Workshop
+
+Published as "Upkeep Tooltips" by Bluedich (the user's decision, 2026-12-16), version 1.0.0, Workshop item
+[3856914934](https://steamcommunity.com/sharedfiles/filedetails/?id=3856914934) (`workshop\workshop_id.txt`).
+`workshop\`: the Steam text (`description.txt`), screenshots and the preview (`preview.png`, chosen from
+`preview_A/B/C.png`). Upload with Teddit's uploader (TEDDIT in the main menu) after
+`tools\workshop_stage.ps1 -Mod UpkeepTooltips` (README.md at the repo root); the game's own Mods-menu upload did
+nothing. Every upload replaces the Steam title, description, preview and tags with the staged ones, so
+**`description.txt` is the master copy**: the user edited the text on Steam on 2026-12-16 (shorter intro, the formula
+and kit bullets removed), and that text was fetched back into `description.txt`. Fetch it again after any edit made
+on Steam, before the next upload.
+
 ## Build
 
 `powershell -ExecutionPolicy Bypass -File plugins\UpkeepTooltips\src\build.ps1 [output path]`

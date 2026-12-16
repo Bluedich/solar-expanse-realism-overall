@@ -1,0 +1,16 @@
+A simple mod that does what it says on the tin.
+
+[list]
+[*]Wherever the game shows these tooltips: the build lists, what stands at a location, the mission planner's rocket choice, research links.
+[*]A built stack shows what the whole stack costs ("for 10"); something under construction shows the upkeep once built.
+
+[*]Things that cost nothing to keep get no row.
+[/list]
+
+No config, no other mod needed. Safe to add or remove at any time.
+
+[h2]Requirements[/h2]
+BepInEx 5 (Windows x64).
+Linux / Steam Deck: install the Windows x64 BepInEx 5 build and add the launch option WINEDLLOVERRIDES="winhttp=n,b" %command%
+
+Version 1.0.0

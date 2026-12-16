@@ -38,3 +38,4 @@ __pycache__/
 # Build outputs (rebuild with each plugin's src\build.ps1)
 *.dll
 *.pdb
+*.dll.disabled

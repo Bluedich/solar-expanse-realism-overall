@@ -54,6 +54,18 @@ DLLs. The game locks plugin DLLs while it is running: close it before building, 
 - **`tools/patch_economy_cfg.py <cfg path>`** writes the economy config values hard-coded in it (MoneyScale,
   and each rocket's build cost and per-flight fee). BepInEx keeps old values in an existing config when the
   defaults change.
+- **`tools/workshop_stage.ps1 [-Mod RealisticHolds|RealisticStorage|UpkeepTooltips|all] [-Unstage]`** prepares the
+  Workshop uploads (game closed): it builds each mod into `plugins\Workshop_<Mod>\` with only what players need (DLL,
+  Teddit data, `preview.png`, a README.txt from `workshop\description.txt`), puts the full Workshop text into the staged
+  `teddit.json` (Teddit's uploader sends title, description, preview and tags from it on every upload), and switches
+  the dev copy off. `-Unstage` saves the Workshop ID back into the dev `teddit.json` (Upkeep Tooltips: into
+  `workshop\workshop_id.txt`), switches the staged copy off and the dev copy on. Upload from Teddit's mod list
+  (TEDDIT in the main menu) between the two. Each mod's `workshop\` folder holds its Steam text (`description.txt`,
+  the master copy), screenshots and preview. The release steps and tags: CLAUDE.md, "Workshop releases".
+- **`tools/workshop_preview.ps1 -Mod <folder> -Title <name> -Tagline <text> -Shots <a.png,b.png>`** draws three
+  1024 px Workshop preview layouts (A, B, C) and a review sheet from screenshots in `plugins\<folder>\workshop\`
+  (System.Drawing, no Python needed). Copy the chosen one to `preview.png`. Realistic Holds' options are drawn by
+  `tools/icons/workshop_holds.py` instead (Pillow; the crossed-out Crew Compartment, extracted with `extract.py`).
 - **`tools/game_version.py`** prints the installed game version, Steam build, branch and install date, to
   compare with the table in CLAUDE.md ("Game version").
 - **`tools/inspect_il.ps1`** reads the game's code (Assembly-CSharp) through Mono.Cecil. Modes (`-Mode`):
